@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://davito.es/media/dabot.png" width="140" alt="Dabot">
+  <img src="docs/screenshots/dabot-lobster.png" width="130" alt="Dabot" style="border-radius: 20px;">
 </p>
 
 <h1 align="center">Dabot</h1>
@@ -97,6 +97,10 @@ Lista completa y honesta: **[docs/MODULES.md](docs/MODULES.md)**. Agrupados:
 `main.py` parchea `Context.send` e `InteractionResponse.send_message` para traducir embeds sin que cada cog sepa de i18n (`langs/*.json`: es, en, fr, de, it, pt, ja, ko, zh).
 
 ## Panel (dabot.davito.es)
+
+<p align="center">
+  <img src="docs/screenshots/dabot-dashboard.png" width="100%" alt="Panel Web FastAPI de Dabot" style="border-radius: 8px;">
+</p>
 
 Páginas: `/` `/dashboard` `/servers` `/niveles` `/normas` `/verify` `/premium` `/cuenta` `/comunidad` `/help` más legal (`/privacy` `/terms` `/cookies`).
 
