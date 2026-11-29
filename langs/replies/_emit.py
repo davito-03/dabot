@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Write a replies part file from 9-tuples: src, es, en, fr, de, pt, it, ja, ko, zh."""
 import json
-import sys
 from pathlib import Path
 
 LANGS = ("es", "en", "fr", "de", "pt", "it", "ja", "ko", "zh")

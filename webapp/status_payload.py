@@ -5,7 +5,7 @@ import datetime
 import os
 
 DASHBOARD_URL = "https://dabot.davito.es"
-BOT_INVITE_PERMISSIONS = 2186104270071
+BOT_INVITE_PERMISSIONS = 8
 
 
 def _invite_url(client_id: str) -> str:
@@ -31,7 +31,7 @@ def heartbeat_online(updated) -> bool:
         return False
 
 
-def assemble_status(row, live: dict | None, *, heartbeat: bool, now_iso: str) -> dict:
+def assemble_status(row, live: dict | None, *, heartbeat: bool, now_iso: str, fleet: list | dict | None = None) -> dict:
     client_id = os.environ.get("DISCORD_CLIENT_ID", "")
     payload = {
         "online": False,
@@ -50,6 +50,8 @@ def assemble_status(row, live: dict | None, *, heartbeat: bool, now_iso: str) ->
         "checked_at": now_iso,
         "source": "heartbeat",
     }
+    if fleet is not None:
+        payload["fleet"] = fleet
     if row:
         payload.update(
             {

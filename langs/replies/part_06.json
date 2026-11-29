@@ -736,16 +736,16 @@
     "ko": "잠긴 채널에 사용자 입장을 허용합니다.",
     "zh": "允许用户加入你锁定的频道。"
   },
-  "Pick a category below. **Slash names stay in English** (Discord rejects accented names).\n`/start` sets the server up · `/dashboard` opens the panel.": {
-    "es": "Elige una categoría abajo. **Los nombres slash se quedan en inglés** (Discord rechaza nombres con acentos).\n`/start` deja el servidor listo · `/dashboard` abre el panel.",
-    "en": "Pick a category below. **Slash names stay in English** (Discord rejects accented names).\n`/start` sets the server up · `/dashboard` opens the panel.",
-    "fr": "Choisis une catégorie ci-dessous. **Les noms slash restent en anglais** (Discord refuse les accents).\n`/start` prépare le serveur · `/dashboard` ouvre le panel.",
-    "de": "Wähle unten eine Kategorie. **Slash-Namen bleiben auf Englisch** (Discord lehnt Namen mit Akzenten ab).\n`/start` richtet den Server ein · `/dashboard` öffnet das Panel.",
-    "pt": "Escolhe uma categoria abaixo. **Os nomes slash ficam em inglês** (o Discord rejeita nomes com acentos).\n`/start` prepara o servidor · `/dashboard` abre o painel.",
-    "it": "Scegli una categoria qui sotto. **I nomi slash restano in inglese** (Discord rifiuta i nomi con accenti).\n`/start` prepara il server · `/dashboard` apre il pannello.",
-    "ja": "下からカテゴリを選んでください。**スラッシュ名は英語のままです**（Discord はアクセント付きの名前を拒否します）。\n`/start` でサーバーをセットアップ · `/dashboard` でパネルを開きます。",
-    "ko": "아래에서 카테고리를 고르세요. **슬래시 이름은 영어로 유지됩니다** (Discord는 악센트 있는 이름을 거부합니다).\n`/start` 로 서버를 설정 · `/dashboard` 로 패널을 엽니다.",
-    "zh": "在下方选择一个分类。**斜杠命令名保持英文**（Discord 不接受带重音的名称）。\n`/start` 用于配置服务器 · `/dashboard` 打开面板。"
+  "Pick a category below. **Slash names stay in English** (Discord rejects accented names).\n`/start` sets the server up · `/util panel` opens the panel.": {
+    "es": "Elige una categoría abajo. **Los nombres slash se quedan en inglés** (Discord rechaza nombres con acentos).\n`/start` deja el servidor listo · `/util panel` abre el panel.",
+    "en": "Pick a category below. **Slash names stay in English** (Discord rejects accented names).\n`/start` sets the server up · `/util panel` opens the panel.",
+    "fr": "Choisis une catégorie ci-dessous. **Les noms slash restent en anglais** (Discord refuse les accents).\n`/start` prépare le serveur · `/util panel` ouvre le panel.",
+    "de": "Wähle unten eine Kategorie. **Slash-Namen bleiben auf Englisch** (Discord lehnt Namen mit Akzenten ab).\n`/start` richtet den Server ein · `/util panel` öffnet das Panel.",
+    "pt": "Escolhe uma categoria abaixo. **Os nomes slash ficam em inglês** (o Discord rejeita nomes com acentos).\n`/start` prepara o servidor · `/util panel` abre o painel.",
+    "it": "Scegli una categoria qui sotto. **I nomi slash restano in inglese** (Discord rifiuta i nomi con accenti).\n`/start` prepara il server · `/util panel` apre il pannello.",
+    "ja": "下からカテゴリを選んでください。**スラッシュ名は英語のままです**（Discord はアクセント付きの名前を拒否します）。\n`/start` でサーバーをセットアップ · `/util panel` でパネルを開きます。",
+    "ko": "아래에서 카테고리를 고르세요. **슬래시 이름은 영어로 유지됩니다** (Discord는 악센트 있는 이름을 거부합니다).\n`/start` 로 서버를 설정 · `/util panel` 로 패널을 엽니다.",
+    "zh": "在下方选择一个分类。**斜杠命令名保持英文**（Discord 不接受带重音的名称）。\n`/start` 用于配置服务器 · `/util panel` 打开面板。"
   },
   "Piedra · Papel · Tijeras · Lagarto · Spock": {
     "es": "Piedra · Papel · Tijeras · Lagarto · Spock",

@@ -1188,6 +1188,10 @@ class I18n:
                 return key
 
         if isinstance(value, str):
+            if "server_id" in kwargs and "guild_id" not in kwargs:
+                kwargs["guild_id"] = kwargs["server_id"]
+            elif "guild_id" in kwargs and "server_id" not in kwargs:
+                kwargs["server_id"] = kwargs["guild_id"]
             try:
                 return value.format(**kwargs)
             except KeyError as e:
@@ -1249,7 +1253,7 @@ class I18n:
 
     def translate_embed(self, embed, locale="es"):
         """Translate user-visible embed text while preserving the original embed."""
-        if embed is None:
+        if embed is None or embed is discord.utils.MISSING or not hasattr(embed, "to_dict"):
             return embed
         try:
             result = embed.copy()

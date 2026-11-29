@@ -2,7 +2,7 @@ import discord
 from discord.ext import commands, tasks
 from discord import app_commands
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 import asyncio
 
 log = logging.getLogger('Dabot.TicketExtras')
@@ -37,17 +37,10 @@ class CSATModal(discord.ui.Modal, title="Opinión sobre la atención"):
         )
         await interaction.response.send_message(f"✅ ¡Muchas gracias! Tu reseña sobre la atención de **{self.staff_name}** ha sido registrada.", ephemeral=True)
         
-        view = discord.ui.View()
-        for comp in self.original_message.components:
-            for child in comp.children:
-                btn = discord.ui.Button(
-                    style=discord.ButtonStyle(child.style),
-                    label=child.label,
-                    custom_id=child.custom_id,
-                    disabled=True
-                )
-                view.add_item(btn)
         try:
+            view = discord.ui.View.from_message(self.original_message)
+            for item in view.children:
+                item.disabled = True
             await self.original_message.edit(view=view)
         except Exception:
             pass
@@ -88,6 +81,7 @@ class TicketExtras(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self._reminded_tickets = set()
+        self._inactivity_warned = set()
 
     async def cog_load(self):
         self.sla_check_loop.start()
@@ -214,6 +208,43 @@ class TicketExtras(commands.Cog):
                                     await log_channel.send(embed=embed)
                         
                         self._reminded_tickets.add(ticket_id)
+
+                # Comprobación de inactividad (aviso a las 24h, auto-cierre a las 48h)
+                try:
+                    last_msg_row = await self.bot.db.fetch(
+                        "SELECT created_at FROM ticket_messages WHERE ticket_id = ? ORDER BY id DESC LIMIT 1",
+                        ticket_id
+                    )
+                    last_time_str = last_msg_row[0] if last_msg_row else created_at_str
+                    last_active = datetime.fromisoformat(str(last_time_str).replace("Z", "+00:00"))
+                    if last_active.tzinfo is None:
+                        last_active = last_active.replace(tzinfo=timezone.utc)
+                    inactivity_seconds = (datetime.now(timezone.utc) - last_active).total_seconds()
+
+                    guild = self.bot.get_guild(guild_id)
+                    t_channel = guild.get_channel(channel_id) if guild else None
+
+                    if inactivity_seconds > 172800 and t_channel:
+                        tickets_cog = self.bot.get_cog("Tickets")
+                        if tickets_cog:
+                            opener = guild.get_member(opener_id) if guild else None
+                            bot_member = guild.me
+                            await t_channel.send("🔒 **Cierre por inactividad:** Este ticket ha sido cerrado automáticamente tras 48 horas sin actividad.")
+                            await asyncio.sleep(2)
+                            await tickets_cog.close_ticket_log(t_channel, closer=bot_member, opener=opener)
+                            try:
+                                await t_channel.delete(reason="Cierre automático por inactividad (48h)")
+                            except Exception:
+                                pass
+                            continue
+                    elif inactivity_seconds > 86400 and ticket_id not in self._inactivity_warned and t_channel:
+                        await t_channel.send(
+                            "⚠️ **Aviso de inactividad:** No se han recibido nuevos mensajes en este ticket en las últimas 24 horas. "
+                            "Si no hay respuesta en las próximas 24 horas, el ticket se cerrará automáticamente."
+                        )
+                        self._inactivity_warned.add(ticket_id)
+                except Exception as exc:
+                    log.warning(f"Error comprobando inactividad para ticket #{ticket_id}: {exc}")
                         
         except Exception as e:
             log.error(f"Error in sla_check_loop: {e}")
@@ -280,7 +311,7 @@ class TicketExtras(commands.Cog):
             "SELECT name FROM ticket_snippets WHERE guild_id = ? AND name LIKE ? LIMIT 25",
             interaction.guild_id, f"%{current}%"
         )
-        return [app_commands.Choice(name=r[0], value=r[0]) for r in rows]
+        return [app_commands.Choice(name=str(r[0])[:100], value=str(r[0])[:100]) for r in rows[:25]]
 
     @commands.command(name="snippet")
     async def snippet_prefix(self, ctx, name: str):

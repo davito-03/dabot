@@ -1,6 +1,6 @@
 # Módulos de Dabot
 
-Inventario del árbol en el VPS. **68 cogs cargados**. `tts.py` está en disco y se salta. No hay cog `music`.
+Inventario del árbol en el VPS. **93 cogs cargados** de 94 ficheros: `roles.py` es una librería auxiliar y no se carga como cog.
 
 Cada fila es un fichero en `cogs/`.
 
@@ -111,8 +111,7 @@ Cliente y recambio: `utils/gemini_client.py`. Allow-list de ficheros: `utils/llm
 
 | Fichero | Estado |
 | --- | --- |
-| `tts.py` | En el árbol. `skip = {"tts", "music"}` en `main.py`. |
-| `music` | No existe en el árbol. |
+| `roles.py` | Librería de vistas de autorol que usa `server_templates`. `skip = {"roles"}` en `main.py`: sus comandos pasarían del límite de 100 slash commands globales. |
 
 ## Utils de plataforma (no son cogs)
 

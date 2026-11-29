@@ -2,7 +2,6 @@ import os
 import json
 import logging
 import datetime
-import traceback
 
 class RepairEngine:
     def __init__(self, bot):

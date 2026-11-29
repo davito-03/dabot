@@ -1,8 +1,6 @@
 import logging
 import discord
 from discord.ext import commands
-from discord import ui
-import asyncio
 
 class Voice(commands.Cog):
     def __init__(self, bot):
@@ -65,8 +63,8 @@ class Voice(commands.Cog):
                     member: discord.PermissionOverwrite(connect=True, move_members=True, manage_channels=True)
                 }
                 
-                # Try to clean name
-                name = f"{member.display_name}'s Channel"
+                # Clean stylish Spanish name
+                name = f"🔊 Sala de {member.display_name}"[:32]
                 
                 try:
                     voice_channel = await member.guild.create_voice_channel(name, category=category, overwrites=overwrites)
@@ -83,15 +81,17 @@ class Voice(commands.Cog):
                             title="🎛️ Panel de Control de Voz",
                             description=(
                                 f"¡Bienvenido a tu sala de voz temporal, **{member.display_name}**!\n\n"
-                                "Usa los botones de abajo para gestionar tu canal sin escribir comandos:\n"
-                                "• 🔒 **Bloquear/Desbloquear**: Controla quién entra\n"
-                                "• 👻 **Ocultar/Mostrar**: Haz la sala invisible\n"
-                                "• 👥 **Límite**: Ajusta el cupo de personas\n"
-                                "• ✏️ **Renombrar**: Cambia el nombre de tu sala"
+                                "Usa los botones de abajo para gestionar tu canal al instante:\n"
+                                "• 🔒 **Bloquear / Desbloquear**: Controla el acceso\n"
+                                "• 👻 **Ocultar / Mostrar**: Visibilidad en la lista\n"
+                                "• 👥 **Límite**: Establece cupo de miembros\n"
+                                "• ✏️ **Renombrar**: Personaliza el nombre\n"
+                                "• 🎧 **Calidad**: Configura el bitrate\n"
+                                "• 🗑️ **Eliminar**: Borra la sala"
                             ),
                             color=discord.Color.from_rgb(0, 255, 136)
                         )
-                        embed.set_footer(text=f"Propietario: {member.display_name} • Se eliminará al quedar vacía")
+                        embed.set_footer(text=f"Propietario: {member.display_name} • Se eliminará automáticamente al quedar vacía")
                         view = VoiceControlPanel(self.bot, member.id, voice_channel.id)
                         await voice_channel.send(embed=embed, view=view)
                     except Exception as e:
@@ -130,7 +130,7 @@ class Voice(commands.Cog):
         return True
 
     # Group commands to save slash command slots
-    @commands.hybrid_group(name="vc", description="🔊 Manage your temporary voice channel.")
+    @commands.group(name="vc", description="🔊 Manage your temporary voice channel.")
     async def vc(self, ctx):
         if ctx.invoked_subcommand is None:
              embed = discord.Embed(
@@ -213,13 +213,18 @@ class Voice(commands.Cog):
         if not await self.check_voice_owner(ctx): return
 
         channel = ctx.author.voice.channel
+        is_premium = await self.bot.db.is_guild_premium(ctx.guild, self.bot)
+        if kbps > 96 and not is_premium:
+            await ctx.send("⭐ El bitrate de alta fidelidad superior a **96 kbps** (calidad Estudio/High) es exclusivo de servidores **Dabot Premium**.")
+            return
+
         # Clamp to valid range
         max_bitrate = int(ctx.guild.bitrate_limit / 1000)
         kbps = max(8, min(kbps, max_bitrate))
         await channel.edit(bitrate=kbps * 1000)
         
         quality = "🔴 Low" if kbps < 64 else ("🟡 Normal" if kbps < 128 else ("🟢 High" if kbps < 256 else "💎 Studio"))
-        await ctx.send(f"🎧 Bitrate set to **{kbps} kbps** ({quality})")
+        await ctx.send(f"🎧 Bitrate establecido en **{kbps} kbps** ({quality})")
 
     @vc.command(name="permit", description="Permit a user to join your locked channel.")
     async def vc_permit(self, ctx, member: discord.Member):
@@ -342,6 +347,93 @@ class Voice(commands.Cog):
         view = VoiceControlPanel(self.bot, ctx.author.id, channel.id)
         await ctx.send(embed=embed, view=view)
 
+    # ══════════════════════════════════════════════════════════════════
+    #  Comandos en Español (/voz)
+    # ══════════════════════════════════════════════════════════════════
+    @commands.hybrid_group(name="voz", description="🔊 Gestiona tu canal de voz temporal dinámico.")
+    async def voz(self, ctx):
+        if ctx.invoked_subcommand is None:
+            embed = discord.Embed(
+                title="🔊 Comandos de Voz Dinámicos",
+                description=(
+                    "`/voz setup [canal]` — Configurar canal creador (Join to Create)\n"
+                    "`/voz panel` — Abrir panel interactivo con botones\n"
+                    "`/voz bloquear` — Bloquear acceso a tu canal\n"
+                    "`/voz desbloquear` — Abrir acceso a tu canal\n"
+                    "`/voz ocultar` — Ocultar canal en la lista\n"
+                    "`/voz mostrar` — Mostrar canal en la lista\n"
+                    "`/voz renombrar <nombre>` — Renombrar tu sala\n"
+                    "`/voz limite <n>` — Fijar cupo de usuarios (0 = sin límite)\n"
+                    "`/voz calidad <kbps>` — Ajustar calidad de audio\n"
+                    "`/voz permitir <@usuario>` — Conceder acceso a un usuario\n"
+                    "`/voz expulsar <@usuario>` — Expulsar usuario de la sala\n"
+                    "`/voz transferir <@usuario>` — Transferir propiedad de la sala\n"
+                    "`/voz reclamar` — Reclamar sala si el dueño salió\n"
+                    "`/voz info` — Ver estado y estadísticas de la sala"
+                ),
+                color=discord.Color.from_rgb(0, 255, 136)
+            )
+            embed.set_footer(text="¡Crea tu sala uniéndote al canal configurado con /voz setup!")
+            await ctx.send(embed=embed)
+
+    @voz.command(name="setup", description="Configura el canal creador (Join to Create).")
+    @commands.has_permissions(administrator=True)
+    async def voz_setup(self, ctx, canal: discord.VoiceChannel = None):
+        await self.setup_voicehub(ctx, canal)
+
+    @voz.command(name="panel", description="Abre el panel interactivo con botones de gestión.")
+    async def voz_panel(self, ctx):
+        await self.vc_panel(ctx)
+
+    @voz.command(name="bloquear", description="Bloquea el acceso a tu sala temporal.")
+    async def voz_bloquear(self, ctx):
+        await self.vc_lock(ctx)
+
+    @voz.command(name="desbloquear", description="Desbloquea el acceso a tu sala temporal.")
+    async def voz_desbloquear(self, ctx):
+        await self.vc_unlock(ctx)
+
+    @voz.command(name="ocultar", description="Oculta tu canal de la lista del servidor.")
+    async def voz_ocultar(self, ctx):
+        await self.vc_hide(ctx)
+
+    @voz.command(name="mostrar", description="Muestra tu canal en la lista del servidor.")
+    async def voz_mostrar(self, ctx):
+        await self.vc_reveal(ctx)
+
+    @voz.command(name="renombrar", description="Renombra tu sala de voz temporal.")
+    async def voz_renombrar(self, ctx, *, nombre: str):
+        await self.vc_rename(ctx, name=nombre)
+
+    @voz.command(name="limite", description="Fija el límite de personas en tu canal.")
+    async def voz_limite(self, ctx, limite: int):
+        await self.vc_limit(ctx, limit=limite)
+
+    @voz.command(name="calidad", description="Ajusta el bitrate de audio (kbps).")
+    async def voz_calidad(self, ctx, kbps: int):
+        await self.vc_bitrate(ctx, kbps=kbps)
+
+    @voz.command(name="permitir", description="Permite el acceso a un miembro a tu sala bloqueada.")
+    async def voz_permitir(self, ctx, miembro: discord.Member):
+        await self.vc_permit(ctx, member=miembro)
+
+    @voz.command(name="expulsar", description="Expulsa y restringe a un usuario de tu canal.")
+    async def voz_expulsar(self, ctx, miembro: discord.Member):
+        await self.vc_reject(ctx, member=miembro)
+
+    @voz.command(name="transferir", description="Transfiere la propiedad de la sala a otro usuario.")
+    async def voz_transferir(self, ctx, miembro: discord.Member):
+        await self.vc_transfer(ctx, member=miembro)
+
+    @voz.command(name="reclamar", description="Reclama la propiedad si el dueño original se ha marchado.")
+    async def voz_reclamar(self, ctx):
+        await self.vc_claim(ctx)
+
+    @voz.command(name="info", description="Muestra información detallada de la sala.")
+    async def voz_info(self, ctx):
+        await self.vc_info(ctx)
+
+
 
 # ══════════════════════════════════════════════════════════════════════
 #  Interactive Voice Control Panel (Buttons)
@@ -362,6 +454,16 @@ class VoiceControlPanel(discord.ui.View):
 
     def _get_channel(self, interaction):
         return interaction.guild.get_channel(self.channel_id)
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item: discord.ui.Item) -> None:
+        if isinstance(error, discord.Forbidden):
+            msg = "❌ Dabot no tiene permisos suficientes en Discord para modificar este canal (requiere 'Gestionar canales')."
+            if interaction.response.is_done():
+                await interaction.followup.send(msg, ephemeral=True)
+            else:
+                await interaction.response.send_message(msg, ephemeral=True)
+            return
+        await super().on_error(interaction, error, item)
 
     @discord.ui.button(label="Lock", style=discord.ButtonStyle.danger, emoji="🔒", row=0)
     async def lock_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -454,6 +556,16 @@ class RenameModal(discord.ui.Modal, title="✏️ Rename Channel"):
         else:
             await interaction.response.send_message("❌ Channel not found.", ephemeral=True)
 
+    async def on_error(self, interaction: discord.Interaction, error: Exception) -> None:
+        if isinstance(error, discord.Forbidden):
+            msg = "❌ Dabot no tiene permisos para renombrar este canal (requiere 'Gestionar canales')."
+            if interaction.response.is_done():
+                await interaction.followup.send(msg, ephemeral=True)
+            else:
+                await interaction.response.send_message(msg, ephemeral=True)
+            return
+        await super().on_error(interaction, error)
+
 
 class LimitModal(discord.ui.Modal, title="👥 Set User Limit"):
     user_limit = discord.ui.TextInput(
@@ -482,6 +594,16 @@ class LimitModal(discord.ui.Modal, title="👥 Set User Limit"):
         except ValueError:
             await interaction.response.send_message("❌ Please enter a valid number.", ephemeral=True)
 
+    async def on_error(self, interaction: discord.Interaction, error: Exception) -> None:
+        if isinstance(error, discord.Forbidden):
+            msg = "❌ Dabot no tiene permisos para cambiar el límite de este canal (requiere 'Gestionar canales')."
+            if interaction.response.is_done():
+                await interaction.followup.send(msg, ephemeral=True)
+            else:
+                await interaction.response.send_message(msg, ephemeral=True)
+            return
+        await super().on_error(interaction, error)
+
 
 class BitrateModal(discord.ui.Modal, title="🎧 Set Bitrate"):
     bitrate_value = discord.ui.TextInput(
@@ -499,17 +621,34 @@ class BitrateModal(discord.ui.Modal, title="🎧 Set Bitrate"):
     async def on_submit(self, interaction: discord.Interaction):
         channel = interaction.guild.get_channel(self.channel_id)
         if not channel:
-            await interaction.response.send_message("❌ Channel not found.", ephemeral=True)
+            await interaction.response.send_message("❌ Canal no encontrado.", ephemeral=True)
             return
         try:
             kbps = int(str(self.bitrate_value))
+            is_premium = await self.bot.db.is_guild_premium(interaction.guild, self.bot)
+            if kbps > 96 and not is_premium:
+                await interaction.response.send_message(
+                    "⭐ El bitrate de alta fidelidad superior a **96 kbps** (calidad Estudio/High) es exclusivo de servidores **Dabot Premium**.",
+                    ephemeral=True
+                )
+                return
             max_bitrate = int(interaction.guild.bitrate_limit / 1000)
             kbps = max(8, min(kbps, max_bitrate))
             await channel.edit(bitrate=kbps * 1000)
             quality = "🔴 Low" if kbps < 64 else ("🟡 Normal" if kbps < 128 else ("🟢 High" if kbps < 256 else "💎 Studio"))
-            await interaction.response.send_message(f"🎧 Bitrate set to **{kbps} kbps** ({quality})", ephemeral=True)
+            await interaction.response.send_message(f"🎧 Bitrate establecido en **{kbps} kbps** ({quality})", ephemeral=True)
         except ValueError:
-            await interaction.response.send_message("❌ Please enter a valid number.", ephemeral=True)
+            await interaction.response.send_message("❌ Por favor introduce un número válido.", ephemeral=True)
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception) -> None:
+        if isinstance(error, discord.Forbidden):
+            msg = "❌ Dabot no tiene permisos para ajustar el bitrate de este canal (requiere 'Gestionar canales')."
+            if interaction.response.is_done():
+                await interaction.followup.send(msg, ephemeral=True)
+            else:
+                await interaction.response.send_message(msg, ephemeral=True)
+            return
+        await super().on_error(interaction, error)
 
 
 async def setup(bot):

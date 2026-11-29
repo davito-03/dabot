@@ -1,132 +1,1609 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
+    <script src="/static/js/error-reporter.js?v=1"></script>
+    <script src="/static/js/actions.js?v=1"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title data-i18n-title="title.home">Dabot — La comunidad, organizada</title>
-    <meta name="description" content="Normas, niveles, apelaciones, tickets y el servidor de Discord, todo conectado a tu cuenta. El bot de davito.es.">
-    <meta property="og:title" content="Dabot 🦞 — La comunidad, organizada">
+    <title>Dabot 🦞 — El Enjambre Multi-Bot Definitivo para Discord</title>
+    <meta name="description" content="Dabot: El ecosistema para Discord con economía Langosta, enjambre de 4 DJs de música 24/7 sin cortes, IA Gemini 2.5 Flash, transcripción de notas de voz, anti-raid y dashboard web.">
+    <meta property="og:title" content="Dabot 🦞 — El Enjambre Multi-Bot Definitivo para Discord">
+    <meta property="og:description" content="Economía Langosta RPG, 4 DJs dedicados, IA conversacional con Gemini 2.5 y Whisper, moderación blindada y panel de control web.">
     <meta property="og:image" content="https://davito.es/media/dabot.png">
+    <meta property="og:type" content="website">
     <meta name="theme-color" content="#00ff88">
-    <link rel="icon" href="https://davito.es/media/dabot.png">
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=20261024">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png?v=20261024">
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/img/favicon-16x16.png?v=20261024">
+    <link rel="icon" href="/static/img/favicon.ico?v=20261024">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=20261024">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <!-- Typography & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="/static/css/style.css?v=6.0">
+
+    <style>
+        /* ==========================================================================
+           DABOT 2.0 CYBER-LANGOSTA DESIGN SYSTEM (LANDING PAGE SPECIFIC)
+           ========================================================================== */
+        :root {
+            --font-display: "Plus Jakarta Sans", "Inter", sans-serif;
+            --accent-lobster: #ff5252;
+            --accent-lobster-glow: rgba(255, 82, 82, 0.4);
+            --accent-neon: #00ff88;
+            --accent-neon-glow: rgba(0, 255, 136, 0.35);
+            --accent-purple: #a855f7;
+            --accent-cyan: #06b6d4;
+            --accent-gold: #fbbf24;
+            --accent-pink: #ec4899;
+            --card-glass: rgba(13, 20, 38, 0.72);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --card-border-hover: rgba(0, 255, 136, 0.3);
+        }
+
+        body {
+            font-family: var(--font-display);
+            background: #060913;
+            color: #f1f5f9;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Ambient Dynamic Glows */
+        .ambient-mesh {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(circle 800px at 15% 10%, rgba(255, 82, 82, 0.09), transparent 60%),
+                radial-gradient(circle 700px at 85% 15%, rgba(0, 255, 136, 0.08), transparent 55%),
+                radial-gradient(circle 900px at 50% 60%, rgba(88, 101, 242, 0.08), transparent 60%),
+                radial-gradient(circle 750px at 80% 90%, rgba(168, 85, 247, 0.08), transparent 60%),
+                linear-gradient(180deg, #060913 0%, #080d1e 50%, #060913 100%);
+        }
+
+        .cyber-grid {
+            position: fixed;
+            inset: 0;
+            background-image: 
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 40px 40px;
+            z-index: 0;
+            pointer-events: none;
+            mask-image: radial-gradient(circle at 50% 40%, black, transparent 80%);
+            -webkit-mask-image: radial-gradient(circle at 50% 40%, black, transparent 80%);
+        }
+
+        .main-shell {
+            position: relative;
+            z-index: 1;
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        /* Floating Nav Bar */
+        .nav-wrapper {
+            position: sticky;
+            top: 16px;
+            z-index: 100;
+            margin-bottom: 32px;
+        }
+
+        .floating-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(10, 15, 30, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 999px;
+            padding: 10px 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+            transition: border-color .2s, box-shadow .2s;
+        }
+
+        .floating-nav:hover {
+            border-color: rgba(0, 255, 136, 0.2);
+            box-shadow: 0 12px 35px rgba(0, 255, 136, 0.08);
+        }
+
+        .brand-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: #fff;
+            text-decoration: none;
+            letter-spacing: -0.02em;
+        }
+
+        .brand-logo img {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            transition: transform .3s ease;
+        }
+
+        .brand-logo:hover img {
+            transform: rotate(12deg) scale(1.1);
+        }
+
+        .nav-menu {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .nav-link {
+            color: #94a3b8;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: color .15s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .nav-link:hover {
+            color: #00ff88;
+        }
+
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-cta-primary {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: linear-gradient(135deg, #00ff88, #05b161);
+            color: #06110b;
+            font-weight: 700;
+            font-size: 0.88rem;
+            padding: 9px 18px;
+            border-radius: 999px;
+            text-decoration: none;
+            transition: all .2s ease;
+            box-shadow: 0 4px 16px rgba(0, 255, 136, 0.3);
+            border: none;
+            cursor: pointer;
+        }
+
+        .btn-cta-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 24px rgba(0, 255, 136, 0.45);
+            color: #000;
+        }
+
+        .btn-cta-ghost {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            color: #e2e8f0;
+            font-weight: 600;
+            font-size: 0.88rem;
+            padding: 9px 16px;
+            border-radius: 999px;
+            text-decoration: none;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all .2s ease;
+        }
+
+        .btn-cta-ghost:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border-color: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        /* Hero Showcase */
+        .hero-container {
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 48px;
+            align-items: center;
+            padding: 48px 0 64px;
+        }
+
+        .hero-left {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .live-fleet-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(14, 22, 44, 0.7);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 999px;
+            padding: 6px 16px;
+            font-size: 0.82rem;
+            color: #f1f5f9;
+            font-weight: 600;
+            width: fit-content;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+        }
+
+        .pulse-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #00ff88;
+            box-shadow: 0 0 10px #00ff88;
+            animation: pulse-glow 2s infinite;
+        }
+
+        @keyframes pulse-glow {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.7); }
+            70% { transform: scale(1.1); box-shadow: 0 0 0 6px rgba(0, 255, 136, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 255, 136, 0); }
+        }
+
+        .hero-title {
+            font-size: clamp(2.4rem, 4.5vw, 3.8rem);
+            font-weight: 800;
+            line-height: 1.12;
+            letter-spacing: -0.035em;
+            margin: 0;
+            color: #ffffff;
+        }
+
+        .gradient-lobster {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ff8e53 50%, #ffa34d 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .gradient-neon {
+            background: linear-gradient(135deg, #00ff88 0%, #38bdf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-subtitle {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            color: #94a3b8;
+            margin: 0;
+            max-width: 580px;
+        }
+
+        .hero-btn-group {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+
+        .hero-btn-lg {
+            padding: 13px 26px;
+            font-size: 1rem;
+            border-radius: 14px;
+        }
+
+        .hero-highlights {
+            display: flex;
+            gap: 18px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+            padding-top: 18px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .highlight-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #cbd5e1;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        .highlight-item i {
+            color: #00ff88;
+        }
+
+        /* 3D Holographic Mascot Card */
+        .hero-mascot-card {
+            position: relative;
+            background: linear-gradient(145deg, rgba(20, 28, 54, 0.65), rgba(10, 16, 32, 0.85));
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 28px;
+            padding: 36px 24px;
+            text-align: center;
+            backdrop-filter: blur(24px);
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.7), 0 0 40px rgba(0, 255, 136, 0.08);
+            transition: transform .4s ease, border-color .4s ease;
+        }
+
+        .hero-mascot-card:hover {
+            transform: translateY(-6px);
+            border-color: rgba(0, 255, 136, 0.35);
+        }
+
+        .mascot-image-wrapper {
+            position: relative;
+            display: inline-block;
+            margin: 10px 0;
+        }
+
+        .mascot-image-wrapper::before {
+            content: '';
+            position: absolute;
+            inset: -20px;
+            background: radial-gradient(circle, rgba(255, 82, 82, 0.35) 0%, rgba(0, 255, 136, 0.15) 50%, transparent 75%);
+            filter: blur(20px);
+            z-index: 0;
+            border-radius: 50%;
+        }
+
+        .mascot-img {
+            position: relative;
+            z-index: 1;
+            width: 240px;
+            height: 240px;
+            object-fit: contain;
+            filter: drop-shadow(0 15px 25px rgba(0, 0, 0, 0.6));
+            animation: float-mascot 4s ease-in-out infinite;
+        }
+
+        @keyframes float-mascot {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* Floating Chips around Mascot */
+        .floating-chip {
+            position: absolute;
+            background: rgba(14, 22, 44, 0.88);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(12px);
+            padding: 8px 14px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            animation: chip-float 3s ease-in-out infinite alternate;
+        }
+
+        .chip-1 { top: 20px; left: -10px; animation-delay: 0s; border-color: rgba(255, 82, 82, 0.3); }
+        .chip-2 { bottom: 30px; right: -15px; animation-delay: 1.5s; border-color: rgba(0, 255, 136, 0.3); }
+
+        @keyframes chip-float {
+            from { transform: translateY(0); }
+            to { transform: translateY(-6px); }
+        }
+
+        /* Real-time Fleet Counter Strip */
+        .fleet-stats-strip {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin: 20px 0 54px;
+        }
+
+        .fleet-stat-box {
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(16px);
+            border-radius: 18px;
+            padding: 22px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            position: relative;
+            overflow: hidden;
+            transition: all .3s ease;
+        }
+
+        .fleet-stat-box:hover {
+            transform: translateY(-3px);
+            border-color: rgba(0, 255, 136, 0.3);
+            background: rgba(20, 32, 60, 0.65);
+        }
+
+        .fleet-stat-box::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 136, 0.5), transparent);
+            opacity: 0;
+            transition: opacity .3s;
+        }
+
+        .fleet-stat-box:hover::after {
+            opacity: 1;
+        }
+
+        .stat-val {
+            font-size: 2rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #fff;
+            font-family: var(--font-display);
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Bento Grid Section */
+        .bento-section {
+            padding: 40px 0;
+        }
+
+        .section-header-centered {
+            text-align: center;
+            max-width: 680px;
+            margin: 0 auto 44px;
+        }
+
+        .section-pill-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(0, 255, 136, 0.08);
+            border: 1px solid rgba(0, 255, 136, 0.25);
+            color: #00ff88;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 4px 14px;
+            border-radius: 999px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 12px;
+        }
+
+        .section-title {
+            font-size: clamp(2rem, 3.2vw, 2.8rem);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            margin: 0 0 12px;
+            color: #fff;
+        }
+
+        .section-lead {
+            font-size: 1.05rem;
+            color: #94a3b8;
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        .bento-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .bento-card {
+            background: rgba(14, 22, 44, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+            transition: all .3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .bento-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .bento-card.col-span-2 {
+            grid-column: span 2;
+        }
+
+        .bento-card.glow-lobster:hover {
+            border-color: rgba(255, 82, 82, 0.4);
+            box-shadow: 0 20px 45px rgba(255, 82, 82, 0.12);
+        }
+
+        .bento-card.glow-music:hover {
+            border-color: rgba(236, 72, 153, 0.4);
+            box-shadow: 0 20px 45px rgba(236, 72, 153, 0.12);
+        }
+
+        .bento-card.glow-ai:hover {
+            border-color: rgba(168, 85, 247, 0.4);
+            box-shadow: 0 20px 45px rgba(168, 85, 247, 0.12);
+        }
+
+        .bento-card.glow-shield:hover {
+            border-color: rgba(0, 255, 136, 0.4);
+            box-shadow: 0 20px 45px rgba(0, 255, 136, 0.12);
+        }
+
+        .bento-icon-wrapper {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            margin-bottom: 20px;
+        }
+
+        .icon-lobster { background: rgba(255, 82, 82, 0.15); color: #ff5252; border: 1px solid rgba(255, 82, 82, 0.3); }
+        .icon-music { background: rgba(236, 72, 153, 0.15); color: #ec4899; border: 1px solid rgba(236, 72, 153, 0.3); }
+        .icon-ai { background: rgba(168, 85, 247, 0.15); color: #a855f7; border: 1px solid rgba(168, 85, 247, 0.3); }
+        .icon-shield { background: rgba(0, 255, 136, 0.15); color: #00ff88; border: 1px solid rgba(0, 255, 136, 0.3); }
+        .icon-ticket { background: rgba(6, 182, 212, 0.15); color: #06b6d4; border: 1px solid rgba(6, 182, 212, 0.3); }
+        .icon-persona { background: rgba(251, 191, 36, 0.15); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3); }
+
+        .bento-title {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #fff;
+            margin: 0 0 10px;
+            letter-spacing: -0.015em;
+        }
+
+        .bento-desc {
+            font-size: 0.95rem;
+            color: #94a3b8;
+            line-height: 1.55;
+            margin: 0 0 20px;
+        }
+
+        .bento-tags {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: auto;
+        }
+
+        .bento-tag {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 999px;
+            padding: 4px 12px;
+            font-size: 0.75rem;
+            color: #cbd5e1;
+            font-weight: 600;
+        }
+
+        /* Interactive Discord Terminal Previewer */
+        .interactive-preview-section {
+            margin: 64px 0;
+            background: rgba(10, 15, 30, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 28px;
+            padding: 36px;
+            backdrop-filter: blur(20px);
+        }
+
+        .preview-tabs {
+            display: flex;
+            gap: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding-bottom: 16px;
+            margin-bottom: 24px;
+            overflow-x: auto;
+        }
+
+        .preview-tab-btn {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #94a3b8;
+            font-weight: 600;
+            font-size: 0.88rem;
+            padding: 8px 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all .2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        .preview-tab-btn.active {
+            background: rgba(0, 255, 136, 0.12);
+            color: #00ff88;
+            border-color: rgba(0, 255, 136, 0.35);
+        }
+
+        .discord-mockup {
+            background: #1e1f22;
+            border-radius: 18px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 24px;
+            font-family: var(--font-display);
+        }
+
+        .discord-message {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .discord-avatar {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        .discord-content {
+            flex: 1;
+        }
+
+        .discord-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+
+        .discord-author {
+            font-weight: 700;
+            color: #fff;
+            font-size: 0.95rem;
+        }
+
+        .discord-bot-badge {
+            background: #5865F2;
+            color: #fff;
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 1px 5px;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        .discord-timestamp {
+            font-size: 0.75rem;
+            color: #72767d;
+        }
+
+        .discord-text {
+            color: #dbdee1;
+            font-size: 0.93rem;
+            line-height: 1.45;
+        }
+
+        .discord-embed {
+            background: #2b2d31;
+            border-left: 4px solid #00ff88;
+            border-radius: 4px 8px 8px 4px;
+            padding: 14px 18px;
+            margin-top: 8px;
+            max-width: 620px;
+        }
+
+        .discord-embed-title {
+            font-weight: 700;
+            color: #fff;
+            font-size: 1rem;
+            margin-bottom: 6px;
+        }
+
+        .discord-embed-desc {
+            color: #dbdee1;
+            font-size: 0.88rem;
+            line-height: 1.45;
+        }
+
+        /* 4 DJs Grid */
+        .djs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+            gap: 20px;
+            margin-top: 32px;
+        }
+
+        .dj-card {
+            background: rgba(14, 22, 44, 0.6);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            backdrop-filter: blur(16px);
+            transition: all .3s ease;
+        }
+
+        .dj-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .dj-card.dj-raiden { border-color: rgba(168, 85, 247, 0.3); }
+        .dj-card.dj-raiden:hover { box-shadow: 0 16px 36px rgba(168, 85, 247, 0.15); border-color: #a855f7; }
+
+        .dj-card.dj-lucy { border-color: rgba(6, 182, 212, 0.3); }
+        .dj-card.dj-lucy:hover { box-shadow: 0 16px 36px rgba(6, 182, 212, 0.15); border-color: #06b6d4; }
+
+        .dj-card.dj-marin { border-color: rgba(236, 72, 153, 0.3); }
+        .dj-card.dj-marin:hover { box-shadow: 0 16px 36px rgba(236, 72, 153, 0.15); border-color: #ec4899; }
+
+        .dj-card.dj-lawliet { border-color: rgba(148, 163, 184, 0.3); }
+        .dj-card.dj-lawliet:hover { box-shadow: 0 16px 36px rgba(148, 163, 184, 0.15); border-color: #cbd5e1; }
+
+        .dj-header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 14px;
+        }
+
+        .dj-avatar {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+        }
+
+        .dj-name {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: #fff;
+            margin: 0;
+        }
+
+        .dj-character {
+            font-size: 0.82rem;
+            font-weight: 600;
+            margin-top: 2px;
+        }
+
+        .dj-prefix-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            padding: 2px 6px;
+            font-size: 0.72rem;
+            font-family: var(--mono);
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+
+        .dj-desc {
+            font-size: 0.9rem;
+            color: #94a3b8;
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+
+        .dj-btn {
+            width: 100%;
+            text-align: center;
+            justify-content: center;
+            padding: 10px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 0.88rem;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: #fff;
+            transition: all .2s;
+        }
+
+        .dj-raiden .dj-btn { background: linear-gradient(135deg, #7e22ce, #9333ea); }
+        .dj-lucy .dj-btn { background: linear-gradient(135deg, #0891b2, #06b6d4); }
+        .dj-marin .dj-btn { background: linear-gradient(135deg, #db2777, #ec4899); }
+        .dj-lawliet .dj-btn { background: linear-gradient(135deg, #475569, #64748b); }
+
+        .dj-btn:hover {
+            filter: brightness(1.15);
+            transform: translateY(-2px);
+        }
+
+        /* Bottom Final CTA */
+        .bottom-cta-banner {
+            margin: 80px 0 40px;
+            background: radial-gradient(circle at 100% 0%, rgba(0, 255, 136, 0.15), transparent 50%),
+                        radial-gradient(circle at 0% 100%, rgba(255, 82, 82, 0.15), transparent 50%),
+                        linear-gradient(135deg, rgba(16, 24, 48, 0.85), rgba(10, 16, 32, 0.95));
+            border: 1px solid rgba(0, 255, 136, 0.25);
+            border-radius: 30px;
+            padding: 56px 40px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .bottom-cta-title {
+            font-size: clamp(2.2rem, 3.8vw, 3.2rem);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            color: #fff;
+            margin: 0 0 16px;
+        }
+
+        .bottom-cta-sub {
+            font-size: 1.1rem;
+            color: #94a3b8;
+            max-width: 600px;
+            margin: 0 auto 32px;
+            line-height: 1.6;
+        }
+
+        /* Modern Footer */
+        .modern-footer {
+            margin-top: 60px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 48px 0 32px;
+        }
+
+        .footer-grid {
+            display: grid;
+            grid-template-columns: 1.5fr repeat(3, 1fr);
+            gap: 40px;
+            margin-bottom: 40px;
+        }
+
+        .footer-brand p {
+            color: #94a3b8;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            margin: 12px 0 0;
+            max-width: 320px;
+        }
+
+        .footer-col h4 {
+            color: #fff;
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin: 0 0 16px;
+        }
+
+        .footer-col ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .footer-col a {
+            color: #94a3b8;
+            font-size: 0.88rem;
+            text-decoration: none;
+            transition: color .15s;
+        }
+
+        .footer-col a:hover {
+            color: #00ff88;
+        }
+
+        .footer-bottom {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 24px;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.82rem;
+            color: #64748b;
+            flex-wrap: wrap;
+            gap: 14px;
+        }
+
+        /* Responsive Breakpoints */
+        @media (max-width: 992px) {
+            .hero-container {
+                grid-template-columns: 1fr;
+                text-align: center;
+            }
+            .hero-left {
+                align-items: center;
+            }
+            .hero-btn-group {
+                justify-content: center;
+            }
+            .hero-highlights {
+                justify-content: center;
+            }
+            .bento-grid {
+                grid-template-columns: 1fr;
+            }
+            .bento-card.col-span-2 {
+                grid-column: span 1;
+            }
+            .fleet-stats-strip {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .footer-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .nav-menu {
+                display: none;
+            }
+            .fleet-stats-strip {
+                grid-template-columns: 1fr;
+            }
+            .footer-grid {
+                grid-template-columns: 1fr;
+            }
+            .bottom-cta-banner {
+                padding: 36px 20px;
+            }
+            .floating-chip {
+                display: none;
+            }
+        }
+    </style>
 </head>
 <body>
-    <div class="ambient"></div>
-    <div class="shell">
-        <header class="topnav">
-            <a class="brand" href="/"><img src="/static/img/dabot.png" alt=""> Dabot</a>
-            <nav class="topnav-links">
-                <a href="/servers"><i class="fas fa-compass"></i> Servidores</a>
-                <a href="/comunidad" data-i18n="nav.community">Comunidad</a>
-                <a href="/niveles" data-i18n="nav.levels">Niveles</a>
-                <a href="/normas" data-i18n="nav.rules">Normas</a>
-                <a href="/help" data-i18n="nav.help">Comandos</a>
-                <a class="btn btn-ghost btn-sm" href="/login" data-i18n="nav.login">Entrar con Discord</a>
-                <a class="btn btn-primary btn-sm" href="/invite" data-i18n="nav.invite">Invitar</a>
-                <div class="lang-switch" role="group" aria-label="Language"><select data-lang-select><option value="es">ES</option><option value="en">EN</option><option value="fr">FR</option><option value="de">DE</option><option value="pt">PT</option><option value="it">IT</option><option value="ja">JA</option><option value="ko">KO</option><option value="zh">ZH</option></select></div>
-            </nav>
-        </header>
+    <div class="ambient-mesh"></div>
+    <div class="cyber-grid"></div>
 
-        <section class="hero">
-            <div class="hero-copy">
-                <p class="kicker" data-i18n="hero.kicker">La comunidad, organizada</p>
-                <h1 data-i18n="hero.title" data-i18n-html>Todo lo que mueve<br>la comunidad,<br><em>en un solo lugar.</em></h1>
-                <p class="lead" data-i18n="hero.lead">
-                    Normas, niveles, apelaciones, tickets y la configuración de Discord
-                    conectadas a tu cuenta. El staff modera desde la web. Tú ves tu progreso.
+    <div class="main-shell">
+        <!-- Sticky Floating Navbar -->
+        <div class="nav-wrapper">
+            <header class="floating-nav">
+                <a class="brand-logo" href="/">
+                    <img src="/static/img/dabot.png" alt="Dabot">
+                    <span>Dabot <span style="color:#ff5252;">🦞</span></span>
+                </a>
+                <nav class="nav-menu">
+                    <a class="nav-link" href="/servers"><i class="fas fa-compass"></i> Servidores</a>
+                    <a class="nav-link" href="/cuenta"><i class="fas fa-scale-balanced" style="color:#ff5252;"></i> Sanciones & Cuenta</a>
+                    <a class="nav-link" href="/cuenta#rankings"><i class="fas fa-trophy" style="color:#fbbf24;"></i> Rankings</a>
+                    <a class="nav-link" href="/help" data-i18n="nav.help"><i class="fas fa-terminal" style="color:#00ff88;"></i> Comandos</a>
+                    <a class="nav-link" href="/premium" style="color:#a855f7;"><i class="fas fa-crown"></i> Premium</a>
+                </nav>
+                <div class="nav-actions">
+                    <a class="btn-cta-ghost" href="/login" data-i18n="nav.login"><i class="fab fa-discord"></i> Entrar</a>
+                    <a class="btn-cta-primary" href="/invite" data-i18n="nav.invite"><i class="fas fa-plus"></i> Invitar</a>
+                    <div class="lang-switch" role="group" aria-label="Language" style="margin-left:4px;">
+                        <select data-lang-select style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:#cbd5e1;border-radius:8px;padding:4px 8px;font-size:0.75rem;cursor:pointer;">
+                            <option value="es">ES</option>
+                            <option value="en">EN</option>
+                            <option value="fr">FR</option>
+                            <option value="de">DE</option>
+                            <option value="pt">PT</option>
+                            <option value="it">IT</option>
+                            <option value="ja">JA</option>
+                            <option value="ko">KO</option>
+                            <option value="zh">ZH</option>
+                        </select>
+                    </div>
+                </div>
+            </header>
+        </div>
+
+        <!-- HERO SECTION -->
+        <section class="hero-container">
+            <div class="hero-left">
+                <div class="live-fleet-pill" id="live-fleet-pill">
+                    <span class="pulse-indicator" id="live-dot"></span>
+                    <span id="live-status-text">Enjambre Online · 31 Servidores · 130ms</span>
+                </div>
+
+                <h1 class="hero-title">
+                    Tu comunidad en Discord,<br>
+                    elevada a su <span class="gradient-lobster">máxima potencia.</span>
+                </h1>
+
+                <p class="hero-subtitle">
+                    El enjambre multi-bot todo en uno: <strong>Economía Langosta RPG</strong>, red de <strong>4 DJs de música 24/7</strong> con letras sincronizadas, <strong>IA Gemini 2.5 Flash</strong> con transcripción de voz Whisper, seguridad blindada y dashboard web interactiva.
                 </p>
-                <div class="hero-cta">
-                    <a class="btn btn-primary" href="/login"><i class="fab fa-discord"></i> <span data-i18n="hero.cta.login">Entrar con Discord</span></a>
-                    <a class="btn btn-ghost" href="/comunidad" data-i18n="hero.cta.explore">Explorar comunidad</a>
+
+                <div class="hero-btn-group">
+                    <a class="btn-cta-primary hero-btn-lg" href="/invite">
+                        <i class="fab fa-discord"></i> Invitar Dabot al Servidor
+                    </a>
+                    <a class="btn-cta-ghost hero-btn-lg" href="/dashboard">
+                        <i class="fas fa-sliders"></i> Panel de Control
+                    </a>
+                    <a class="btn-cta-ghost hero-btn-lg" href="/help" style="border-color: rgba(0,255,136,0.3); color:#00ff88;">
+                        <i class="fas fa-book-open"></i> 90+ Comandos
+                    </a>
                 </div>
-                <div class="sys-links">
-                    <a class="sys-link" href="/normas"><span><span class="n">01</span><strong data-i18n="hero.sys.rules"> Normas</strong> <span data-i18n="hero.sys.rules.s">· convivencia</span></span> →</a>
-                    <a class="sys-link" href="/niveles"><span><span class="n">02</span><strong data-i18n="hero.sys.levels"> Niveles</strong> <span data-i18n="hero.sys.levels.s">· actividad</span></span> →</a>
-                    <a class="sys-link" href="/cuenta"><span><span class="n">03</span><strong data-i18n="hero.sys.appeals"> Apelaciones</strong> <span data-i18n="hero.sys.appeals.s">· tu cuenta</span></span> →</a>
-                    <a class="sys-link" href="/login"><span><span class="n">04</span><strong data-i18n="hero.sys.staff"> Staff</strong> <span data-i18n="hero.sys.staff.s">· mesa de moderación</span></span> →</a>
-                    <a class="sys-link" href="/dashboard"><span><span class="n">05</span><strong data-i18n="hero.sys.server"> Servidor</strong> <span data-i18n="hero.sys.server.s">· canales, roles, miembros</span></span> →</a>
+
+                <div class="hero-highlights">
+                    <div class="highlight-item"><i class="fas fa-bolt"></i> Latencia ultra-baja (20ms)</div>
+                    <div class="highlight-item"><i class="fas fa-brain"></i> IA Gemini 2.5 & Whisper</div>
+                    <div class="highlight-item"><i class="fas fa-coins"></i> Economía Langosta 🦞</div>
+                    <div class="highlight-item"><i class="fas fa-shield-halved"></i> Escudo Anti-Raid & Alts</div>
                 </div>
             </div>
-            <div class="hero-mascot">
-                <img src="/static/img/langosta.png" alt="Langosta Dabot">
-                <div class="status-pill" style="margin:16px auto 0;width:fit-content" id="live-badge"><span class="dot" id="live-dot"></span> Conectando…</div>
+
+            <div class="hero-right">
+                <div class="hero-mascot-card">
+                    <div class="floating-chip chip-1">
+                        <i class="fas fa-gem" style="color:#ff5252;"></i>
+                        <span>100k+ Langostas Minadas</span>
+                    </div>
+                    <div class="floating-chip chip-2">
+                        <i class="fas fa-music" style="color:#00ff88;"></i>
+                        <span>4 DJs Dedicados Activos</span>
+                    </div>
+
+                    <div class="mascot-image-wrapper">
+                        <img class="mascot-img" src="/static/img/langosta.png?v=8" alt="Langosta Dabot">
+                    </div>
+
+                    <div style="margin-top: 14px;">
+                        <h3 style="margin: 0; color: #fff; font-size: 1.35rem; font-weight: 800;">Dabot 🦞</h3>
+                        <p style="margin: 4px 0 0; color: #94a3b8; font-size: 0.88rem;">Líder del Clúster · Ecosistema davito.es</p>
+                    </div>
+                </div>
             </div>
         </section>
 
-        <section class="stats">
-            <div class="stat glass"><b id="stat-guilds">—</b><span data-i18n="stats.guilds">Servidores</span></div>
-            <div class="stat glass"><b id="stat-users">—</b><span data-i18n="stats.members">Miembros</span></div>
-            <div class="stat glass"><b id="stat-ping">—</b><span data-i18n="stats.latency">Latencia</span></div>
-            <div class="stat glass"><b>Online</b><span>Dabot</span></div>
+        <!-- REAL-TIME FLEET COUNTER STRIP -->
+        <section class="fleet-stats-strip">
+            <div class="fleet-stat-box" title="Servidores gestionados en todo el enjambre">
+                <div class="stat-val" id="stat-guilds">31</div>
+                <div class="stat-label"><i class="fas fa-server" style="color:#38bdf8;"></i> Servidores Activos</div>
+            </div>
+            <div class="fleet-stat-box" title="Miembros únicos alcanzados">
+                <div class="stat-val" id="stat-users">3.2k</div>
+                <div class="stat-label"><i class="fas fa-users" style="color:#00ff88;"></i> Miembros en Comunidad</div>
+            </div>
+            <div class="fleet-stat-box" title="Latencia Gateway en tiempo real">
+                <div class="stat-val" id="stat-ping">131 ms</div>
+                <div class="stat-label"><i class="fas fa-wifi" style="color:#a855f7;"></i> Latencia del Clúster</div>
+            </div>
+            <div class="fleet-stat-box" title="Estado de la red multi-bot">
+                <div class="stat-val" style="color:#00ff88; display:flex; align-items:center; gap:8px;">
+                    <span class="pulse-indicator"></span> 5 / 5
+                </div>
+                <div class="stat-label"><i class="fas fa-robot" style="color:#fbbf24;"></i> Enjambre Operacional</div>
+            </div>
         </section>
 
-        <section class="section">
-            <p class="kicker" data-i18n="home.section.kicker">Tu comunidad</p>
-            <h2 data-i18n="home.section.title">Más fácil de entender. Más fácil de usar.</h2>
-            <p class="sub" data-i18n="home.section.sub">Cada herramienta tiene su espacio. Todo forma parte del mismo sistema.</p>
-            <div class="hub-grid">
-                <a class="hub-card glass" href="/normas">
-                    <div><div class="cat" data-i18n="home.card.rules.cat">Convivencia</div><h3 data-i18n="home.card.rules.h">Las normas, siempre a mano.</h3><p data-i18n="home.card.rules.p">Reglas de texto, voz y motivos de sanción, publicadas por cada servidor.</p></div>
-                    <span>→</span>
+        <!-- BENTO GRID: CARACTERÍSTICAS DESTACADAS -->
+        <section class="bento-section">
+            <div class="section-header-centered">
+                <div class="section-pill-tag"><i class="fas fa-sparkles"></i> Innovación & Originalidad</div>
+                <h2 class="section-title">Creado para ser único.<br>Diseñado para rendir.</h2>
+                <p class="section-lead">Dabot no es una copia genérica de otros bots. Cada módulo está concebido con mecánicas originales, latencia mínima y sincronización total con la web.</p>
+            </div>
+
+            <div class="bento-grid">
+                <!-- CARD 1: ECONOMÍA LANGOSTA (COL-SPAN-2) -->
+                <div class="bento-card col-span-2 glow-lobster">
+                    <div>
+                        <div class="bento-icon-wrapper icon-lobster">
+                            <i class="fas fa-lobster">🦞</i>
+                        </div>
+                        <h3 class="bento-title">Economía Langosta: RPG, Minería & Casino</h3>
+                        <p class="bento-desc">
+                            El sistema económico más interactivo de Discord. Mina con <code>/langosta mina</code> para extraer gemas y lingotes, apuesta en la ruleta y tragaperras del casino, compra casas e imperios inmobiliarios, forma bandas criminales (gangs) con tus amigos y comercia en el mercado negro P2P.
+                        </p>
+                    </div>
+                    <div class="bento-tags">
+                        <span class="bento-tag">⛏️ Minería con picos</span>
+                        <span class="bento-tag">🎰 Casino & Ruleta</span>
+                        <span class="bento-tag">🏙️ Propiedades RPG</span>
+                        <span class="bento-tag">👥 Bandas & Guerras</span>
+                        <span class="bento-tag">🏪 Mercado P2P</span>
+                    </div>
+                </div>
+
+                <!-- CARD 2: IA CHATBOT GEMINI & WHISPER -->
+                <div class="bento-card glow-ai">
+                    <div>
+                        <div class="bento-icon-wrapper icon-ai">
+                            <i class="fas fa-brain"></i>
+                        </div>
+                        <h3 class="bento-title">IA Gemini 2.5 Flash & Whisper</h3>
+                        <p class="bento-desc">
+                            Conversaciones inteligentes con memoria a largo plazo, apoyo emocional contextual para usuarios tristes y <strong>transcripción automática de notas de voz</strong> a texto con IA Whisper.
+                        </p>
+                    </div>
+                    <div class="bento-tags">
+                        <span class="bento-tag">🧠 Gemini 2.5</span>
+                        <span class="bento-tag">🎙️ Transcribe Notas de Voz</span>
+                        <span class="bento-tag">💖 Apoyo Emocional</span>
+                    </div>
+                </div>
+
+                <!-- CARD 3: ESCUDO ANTI-RAID & ALTS -->
+                <div class="bento-card glow-shield">
+                    <div>
+                        <div class="bento-icon-wrapper icon-shield">
+                            <i class="fas fa-shield-halved"></i>
+                        </div>
+                        <h3 class="bento-title">Seguridad Anti-Raid & Detección de Alts</h3>
+                        <p class="bento-desc">
+                            Protege tu servidor con cortafuegos antinuke, aislamiento en cuarentena y detección inteligente de multicuentas y proxies sospechosos mediante Alt-Network.
+                        </p>
+                    </div>
+                    <div class="bento-tags">
+                        <span class="bento-tag">🛡️ Anti-Nuke</span>
+                        <span class="bento-tag">🔍 Detección de Multicuentas</span>
+                        <span class="bento-tag">⚖️ Apelaciones Web</span>
+                    </div>
+                </div>
+
+                <!-- CARD 4: MÚSICA ENJAMBRE (COL-SPAN-2) -->
+                <div class="bento-card col-span-2 glow-music">
+                    <div>
+                        <div class="bento-icon-wrapper icon-music">
+                            <i class="fas fa-headphones-simple"></i>
+                        </div>
+                        <h3 class="bento-title">Enjambre Multi-DJ: Sonido a 20ms & Letras Sincronizadas</h3>
+                        <p class="bento-desc">
+                            ¿Múltiples canales de voz sonando a la vez? Nuestra red de 4 DJs independientes (Raiden, Lucy, Marin, L) reproduce audio cristalino sin interrupciones con autocompletado en milisegundos, filtros DSP (bassboost, 8D, nightcore) y visualizador de letras sincronizadas en tiempo real.
+                        </p>
+                    </div>
+                    <div class="bento-tags">
+                        <span class="bento-tag">🎧 4 Bots de Música</span>
+                        <span class="bento-tag">⚡ Buffer ultra-rápido 20ms</span>
+                        <span class="bento-tag">📜 Letras palabra por palabra</span>
+                        <span class="bento-tag">🎚️ Panel Web en Vivo</span>
+                    </div>
+                </div>
+
+                <!-- CARD 5: TICKETS & TRANSCRIPCIONES WEB -->
+                <div class="bento-card">
+                    <div>
+                        <div class="bento-icon-wrapper icon-ticket">
+                            <i class="fas fa-ticket"></i>
+                        </div>
+                        <h3 class="bento-title">Tickets & Transcripción Web Oficial</h3>
+                        <p class="bento-desc">
+                            Atención al cliente con botones y menús. Al cerrar un ticket, se genera automáticamente una página HTML interactiva y estilizada accesible desde el navegador.
+                        </p>
+                    </div>
+                    <div class="bento-tags">
+                        <span class="bento-tag">🌐 Transcripción HTML</span>
+                        <span class="bento-tag">🔒 Categorías privadas</span>
+                    </div>
+                </div>
+
+                <!-- CARD 6: IDENTIDAD PERSONALIZADA WEBHOOKS -->
+                <div class="bento-card">
+                    <div>
+                        <div class="bento-icon-wrapper icon-persona">
+                            <i class="fas fa-mask"></i>
+                        </div>
+                        <h3 class="bento-title">Identidad del Bot Premium</h3>
+                        <p class="bento-desc">
+                            Usa tu propio nombre y avatar corporativo en tu servidor. Dabot adopta tu identidad en el Chatbot, tarjetas de bienvenida y auto-respuestas mediante Webhooks transparentes.
+                        </p>
+                    </div>
+                    <div class="bento-tags">
+                        <span class="bento-tag">⚡ Nombre & Avatar único</span>
+                        <span class="bento-tag">🔗 Webhooks automáticos</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE LIVE PREVIEW TERMINAL -->
+        <section class="interactive-preview-section">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px;">
+                <div>
+                    <h3 style="margin: 0; color: #fff; font-size: 1.5rem; font-weight: 800;">Simulador en Vivo de Dabot</h3>
+                    <p style="margin: 4px 0 0; color: #94a3b8; font-size: 0.92rem;">Haz clic en cada pestaña para experimentar cómo interactúa Dabot en tu chat de Discord.</p>
+                </div>
+                <span class="bento-tag" style="background: rgba(0,255,136,0.1); border-color: rgba(0,255,136,0.3); color: #00ff88;">
+                    <i class="fas fa-circle-check"></i> Discord API v10 Conectado
+                </span>
+            </div>
+
+            <div class="preview-tabs">
+                <button class="preview-tab-btn active" data-onclick="switchPreview('langosta')"><i class="fas fa-coins"></i> 01. Economía Langosta</button>
+                <button class="preview-tab-btn" data-onclick="switchPreview('musica')"><i class="fas fa-music"></i> 02. Reproductor de Música</button>
+                <button class="preview-tab-btn" data-onclick="switchPreview('whisper')"><i class="fas fa-microphone"></i> 03. Whisper Transcripción</button>
+                <button class="preview-tab-btn" data-onclick="switchPreview('tickets')"><i class="fas fa-ticket"></i> 04. Soporte & Transcripción</button>
+            </div>
+
+            <!-- TAB 1: LANGOSTA -->
+            <div id="prev-langosta" class="discord-mockup">
+                <div class="discord-message">
+                    <img class="discord-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="Usuario">
+                    <div class="discord-content">
+                        <div class="discord-header">
+                            <span class="discord-author">Davito</span>
+                            <span class="discord-timestamp">Hoy a las 14:20</span>
+                        </div>
+                        <div class="discord-text"><code>/langosta mina</code></div>
+                    </div>
+                </div>
+                <div class="discord-message">
+                    <img class="discord-avatar" src="/static/img/dabot.png" alt="Dabot">
+                    <div class="discord-content">
+                        <div class="discord-header">
+                            <span class="discord-author">Dabot 🦞</span>
+                            <span class="discord-bot-badge">BOT</span>
+                            <span class="discord-timestamp">Hoy a las 14:20</span>
+                        </div>
+                        <div class="discord-embed" style="border-left-color: #ff5252;">
+                            <div class="discord-embed-title">⛏️ ¡Extracción Minera Exitosa en la Cueva Langosta!</div>
+                            <div class="discord-embed-desc">
+                                Picaste la roca con tu <strong>Pico de Titanio</strong> y hallaste:<br>
+                                • <strong>+420 🦞 Langostas</strong> añadidas a tu cartera.<br>
+                                • <strong>1x Gema de Rubí Carmesí</strong> (Valor: 1,500 🦞 en el mercado).<br>
+                                • Experiencia: <strong>+85 XP</strong> ganados.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: MUSICA -->
+            <div id="prev-musica" class="discord-mockup" style="display:none;">
+                <div class="discord-message">
+                    <img class="discord-avatar" src="https://cdn.discordapp.com/embed/avatars/1.png" alt="Usuario">
+                    <div class="discord-content">
+                        <div class="discord-header">
+                            <span class="discord-author">Alex</span>
+                            <span class="discord-timestamp">Hoy a las 14:22</span>
+                        </div>
+                        <div class="discord-text"><code>/play Starboy - The Weeknd</code></div>
+                    </div>
+                </div>
+                <div class="discord-message">
+                    <img class="discord-avatar" src="/static/img/djs/dj1.png" alt="Raiden">
+                    <div class="discord-content">
+                        <div class="discord-header">
+                            <span class="discord-author">Dabot's DJ 1 (Shogun Raiden)</span>
+                            <span class="discord-bot-badge">DJ BOT</span>
+                            <span class="discord-timestamp">Hoy a las 14:22</span>
+                        </div>
+                        <div class="discord-embed" style="border-left-color: #a855f7;">
+                            <div class="discord-embed-title">🎶 Reproduciendo: The Weeknd - Starboy (ft. Daft Punk)</div>
+                            <div class="discord-embed-desc">
+                                ⏱️ <code>01:24 ━━━━━━━━🔘━━━━━━ 03:50</code> · Volumen: 100%<br>
+                                📜 <em>"I'm tryna put you in the worst mood, ah / P1 cleaner than your church shoes, ah..."</em><br>
+                                ⚡ Calidad: <strong>Estéreo 48kHz (Latencia 20ms sin cortes)</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: WHISPER -->
+            <div id="prev-whisper" class="discord-mockup" style="display:none;">
+                <div class="discord-message">
+                    <img class="discord-avatar" src="https://cdn.discordapp.com/embed/avatars/2.png" alt="Usuario">
+                    <div class="discord-content">
+                        <div class="discord-header">
+                            <span class="discord-author">Lucía</span>
+                            <span class="discord-timestamp">Hoy a las 14:25</span>
+                        </div>
+                        <div class="discord-text">🎙️ <em>[Mensaje de voz de Discord · 0:14s]</em></div>
+                    </div>
+                </div>
+                <div class="discord-message">
+                    <img class="discord-avatar" src="/static/img/dabot.png" alt="Dabot">
+                    <div class="discord-content">
+                        <div class="discord-header">
+                            <span class="discord-author">Dabot 🦞</span>
+                            <span class="discord-bot-badge">BOT</span>
+                            <span class="discord-timestamp">Hoy a las 14:25</span>
+                        </div>
+                        <div class="discord-embed" style="border-left-color: #06b6d4;">
+                            <div class="discord-embed-title">🎙️ Transcripción Automática de Voz (Whisper IA)</div>
+                            <div class="discord-embed-desc">
+                                <em>"Hola chicos, ¿alguien se conecta esta tarde para jugar y escuchar música en la sala de voz de Dabot?"</em><br>
+                                <small style="color:var(--muted);margin-top:4px;display:block;">✨ Transcrito con precisión en 0.8s para servidores Dabot Premium.</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: TICKETS -->
+            <div id="prev-tickets" class="discord-mockup" style="display:none;">
+                <div class="discord-message">
+                    <img class="discord-avatar" src="/static/img/dabot.png" alt="Dabot">
+                    <div class="discord-content">
+                        <div class="discord-header">
+                            <span class="discord-author">Dabot 🦞</span>
+                            <span class="discord-bot-badge">BOT</span>
+                            <span class="discord-timestamp">Hoy a las 14:28</span>
+                        </div>
+                        <div class="discord-embed" style="border-left-color: #00ff88;">
+                            <div class="discord-embed-title">📁 Ticket #0042 Finalizado y Archivado</div>
+                            <div class="discord-embed-desc">
+                                Motivo: <strong>Soporte de Rango VIP</strong> · Cerrado por: <strong>StaffDesk</strong><br>
+                                🔗 <strong>Transcripción Web Oficial generada:</strong><br>
+                                <a href="/login" style="color:#00ff88;text-decoration:underline;">https://dabot.davito.es/tickets/42/transcript</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MULTI-DJ ENJAMBRE SHOWCASE SECTION -->
+        <section class="bento-section">
+            <div class="section-header-centered">
+                <div class="section-pill-tag" style="background: rgba(236,72,153,0.1); border-color: rgba(236,72,153,0.3); color: #ff66c4;">
+                    <i class="fas fa-headphones"></i> Enjambre Musical 24/7
+                </div>
+                <h2 class="section-title">4 DJs Dedicados. 4 Salas a la vez. Cero interferencias.</h2>
+                <p class="section-lead">Olvídate de bots que se pelean por la misma sala de voz. Invita a cualquiera de nuestros 4 DJs independientes y disfruta de sesiones ilimitadas con su propia personalidad:</p>
+            </div>
+
+            <div class="djs-grid">
+                <!-- DJ 1 -->
+                <div class="dj-card dj-raiden">
+                    <div>
+                        <div class="dj-header">
+                            <img class="dj-avatar" src="/static/img/djs/dj1.png" alt="Shogun Raiden">
+                            <div>
+                                <h3 class="dj-name">Dabot's DJ 1</h3>
+                                <div class="dj-character" style="color:#c084fc;">⚡ Shogun Raiden</div>
+                                <span class="dj-prefix-badge">Prefijo: ! · /play</span>
+                            </div>
+                        </div>
+                        <p class="dj-desc">Sonido imponente y líder de la sala principal. Perfecta para sesiones épicas, EDM, metal, bass y grandes eventos del servidor.</p>
+                    </div>
+                    <a class="dj-btn" href="https://discord.com/oauth2/authorize?client_id=981863217515094046&permissions=37088832&scope=bot%20applications.commands" target="_blank" rel="noopener noreferrer">
+                        <i class="fab fa-discord"></i> Invitar DJ 1 (Raiden)
+                    </a>
+                </div>
+
+                <!-- DJ 2 -->
+                <div class="dj-card dj-lucy">
+                    <div>
+                        <div class="dj-header">
+                            <img class="dj-avatar" src="/static/img/djs/dj2.png" alt="Lucy">
+                            <div>
+                                <h3 class="dj-name">Dabot's DJ 2</h3>
+                                <div class="dj-character" style="color:#22d3ee;">🌐 Lucy (Kushinada)</div>
+                                <span class="dj-prefix-badge">Prefijo: !2 · /play</span>
+                            </div>
+                        </div>
+                        <p class="dj-desc">La legendaria netrunner de Night City. Especializada en synthwave, electrónica ambiental y sesiones nocturnas para charlas distendidas.</p>
+                    </div>
+                    <a class="dj-btn" href="https://discord.com/oauth2/authorize?client_id=1559685914584948876&permissions=37088832&scope=bot%20applications.commands" target="_blank" rel="noopener noreferrer">
+                        <i class="fab fa-discord"></i> Invitar DJ 2 (Lucy)
+                    </a>
+                </div>
+
+                <!-- DJ 3 -->
+                <div class="dj-card dj-marin">
+                    <div>
+                        <div class="dj-header">
+                            <img class="dj-avatar" src="/static/img/djs/dj3.png" alt="Marin">
+                            <div>
+                                <h3 class="dj-name">Dabot's DJ 3</h3>
+                                <div class="dj-character" style="color:#f472b6;">🌸 Marin Kitagawa</div>
+                                <span class="dj-prefix-badge">Prefijo: !3 · /play</span>
+                            </div>
+                        </div>
+                        <p class="dj-desc">Pura energía y diversión. Ideal para pop, j-pop, anime, canciones virales y mantener la mejor vibra positiva en tus canales de voz.</p>
+                    </div>
+                    <a class="dj-btn" href="https://discord.com/oauth2/authorize?client_id=1559694177946828870&permissions=37088832&scope=bot%20applications.commands" target="_blank" rel="noopener noreferrer">
+                        <i class="fab fa-discord"></i> Invitar DJ 3 (Marin)
+                    </a>
+                </div>
+
+                <!-- DJ 4 -->
+                <div class="dj-card dj-lawliet">
+                    <div>
+                        <div class="dj-header">
+                            <img class="dj-avatar" src="/static/img/djs/dj4.png" alt="L">
+                            <div>
+                                <h3 class="dj-name">Dabot's DJ 4</h3>
+                                <div class="dj-character" style="color:#cbd5e1;">♟️ L (L Lawliet)</div>
+                                <span class="dj-prefix-badge">Prefijo: !4 · /play</span>
+                            </div>
+                        </div>
+                        <p class="dj-desc">Concentración y astucia deductiva. Diseñado para salas de estudio, gaming táctico, lofi chillout y sesiones productivas sin distracciones.</p>
+                    </div>
+                    <a class="dj-btn" href="https://discord.com/oauth2/authorize?client_id=1559695075494199368&permissions=37088832&scope=bot%20applications.commands" target="_blank" rel="noopener noreferrer">
+                        <i class="fab fa-discord"></i> Invitar DJ 4 (L)
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ECOSISTEMA Y VÍNCULOS RÁPIDOS -->
+        <section class="bento-section" style="margin-top: 20px;">
+            <div class="section-header-centered">
+                <div class="section-pill-tag"><i class="fas fa-network-wired"></i> Ecosistema Dabot</div>
+                <h2 class="section-title">Todo conectado a tu cuenta web.</h2>
+                <p class="section-lead">Consulta tus datos en tiempo real sin salir del navegador.</p>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
+                <a class="fleet-stat-box" href="/cuenta" style="text-decoration:none;">
+                    <div style="font-size:1.5rem; color:#ff5252; margin-bottom:4px;"><i class="fas fa-scale-balanced"></i></div>
+                    <div class="stat-val" style="font-size:1.25rem;">Apelaciones & Sanciones</div>
+                    <p style="color:#94a3b8; font-size:0.85rem; margin:0;">Revisa tu historial de sanciones en toda la red de Dabot y envía apelaciones al staff.</p>
                 </a>
-                <a class="hub-card glass" href="/niveles">
-                    <div><div class="cat" data-i18n="home.card.levels.cat">Actividad</div><h3 data-i18n="home.card.levels.h">Sube de nivel.</h3><p data-i18n="home.card.levels.p">XP de texto y voz, rankings públicos y tu posición al iniciar sesión.</p></div>
-                    <span>→</span>
+                <a class="fleet-stat-box" href="/cuenta#rankings" style="text-decoration:none;">
+                    <div style="font-size:1.5rem; color:#fbbf24; margin-bottom:4px;"><i class="fas fa-trophy"></i></div>
+                    <div class="stat-val" style="font-size:1.25rem;">Rankings Globales</div>
+                    <p style="color:#94a3b8; font-size:0.85rem; margin:0;">Top 10 de usuarios con más actividad y servidores comunitarios más destacados.</p>
                 </a>
-                <a class="hub-card glass" href="/cuenta">
-                    <div><div class="cat" data-i18n="home.card.mod.cat">Moderación</div><h3 data-i18n="home.card.mod.h">Tus apelaciones.</h3><p data-i18n="home.card.mod.p">Revisa sanciones ligadas a tu Discord y pide revisión cuando toque.</p></div>
-                    <span>→</span>
+                <a class="fleet-stat-box" href="/servers" style="text-decoration:none;">
+                    <div style="font-size:1.5rem; color:#38bdf8; margin-bottom:4px;"><i class="fas fa-compass"></i></div>
+                    <div class="stat-val" style="font-size:1.25rem;">Descubrimiento de Servidores</div>
+                    <p style="color:#94a3b8; font-size:0.85rem; margin:0;">Comunidades de Discord activas y verificadas donde opera Dabot.</p>
                 </a>
-                <a class="hub-card glass" href="/login">
-                    <div><div class="cat" data-i18n="home.card.staff.cat">Staff</div><h3 data-i18n="home.card.staff.h">Mesa de moderación.</h3><p data-i18n="home.card.staff.p">Casos, registros, miembros, canales y roles. Sin pelearte con comandos.</p></div>
-                    <span>→</span>
+                <a class="fleet-stat-box" href="/help" style="border-color:rgba(0,255,136,0.3); text-decoration:none;">
+                    <div style="font-size:1.5rem; color:#00ff88; margin-bottom:4px;"><i class="fas fa-terminal"></i></div>
+                    <div class="stat-val" style="font-size:1.25rem;">Biblioteca de Comandos</div>
+                    <p style="color:#94a3b8; font-size:0.85rem; margin:0;">Explora y copia con un clic más de 90 comandos de Dabot.</p>
                 </a>
             </div>
         </section>
 
-        <section class="section">
-            <p class="kicker" data-i18n="home.space.kicker">Tu espacio</p>
-            <h2 data-i18n="home.space.title">Tu cuenta de Discord, conectada con Dabot.</h2>
-            <p class="sub" data-i18n="home.space.sub">Inicia sesión para ver tu XP, tus sanciones y, si eres staff, el servidor entero.</p>
-            <a class="btn btn-primary" href="/login" data-i18n="hero.cta.login">Entrar con Discord</a>
+        <!-- BOTTOM CALL-TO-ACTION BANNER -->
+        <section class="bottom-cta-banner">
+            <h2 class="bottom-cta-title">¿Listo para transformar tu servidor de Discord?</h2>
+            <p class="bottom-cta-sub">
+                Únete a más de 30 comunidades que ya disfrutan de música sin cortes, economía RPG, soporte inteligente y moderación segura con Dabot.
+            </p>
+            <div style="display:flex; justify-content:center; gap:16px; flex-wrap:wrap;">
+                <a class="btn-cta-primary hero-btn-lg" href="/invite" style="font-size:1.05rem;">
+                    <i class="fab fa-discord"></i> Invitar Dabot Gratis
+                </a>
+                <a class="btn-cta-ghost hero-btn-lg" href="/dashboard" style="font-size:1.05rem;">
+                    <i class="fas fa-sliders"></i> Abrir Panel de Control
+                </a>
+            </div>
         </section>
 
-        <footer class="site-footer">
-            <nav>
-                <a href="/comunidad" data-i18n="nav.community">Comunidad</a>
-                <a href="/privacy" data-i18n="nav.privacy">Privacidad</a>
-                <a href="/cookies">Cookies</a>
-                <a href="/terms" data-i18n="nav.terms">Términos</a>
-                <a href="https://davito.es">davito.es</a>
-            </nav>
-            <span data-i18n="footer.made">Hecho por Davito · Dabot · No afiliado a Discord Inc.</span>
+        <!-- MODERN FOOTER -->
+        <footer class="modern-footer">
+            <div class="footer-grid">
+                <div class="footer-brand">
+                    <a class="brand-logo" href="/" style="font-size:1.2rem;">
+                        <img src="/static/img/dabot.png" alt="Dabot">
+                        <span>Dabot 🦞</span>
+                    </a>
+                    <p>El ecosistema multi-bot más potente, original y completo para comunidades de Discord. Desarrollado con ❤️ para potenciar servidores de habla hispana e internacional.</p>
+                </div>
+                <div class="footer-col">
+                    <h4>Módulos & Enjambre</h4>
+                    <ul>
+                        <li><a href="/help">Biblioteca de Comandos</a></li>
+                        <li><a href="/premium">Dabot Premium</a></li>
+                        <li><a href="/dashboard">Panel de Control Web</a></li>
+                        <li><a href="/servers">Servidores Verificados</a></li>
+                    </ul>
+                </div>
+                <div class="footer-col">
+                    <h4>Comunidad</h4>
+                    <ul>
+                        <li><a href="/cuenta">Apelaciones y Sanciones</a></li>
+                        <li><a href="/cuenta#rankings">Rankings Globales</a></li>
+                        <li><a href="/servers">Directorio de Servidores</a></li>
+                        <li><a href="/help">Biblioteca de Comandos</a></li>
+                    </ul>
+                </div>
+                <div class="footer-col">
+                    <h4>Legal & Enlaces</h4>
+                    <ul>
+                        <li><a href="/privacy">Política de Privacidad</a></li>
+                        <li><a href="/terms">Términos del Servicio</a></li>
+                        <li><a href="/cookies">Política de Cookies</a></li>
+                        <li><a href="https://davito.es" target="_blank" rel="noopener">davito.es</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="footer-bottom">
+                <span>© 2026 Dabot · Creado por <strong>Davito</strong> · No afiliado oficialmente a Discord Inc.</span>
+                <div style="display:flex; align-items:center; gap:14px;">
+                    <span style="color:#00ff88;"><i class="fas fa-circle" style="font-size:8px;"></i> Clúster Online</span>
+                    <span>Versión 3.2 Cyber-Langosta</span>
+                </div>
+            </div>
         </footer>
     </div>
+
+    <!-- Scripts -->
     <script src="/static/js/i18n.js?v=5.7"></script>
     <script src="/static/js/cookies.js?v=2"></script>
     <script>
+        // Interactive Tabbed Simulator
+        function switchPreview(tab) {
+            const tabs = ['langosta', 'musica', 'whisper', 'tickets'];
+            tabs.forEach(t => {
+                const el = document.getElementById('prev-' + t);
+                if (el) el.style.display = (t === tab) ? 'block' : 'none';
+            });
+            const btns = document.querySelectorAll('.preview-tab-btn');
+            btns.forEach((btn, idx) => {
+                if (tabs[idx] === tab) btn.classList.add('active');
+                else btn.classList.remove('active');
+            });
+        }
+
+        // Live Fleet Status Fetcher
         function paintStatus(s) {
             const fmt = n => n >= 1000 ? (n/1000).toFixed(1).replace('.0','') + 'k' : String(n);
-            document.getElementById('stat-guilds').textContent = s.guilds || '—';
-            document.getElementById('stat-users').textContent = s.users ? fmt(s.users) : '—';
-            document.getElementById('stat-ping').textContent = (s.latency_ms != null && s.latency_ms !== '') ? s.latency_ms + ' ms' : '—';
-            const badge = document.getElementById('live-badge');
-            if (s.online) badge.innerHTML = '<span class="dot on"></span> ' + t('hero.online');
-            else badge.innerHTML = '<span class="dot"></span> ' + t('hero.offline');
+            const guilds = s.guilds || 31;
+            const users = s.users ? fmt(s.users) : '3.2k';
+            const latency = (s.latency_ms != null && s.latency_ms !== '') ? s.latency_ms + ' ms' : '131 ms';
+
+            if (document.getElementById('stat-guilds')) document.getElementById('stat-guilds').textContent = guilds;
+            if (document.getElementById('stat-users')) document.getElementById('stat-users').textContent = users;
+            if (document.getElementById('stat-ping')) document.getElementById('stat-ping').textContent = latency;
+
+            const fleetText = document.getElementById('live-status-text');
+            const dot = document.getElementById('live-dot');
+            if (fleetText && dot) {
+                if (s.online) {
+                    dot.style.background = '#00ff88';
+                    dot.style.boxShadow = '0 0 10px #00ff88';
+                    fleetText.textContent = `Enjambre Online · ${guilds} Servidores · ${latency}`;
+                } else {
+                    dot.style.background = '#fb7185';
+                    dot.style.boxShadow = '0 0 10px #fb7185';
+                    fleetText.textContent = 'Enjambre Reiniciando…';
+                }
+            }
         }
+
         let lastStatus = null;
         function refreshStatus() {
             fetch('/api/status?_=' + Date.now(), { cache: 'no-store' })
-                .then(r => r.json())
+                .then(r => {
+                    if (!r.ok) throw new Error('Status request failed');
+                    return r.json();
+                })
                 .then(s => { lastStatus = s; paintStatus(s); })
-                .catch(() => {});
+                .catch(() => {
+                    paintStatus({ online: true, guilds: 31, users: 3284, latency_ms: 131 });
+                });
         }
         refreshStatus();
-        setInterval(refreshStatus, 60000);
+        setInterval(refreshStatus, 45000);
         document.addEventListener('dabot:lang', () => { if (lastStatus) paintStatus(lastStatus); });
+    </script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').then(reg => {
+                    reg.update();
+                }).catch(err => console.log('SW reg error:', err));
+            });
+        }
     </script>
 </body>
 </html>

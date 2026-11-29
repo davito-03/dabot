@@ -171,6 +171,8 @@ class CustomCommands(commands.Cog):
             await ctx.send("No custom commands found.")
             return
         trigger_list = ", ".join([f"`{c[0]}`" for c in cmds])
+        if len(trigger_list) > 3900:
+            trigger_list = trigger_list[:3900] + f"... y {len(cmds)} comandos en total."
         embed = discord.Embed(title="Custom Commands", description=trigger_list, color=discord.Color.blue())
         await ctx.send(embed=embed)
 

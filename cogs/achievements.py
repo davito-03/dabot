@@ -2,8 +2,6 @@ import logging
 import discord
 from discord.ext import commands
 import datetime
-import yaml
-import os
 
 class Achievements(commands.Cog):
     def __init__(self, bot):
@@ -83,24 +81,14 @@ class Achievements(commands.Cog):
         if message.author.bot or not message.guild:
             return
         
-        # Update message count
-        current_count = await self.bot.db.fetch(
-            "SELECT count FROM message_count WHERE user_id = ? AND guild_id = ?",
+        # Update message count: one statement per message instead of SELECT + UPDATE.
+        row = await self.bot.db.execute_returning(
+            """INSERT INTO message_count (user_id, guild_id, count) VALUES (?, ?, 1)
+               ON CONFLICT(user_id, guild_id) DO UPDATE SET count = count + 1
+               RETURNING count""",
             message.author.id, message.guild.id
         )
-        
-        if current_count:
-            new_count = current_count[0] + 1
-            await self.bot.db.execute(
-                "UPDATE message_count SET count = ? WHERE user_id = ? AND guild_id = ?",
-                new_count, message.author.id, message.guild.id
-            )
-        else:
-            new_count = 1
-            await self.bot.db.execute(
-                "INSERT INTO message_count (user_id, guild_id, count) VALUES (?, ?, ?)",
-                message.author.id, message.guild.id, 1
-            )
+        new_count = row[0] if row else 1
         
         # Check message achievements
         await self.check_achievement(message.author, message.guild, "messages", new_count)
@@ -113,66 +101,62 @@ class Achievements(commands.Cog):
             return
         disabled = set(str(x) for x in (config.get('achievements', {}).get('disabled_ids') or []))
 
-        # Get achievements of this type that user qualifies for
+        # Achievements of this type the user qualifies for and does not have yet (one query)
         achievements = await self.bot.db.fetch_all(
-            "SELECT id, name, description, emoji, requirement_value FROM achievements WHERE requirement_type = ? AND requirement_value <= ?",
-            requirement_type, current_value
+            """SELECT a.id, a.name, a.description, a.emoji, a.requirement_value FROM achievements a
+               WHERE a.requirement_type = ? AND a.requirement_value <= ?
+                 AND NOT EXISTS (SELECT 1 FROM user_achievements ua
+                                 WHERE ua.user_id = ? AND ua.guild_id = ? AND ua.achievement_id = a.id)""",
+            requirement_type, current_value, user.id, guild.id
         )
-        
+
         for ach_id, name, description, emoji, req_value in achievements:
             if str(ach_id) in disabled or (name or "") in disabled:
                 continue
-            # Check if user already has it
-            has_it = await self.bot.db.fetch(
-                "SELECT 1 FROM user_achievements WHERE user_id = ? AND guild_id = ? AND achievement_id = ?",
-                user.id, guild.id, ach_id
+            # Award achievement
+            timestamp = datetime.datetime.now().isoformat()
+            await self.bot.db.execute(
+                "INSERT INTO user_achievements (user_id, guild_id, achievement_id, earned_at) VALUES (?, ?, ?, ?)",
+                user.id, guild.id, ach_id, timestamp
             )
-            
-            if not has_it:
-                # Award achievement
-                timestamp = datetime.datetime.now().isoformat()
-                await self.bot.db.execute(
-                    "INSERT INTO user_achievements (user_id, guild_id, achievement_id, earned_at) VALUES (?, ?, ?, ?)",
-                    user.id, guild.id, ach_id, timestamp
+                
+            # Notify user - Channel Logic
+            target_channel = None
+                
+            # 1. Check configured channel
+            ach_config = config.get('achievements', {}) if config else {}
+            channel_id = ach_config.get('channel_id')
+                
+            if channel_id:
+                 target_channel = guild.get_channel(int(channel_id))
+                
+            # 2. Fallback to General/System channel or current context (hard to get context here without passing it)
+            if not target_channel:
+                 if guild.system_channel:
+                     target_channel = guild.system_channel
+                 else:
+                     # Try finding a channel named "general" or "chat"
+                     for ch in guild.text_channels:
+                         if ch.name in ["general", "chat", "general-chat"]:
+                             target_channel = ch
+                             break
+                
+            # If still no channel, we might just fail silently or log it. 
+            # Preventing DM spam is priority.
+                
+            if target_channel:
+                embed = discord.Embed(
+                    title=f"{emoji} Achievement Unlocked!",
+                    description=f"{user.mention} has unlocked **{name}**!\n\n_{description}_",
+                    color=discord.Color.gold()
                 )
-                
-                # Notify user - Channel Logic
-                target_channel = None
-                
-                # 1. Check configured channel
-                ach_config = config.get('achievements', {}) if config else {}
-                channel_id = ach_config.get('channel_id')
-                
-                if channel_id:
-                     target_channel = guild.get_channel(int(channel_id))
-                
-                # 2. Fallback to General/System channel or current context (hard to get context here without passing it)
-                if not target_channel:
-                     if guild.system_channel:
-                         target_channel = guild.system_channel
-                     else:
-                         # Try finding a channel named "general" or "chat"
-                         for ch in guild.text_channels:
-                             if ch.name in ["general", "chat", "general-chat"]:
-                                 target_channel = ch
-                                 break
-                
-                # If still no channel, we might just fail silently or log it. 
-                # Preventing DM spam is priority.
-                
-                if target_channel:
-                    embed = discord.Embed(
-                        title=f"{emoji} Achievement Unlocked!",
-                        description=f"{user.mention} has unlocked **{name}**!\n\n_{description}_",
-                        color=discord.Color.gold()
-                    )
-                    embed.set_thumbnail(url=user.avatar.url if user.avatar else user.default_avatar.url)
-                    embed.set_footer(text=f"Congrats {user.display_name}!")
+                embed.set_thumbnail(url=user.avatar.url if user.avatar else user.default_avatar.url)
+                embed.set_footer(text=f"Congrats {user.display_name}!")
                     
-                    try:
-                        await target_channel.send(embed=embed)
-                    except:
-                        pass
+                try:
+                    await target_channel.send(embed=embed)
+                except:
+                    pass
 
     async def check_level_achievement(self, user, guild, level):
         """Check level achievements."""

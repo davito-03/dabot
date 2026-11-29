@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <script src="/static/js/error-reporter.js?v=1"></script>
+    <script src="/static/js/actions.js?v=1"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n-title="title.levels">Niveles — Dabot</title>
     <link rel="icon" href="https://davito.es/media/dabot.png">
@@ -41,14 +43,21 @@
         </main>
     </div>
     <script>
+        function escapeHtml(v) {
+            return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+        }
+        function safeUrl(u, fallback) {
+            const s = String(u || "").trim();
+            return /^https?:\/\//i.test(s) ? escapeHtml(s) : fallback;
+        }
         async function paint(rows, emptyMsg) {
             const box = document.getElementById('lb');
             if (!rows.length) { box.innerHTML = '<div class="empty">' + emptyMsg + '</div>'; return; }
             box.innerHTML = rows.map(r => `<div class="lb-row">
-                <div class="rank">#${r.rank}</div>
-                <img src="${r.avatar_url || 'https://cdn.discordapp.com/embed/avatars/0.png'}" alt="">
-                <div style="flex:1"><b>${r.username || r.user_id}</b><div class="mono">${t('lv.level')} ${r.level}</div></div>
-                <div><b>${r.xp}</b> XP</div>
+                <div class="rank">#${Number(r.rank) || ''}</div>
+                <img src="${safeUrl(r.avatar_url, 'https://cdn.discordapp.com/embed/avatars/0.png')}" alt="">
+                <div style="flex:1"><b>${escapeHtml(r.username || r.user_id)}</b><div class="mono">${t('lv.level')} ${Number(r.level) || 0}</div></div>
+                <div><b>${Number(r.xp) || 0}</b> XP</div>
             </div>`).join('');
         }
         async function loadLb() {
@@ -62,7 +71,7 @@
             }
             const gid = document.getElementById('guild-select').value;
             if (!gid) { box.innerHTML = '<div class="empty">Elige un servidor.</div>'; return; }
-            const data = await (await fetch('/api/public/leaderboard?guild_id=' + gid)).json();
+            const data = await (await fetch('/api/public/leaderboard?guild_id=' + encodeURIComponent(gid))).json();
             paint(data.leaderboard || [], 'Aún no hay XP en este servidor.');
         }
         fetch('/api/public/guilds').then(r => r.json()).then(d => {

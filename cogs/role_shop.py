@@ -62,6 +62,27 @@ class RoleShop(commands.Cog):
             await interaction.followup.send("❌ La duración no puede ser negativa.", ephemeral=True)
             return
 
+        # Check limits (10 for free guilds, 50 for Premium guilds)
+        existing_items = await self.bot.db.fetch_all(
+            "SELECT role_id FROM role_shop WHERE guild_id = ?", interaction.guild.id
+        )
+        is_premium = await self.bot.db.is_guild_premium(interaction.guild, self.bot)
+        max_roles = 50 if is_premium else 10
+        role_ids = {r[0] for r in existing_items} if existing_items else set()
+        if role.id not in role_ids and len(role_ids) >= max_roles:
+            if not is_premium:
+                await interaction.followup.send(
+                    f"❌ Has alcanzado el límite gratuito de **{max_roles} roles** en la tienda.\n"
+                    f"⭐ Con **Dabot Premium**, puedes ampliar la tienda hasta **50 roles** a la venta.",
+                    ephemeral=True
+                )
+            else:
+                await interaction.followup.send(
+                    f"❌ Has alcanzado el límite máximo de **{max_roles} roles** en la tienda.",
+                    ephemeral=True
+                )
+            return
+
         await self.bot.db.execute(
             "INSERT OR REPLACE INTO role_shop (guild_id, role_id, price, duration_days) VALUES (?, ?, ?, ?)",
             interaction.guild.id, role.id, price, duration_days

@@ -7,9 +7,11 @@ import os
 import datetime
 import time
 import re
+import warnings
 
-import google.generativeai as genai
-from duckduckgo_search import DDGS
+warnings.filterwarnings("ignore", category=FutureWarning)
+from google import genai
+from google.genai import types as genai_types
 import wikipedia
 import groq
 import cohere
@@ -364,18 +366,12 @@ class AIEngine:
             'models/gemini-2.5-flash',
             'models/gemini-2.5-flash-lite',
             'models/gemini-flash-latest',
-            'models/gemini-2.0-flash',
-            'models/gemini-2.5-pro',
+            'models/gemini-flash-lite-latest',
         ]
-        if self.gemini_keys:
-            # Configure with the first key initially just to be safe
-            genai.configure(api_key=self.gemini_keys[0])
-            try:
-                # Based on logs, 2.0-flash and pro-latest are valid but hitting quotas (429).
-                # 1.5-flash-latest returned 404.
-                self.gemini_model = None
-            except Exception:
-                pass
+        # One google-genai client per key (the old SDK used a global configure() that
+        # concurrent requests with different keys could overwrite).
+        self._genai_clients: dict[str, "genai.Client"] = {}
+        self.gemini_model = None
         
         # 2. Groq (Fast / Complex) - ASYNC
         self.groq_client = None
@@ -430,20 +426,22 @@ class AIEngine:
 
         discovered_models = []
         try:
-            genai.configure(api_key=self.gemini_keys[0])
+            client = self._genai_client(self.gemini_keys[0])
             all_models = await asyncio.wait_for(
-                self.bot.loop.run_in_executor(None, lambda: list(genai.list_models())),
+                self.bot.loop.run_in_executor(None, lambda: list(client.models.list())),
                 timeout=8,
             )
             for m in all_models:
-                name = m.name.lower()
-                if 'generateContent' not in getattr(m, 'supported_generation_methods', []):
+                name = (m.name or "").lower()
+                actions = getattr(m, 'supported_actions', None) or []
+                if actions and 'generateContent' not in actions:
                     continue
                 if 'gemini' not in name:
                     continue
-                if any(skip in name for skip in ('tts', 'image', 'robotics', 'audio', 'exp')):
+                if any(skip in name for skip in ('tts', 'image', 'robotics', 'audio', 'exp', 'computer-use', 'pro', 'banana', 'argon', 'preview')):
                     continue
-                discovered_models.append(m.name)
+                if 'flash' in name:
+                    discovered_models.append(m.name)
 
             def sort_key(name):
                 version = 0
@@ -475,12 +473,12 @@ class AIEngine:
         model_name = (self._gemini_ready(0) or self.gemini_models_list)[0]
         key = self.gemini_keys[0]
         try:
-            genai.configure(api_key=key)
-            model = genai.GenerativeModel(model_name)
+            client = self._genai_client(key)
             await asyncio.wait_for(
-                self.bot.loop.run_in_executor(
-                    None,
-                    lambda m=model: m.generate_content("Test", generation_config={"max_output_tokens": 1}),
+                client.aio.models.generate_content(
+                    model=model_name,
+                    contents="Test",
+                    config=genai_types.GenerateContentConfig(max_output_tokens=1),
                 ),
                 timeout=8,
             )
@@ -568,11 +566,25 @@ class AIEngine:
             return "openai-gpt4o"
         return "gemini-flash"
 
+    def _genai_client(self, api_key: str):
+        client = self._genai_clients.get(api_key)
+        if client is None:
+            client = genai.Client(api_key=api_key)
+            self._genai_clients[api_key] = client
+        return client
+
     def _gemini_tools(self, owner_tools=False):
         decls = list(self.tools_config[0]['function_declarations'])
         if owner_tools:
             decls = decls + self._owner_function_declarations
-        return [{'function_declarations': decls}]
+        return [genai_types.Tool(function_declarations=[
+            genai_types.FunctionDeclaration(
+                name=d['name'],
+                description=d.get('description', ''),
+                parameters_json_schema=d.get('parameters'),
+            )
+            for d in decls
+        ])]
 
     async def generate_response(self, messages, use_tools=True, is_premium=False, owner_tools=False):
         """
@@ -651,21 +663,21 @@ class AIEngine:
             primary_task = asyncio.create_task(_call_model(primary_model))
             all_tasks.append(primary_task)
 
-            done, _pending = await asyncio.wait({primary_task}, timeout=2.2)
+            done, _pending = await asyncio.wait({primary_task}, timeout=2.8)
             if primary_task in done:
                 try:
                     result, m_id = primary_task.result()
                     if result and (result[0] or result[1]):
                         text, fc = result
-                        logging.getLogger('Dabot').info(f"✅ Primary Model {m_id} succeeded within 2.2s.")
+                        logging.getLogger('Dabot').info(f"✅ Primary Model {m_id} succeeded within 2.8s.")
                         if cache_key and text:
                             self._cache[cache_key] = (text, time.time(), 300)
                         return text, fc, m_id
-                except Exception:
-                    pass
+                except Exception as e:
+                    logging.getLogger('Dabot').warning(f"⚠️ Primary Model {primary_model} failed: {e}")
 
-            logging.getLogger('Dabot').warning(
-                f"⏳ Primary {primary_model} delayed or failed. Launching backups in parallel..."
+            logging.getLogger('Dabot').info(
+                f"⏳ Primary {primary_model} exceeded speculative threshold (2.8s). Racing backups in parallel..."
             )
             for model in priority_list[1:]:
                 all_tasks.append(asyncio.create_task(_call_model(model)))
@@ -720,38 +732,47 @@ class AIEngine:
         last_exception = None
         
         # Outer Loop: Iterate through API KEYS
+        config = genai_types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            tools=self._gemini_tools(owner_tools) if use_tools else None,
+            safety_settings=[
+                genai_types.SafetySetting(category=s["category"], threshold=s["threshold"])
+                for s in safety_settings
+            ],
+            # The cog runs the tools itself; never let the SDK call Python functions.
+            automatic_function_calling=genai_types.AutomaticFunctionCallingConfig(disable=True),
+        )
+        contents = [
+            genai_types.Content(role=h["role"], parts=[genai_types.Part.from_text(text=str(h["parts"][0]))])
+            for h in history_for_gemini
+        ]
+        contents.append(genai_types.Content(
+            role="user", parts=[genai_types.Part.from_text(text=str(last_user_msg['parts'][0]))]
+        ))
+
         for key_index, api_key in enumerate(self.gemini_keys):
             try:
-                # Configure global genai with current key
-                genai.configure(api_key=api_key)
-                
+                client = self._genai_client(api_key)
+
                 # Prefer 2.5 Flash; skip models in rate-limit cooldown until they recover
                 for model_name in self._gemini_order(key_index)[:5]:
                     try:
-                        # Instantiate model on the fly using native system_instruction and safety_settings
-                        current_model = genai.GenerativeModel(
-                            model_name, 
-                            tools=self._gemini_tools(owner_tools) if use_tools else None,
-                            system_instruction=system_instruction,
-                            safety_settings=safety_settings
-                        )
-                        
-                        chat = current_model.start_chat(history=history_for_gemini)
                         response = await asyncio.wait_for(
-                            chat.send_message_async(last_user_msg['parts'][0]),
+                            client.aio.models.generate_content(model=model_name, contents=contents, config=config),
                             timeout=15,
                         )
-                        
-                        # Safely parse parts to avoid ValueError on response.text when a function call is present
+
+                        # Read parts directly: response.text is ambiguous when a function call is present
                         text = None
                         fc = None
-                        if response.parts:
-                            for part in response.parts:
-                                if part.function_call:
-                                    f = part.function_call
-                                    fc = {"name": f.name, "args": f.args}
-                                elif part.text:
-                                    text = part.text
+                        candidate = response.candidates[0] if response.candidates else None
+                        parts = (candidate.content.parts if candidate and candidate.content else None) or []
+                        for part in parts:
+                            if part.function_call:
+                                f = part.function_call
+                                fc = {"name": f.name, "args": dict(f.args or {})}
+                            elif part.text:
+                                text = part.text
                         
                         # If success, return immediately
                         if key_index > 0:
@@ -763,6 +784,12 @@ class AIEngine:
                         wait = self._rate_limit_wait(e)
                         if wait:
                             self._cool_gemini(key_index, model_name, wait)
+                            err_str = str(e).lower()
+                            if any(k in err_str for k in ("quota", "exceeded your current quota", "resource_exhausted")):
+                                logging.getLogger('Dabot').info(
+                                    f"🔑 Gemini Key #{key_index + 1} quota exhausted ({wait}s cooldown). Switching to next key..."
+                                )
+                                break
                         logging.getLogger('Dabot').warning(f"⚠️ Gemini Key #{key_index + 1} - Model {model_name} failed: {e}. Trying next...")
                         continue
             except Exception as e:
@@ -1297,6 +1324,27 @@ class Chatbot(commands.Cog):
         # Prevent checking if it's already a DM or from a bot
         if message.author.bot or not message.guild:
             return
+
+        # Emotional support is an exclusive Premium AI companion feature
+        if not await self.bot.db.is_guild_premium(message.guild, self.bot):
+            return
+
+        # Check if motivational / emotional support messages are enabled for this server (default False / disabled)
+        cfg_val = self.bot.config.get(message.guild.id, "chatbot.emotional_support")
+        if not cfg_val:
+            return
+
+        try:
+            row = await self.bot.db.fetch("SELECT emotional_support FROM ai_settings WHERE guild_id = ?", message.guild.id)
+            if not row:
+                return
+            val = row[0] if isinstance(row, (tuple, list)) else (row.get("emotional_support") if hasattr(row, "get") else row)
+            if isinstance(val, (tuple, list)) and len(val) > 0:
+                val = val[0]
+            if not val or int(val) == 0:
+                return
+        except Exception:
+            return
             
         content = message.content.lower()
         
@@ -1745,20 +1793,44 @@ class Chatbot(commands.Cog):
                     self.update_history(session_key, "user", user_entry)
                     self.update_history(session_key, "assistant", response_text)
 
-                    # Edit the thinking message with the complete response
-                    if len(response_text) > 2000:
-                        chunks = [response_text[i:i+1900] for i in range(0, len(response_text), 1900)]
+                    # Deliver response: use custom persona webhook if premium guild has configured persona
+                    custom_name, custom_avatar = (None, None)
+                    if message.guild and await self.bot.db.is_guild_premium(message.guild, self.bot):
                         try:
-                            await thinking_msg.edit(content=chunks[0])
-                        except:
-                            await message.reply(chunks[0])
-                        for chunk in chunks[1:]:
-                            await message.reply(chunk)
+                            from utils.webhooks import get_guild_persona, send_webhook
+                            custom_name, custom_avatar = await get_guild_persona(self.bot, message.guild.id)
+                        except Exception:
+                            pass
+
+                    if custom_name or custom_avatar:
+                        try:
+                            await thinking_msg.delete()
+                        except Exception:
+                            pass
+
+                        from utils.webhooks import send_webhook
+                        if len(response_text) > 2000:
+                            chunks = [response_text[i:i+1900] for i in range(0, len(response_text), 1900)]
+                            await send_webhook(self.bot, message.channel, content=f"{message.author.mention} {chunks[0]}")
+                            for chunk in chunks[1:]:
+                                await send_webhook(self.bot, message.channel, content=chunk)
+                        else:
+                            await send_webhook(self.bot, message.channel, content=f"{message.author.mention} {response_text}")
                     else:
-                        try:
-                            await thinking_msg.edit(content=response_text)
-                        except:
-                            await message.reply(response_text)
+                        # Standard bot reply: edit the thinking message with the complete response
+                        if len(response_text) > 2000:
+                            chunks = [response_text[i:i+1900] for i in range(0, len(response_text), 1900)]
+                            try:
+                                await thinking_msg.edit(content=chunks[0])
+                            except:
+                                await message.reply(chunks[0])
+                            for chunk in chunks[1:]:
+                                await message.reply(chunk)
+                        else:
+                            try:
+                                await thinking_msg.edit(content=response_text)
+                            except:
+                                await message.reply(response_text)
 
                     # Trigger instant memory consolidation in a non-blocking background task
                     self.bot.loop.create_task(self.consolidate_memory_for_user(message.author.id, message.guild.id))
@@ -1772,7 +1844,7 @@ class Chatbot(commands.Cog):
 
     # --- COMMANDS ---
 
-    @commands.hybrid_command(name="remember", aliases=["recordar"], description="The bot will remember this forever.", with_app_command=False)
+    @commands.hybrid_command(name="remember", aliases=["memorizar", "aprender"], description="The bot will remember this forever.", with_app_command=False)
     async def remember(self, ctx, *, text: str):
         await self._ack_hybrid(ctx)
         try:
@@ -1853,6 +1925,74 @@ class Chatbot(commands.Cog):
         else:
             await self.bot.db.execute("INSERT INTO ai_settings (guild_id, personality_prompt) VALUES (?, ?)", ctx.guild.id, prompt)
         await ctx.send("🎭 Personalidad actualizada.")
+
+    async def set_emotional_support(self, target, enabled: bool):
+        """Helper to toggle emotional support messages from prefix command or slash interaction."""
+        guild = getattr(target, "guild", None)
+        if not guild:
+            msg = "❌ Este comando solo puede usarse en un servidor."
+            if hasattr(target, "response"):
+                return await target.response.send_message(msg, ephemeral=True)
+            return await target.send(msg)
+
+        if enabled and not await self.bot.db.is_guild_premium(guild, self.bot):
+            from utils.premium import deny_text
+            from utils.helpers import guild_lang
+            msg = deny_text(guild_lang(self.bot, guild.id))
+            if hasattr(target, "response"):
+                return await target.response.send_message(msg, ephemeral=True)
+            return await target.send(msg)
+
+        val = 1 if enabled else 0
+        try:
+            await self.bot.db.execute(
+                """INSERT INTO ai_settings (guild_id, emotional_support) VALUES (?, ?)
+                   ON CONFLICT(guild_id) DO UPDATE SET emotional_support = excluded.emotional_support""",
+                guild.id, val
+            )
+        except Exception as e:
+            self.logger.error(f"Error saving emotional_support to ai_settings: {e}")
+
+        try:
+            self.bot.config.set_config(guild.id, "chatbot.emotional_support", bool(enabled))
+        except Exception as e:
+            self.logger.error(f"Error saving emotional_support to bot.config: {e}")
+
+        status_text = "activados ✅" if enabled else "desactivados ❌"
+        reply = f"💖 Mensajes motivacionales y de apoyo emocional **{status_text}** para este servidor."
+        if hasattr(target, "response"):
+            if target.response.is_done():
+                await target.followup.send(reply)
+            else:
+                await target.response.send_message(reply)
+        else:
+            await target.send(reply)
+
+    @commands.hybrid_command(
+        name="motivacion",
+        aliases=["apoyo_emocional", "motivation", "emotional_support"],
+        description="Activar o desactivar los mensajes motivacionales / apoyo emocional por IA.",
+        with_app_command=False
+    )
+    @commands.has_permissions(manage_guild=True)
+    async def motivacion_cmd(self, ctx, activado: bool):
+        await self._ack_hybrid(ctx)
+        await self.set_emotional_support(ctx, activado)
+
+    @commands.hybrid_command(
+        name="transcripcion",
+        aliases=["transcribir_audios", "voice_transcription", "audio_transcription"],
+        description="Activar o desactivar la transcripción automática de notas de voz y audios por IA.",
+        with_app_command=False
+    )
+    @commands.has_permissions(manage_guild=True)
+    async def transcripcion_cmd(self, ctx, activado: bool):
+        await self._ack_hybrid(ctx)
+        cog = self.bot.get_cog("AITools")
+        if cog and hasattr(cog, "set_voice_transcription"):
+            await cog.set_voice_transcription(ctx, activado)
+        else:
+            await ctx.send("❌ Módulo de herramientas IA no disponible.")
 
 
 

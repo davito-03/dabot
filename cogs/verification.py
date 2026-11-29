@@ -49,11 +49,12 @@ class Verification(commands.Cog):
             conn = sqlite3.connect(self._db_path(), timeout=5)
             try:
                 conn.execute("PRAGMA busy_timeout=5000")
-                flags = int(getattr(member, "public_flags", 0) or 0)
-                if hasattr(member, "public_flags") and member.public_flags:
+                flags = 0
+                pflags = getattr(member, "public_flags", None)
+                if pflags is not None:
                     try:
-                        flags = int(member.public_flags.value)
-                    except Exception:
+                        flags = int(getattr(pflags, "value", pflags))
+                    except (TypeError, ValueError, Exception):
                         flags = 0
                 created = ""
                 try:
@@ -499,6 +500,114 @@ class Verification(commands.Cog):
                 self.logger.warning(f"No se pudo asignar el rol no verificado a {member} en {member.guild.name}: Sin permisos.")
         await self.record_discord_sighting(member, "join")
 
+    def build_verification_error_embed(self, issue_type: str, guild: discord.Guild, member: discord.Member, detail: str = "") -> discord.Embed:
+        """Genera un embed diagnóstico detallado indicando la causa raíz y pasos de resolución."""
+        guild_name = guild.name if guild else "este servidor"
+        if issue_type == "hierarchy":
+            embed = discord.Embed(
+                title="⚠️ Error de Permisos y Jerarquía de Roles",
+                description="Dabot no ha podido otorgarte el rol de verificado debido a las restricciones de jerarquía o permisos de Discord.",
+                color=discord.Color.from_str("#FF5555")
+            )
+            embed.add_field(
+                name="❓ ¿Qué está sucediendo?",
+                value="El rol de **Dabot** en los ajustes del servidor está colocado por **debajo** del rol de verificado, o bien el bot carece del permiso de **Gestionar Roles**.",
+                inline=False
+            )
+            embed.add_field(
+                name="👤 Pasos para ti (Usuario)",
+                value="1. Has completado el reto correctamente, así que tu cuenta es válida.\n2. Avisa a un administrador o moderador de este servidor mostrándole este mensaje para que ajusten los roles.",
+                inline=False
+            )
+            embed.add_field(
+                name="🛠️ Pasos para Administradores / Staff",
+                value="1. Ve a **Ajustes del Servidor ➔ Roles**.\n2. Arrastra el rol **Dabot 🦞** hacia arriba para situarlo **por encima** del rol asignado a los usuarios verificados.\n3. Asegúrate de que el rol de Dabot tenga activado el permiso **Gestionar Roles**.\n4. El usuario podrá volver a pulsar el botón de verificación para obtener su rol de inmediato.",
+                inline=False
+            )
+        elif issue_type == "missing_role":
+            embed = discord.Embed(
+                title="⚠️ Rol de Verificación No Encontrado",
+                description="El rol configurado para otorgar tras la verificación ya no existe en el servidor.",
+                color=discord.Color.from_str("#FFAA00")
+            )
+            embed.add_field(
+                name="❓ ¿Qué está sucediendo?",
+                value="El rol que el servidor asignó para los usuarios verificados fue eliminado o renombrado sin actualizar la configuración de Dabot.",
+                inline=False
+            )
+            embed.add_field(
+                name="👤 Pasos para ti (Usuario)",
+                value="1. Comunica a un moderador que el rol de verificación parece haber sido eliminado.\n2. Espera a que el staff actualice la configuración en el bot.",
+                inline=False
+            )
+            embed.add_field(
+                name="🛠️ Pasos para Administradores",
+                value="1. Ejecuta el comando `/verification setup` en Discord o entra en [dabot.davito.es/dashboard](https://dabot.davito.es/dashboard).\n2. Vuelve a seleccionar el rol de miembro verificado y guarda los cambios.",
+                inline=False
+            )
+        elif issue_type == "not_configured":
+            embed = discord.Embed(
+                title="⚙️ Sistema de Verificación No Configurado",
+                description="El sistema de verificación aún no está activado o falta por configurar en este servidor.",
+                color=discord.Color.from_str("#FFAA00")
+            )
+            embed.add_field(
+                name="❓ ¿Qué está sucediendo?",
+                value="El bot está en el servidor pero los administradores aún no han establecido los roles requeridos para la verificación.",
+                inline=False
+            )
+            embed.add_field(
+                name="👤 Pasos para ti (Usuario)",
+                value="1. Notifica a los administradores del servidor para que activen la verificación.",
+                inline=False
+            )
+            embed.add_field(
+                name="🛠️ Pasos para Administradores",
+                value="1. Usa `/verification setup` para configurar el canal y los roles de no-verificado y verificado.\n2. O activa el módulo desde [dabot.davito.es/dashboard](https://dabot.davito.es/dashboard).",
+                inline=False
+            )
+        elif issue_type == "challenge_failed":
+            embed = discord.Embed(
+                title="❌ Reto de Verificación Incorrecto",
+                description="La opción seleccionada no coincide con el reto propuesto.",
+                color=discord.Color.from_str("#FF5555")
+            )
+            embed.add_field(
+                name="❓ ¿Qué está sucediendo?",
+                value="Para proteger la comunidad contra bots automáticos, debes seleccionar exactamente la opción indicada en la pregunta.",
+                inline=False
+            )
+            embed.add_field(
+                name="💡 Pasos para solucionarlo",
+                value="1. Vuelve a hacer clic en el botón **Verificar** en el canal de verificación.\n2. Lee con atención la fruta o el cálculo matemático solicitado.\n3. Si tienes dificultades, puedes verificar desde la web con el botón adjunto.",
+                inline=False
+            )
+        elif issue_type == "already_verified":
+            embed = discord.Embed(
+                title="ℹ️ Ya Estás Verificado",
+                description="Tu cuenta ya posee el rol de miembro verificado en este servidor.",
+                color=discord.Color.from_str("#00FF88")
+            )
+            embed.add_field(
+                name="❓ ¿No puedes ver los canales?",
+                value="1. Reinicia tu app de Discord o pulsa **Ctrl + R** en PC para refrescar la caché.\n2. Revisa si el servidor requiere aceptar las reglas nativas de Discord (pantalla de bienvenida/reglas).\n3. Si continúas sin ver los canales, contacta con el staff para que revisen los permisos del canal.",
+                inline=False
+            )
+        else:
+            embed = discord.Embed(
+                title="❌ Error al Procesar la Verificación",
+                description=f"Ocurrió un error inesperado al procesar la verificación: {detail or 'Error desconocido'}",
+                color=discord.Color.from_str("#FF5555")
+            )
+            embed.add_field(
+                name="💡 ¿Qué puedes hacer?",
+                value="1. Inténtalo de nuevo en unos momentos.\n2. Si el error persiste, notifícalo a un moderador del servidor.",
+                inline=False
+            )
+
+        embed.set_footer(text=f"Dabot · Sistema de Verificación · {guild_name}", icon_url="https://davito.es/media/dabot.png")
+        return embed
+
     async def start_verification(self, interaction: discord.Interaction):
         await self.ensure_table()
         config = await self.bot.db.fetch(
@@ -506,7 +615,8 @@ class Verification(commands.Cog):
             interaction.guild.id
         )
         if not config or not config[0]:
-            await interaction.response.send_message("❌ El sistema de verificación no está configurado en este servidor.", ephemeral=True)
+            embed = self.build_verification_error_embed("not_configured", interaction.guild, interaction.user)
+            await interaction.response.send_message(embed=embed, ephemeral=True)
             return
 
         unverified_role_id, verified_role_id, verification_type = config[1], config[2], config[3]
@@ -514,7 +624,8 @@ class Verification(commands.Cog):
 
         # Check if already verified
         if verified_role and verified_role in interaction.user.roles:
-            await interaction.response.send_message("✅ Ya estás verificado en este servidor.", ephemeral=True)
+            embed = self.build_verification_error_embed("already_verified", interaction.guild, interaction.user)
+            await interaction.response.send_message(embed=embed, ephemeral=True)
             return
 
         if verification_type == "web":
@@ -593,7 +704,8 @@ class Verification(commands.Cog):
         unverified_role = interaction.guild.get_role(unverified_role_id)
 
         if not verified_role:
-            await interaction.response.send_message("❌ Error: No se pudo encontrar el rol de verificado configurado.", ephemeral=True)
+            embed = self.build_verification_error_embed("missing_role", interaction.guild, member)
+            await interaction.response.send_message(embed=embed, ephemeral=True)
             return
 
         roles_to_add = [verified_role]
@@ -628,14 +740,12 @@ class Verification(commands.Cog):
             )
 
         except discord.Forbidden:
-            await interaction.response.send_message(
-                "❌ Hubo un error de permisos al intentar asignarte los roles. "
-                "Por favor, notifica a un administrador (asegúrate de que el rol jerárquico del bot está por encima de los roles de verificación).",
-                ephemeral=True
-            )
+            embed = self.build_verification_error_embed("hierarchy", interaction.guild, member)
+            await interaction.response.send_message(embed=embed, ephemeral=True)
             self.logger.error(f"Falta de permisos al otorgar roles de verificación en {interaction.guild.name}")
         except Exception as e:
-            await interaction.response.send_message(f"❌ Ocurrió un error inesperado al procesar la verificación: {e}", ephemeral=True)
+            embed = self.build_verification_error_embed("unexpected", interaction.guild, member, detail=str(e))
+            await interaction.response.send_message(embed=embed, ephemeral=True)
             self.logger.error(f"Error inesperado en verificación en {interaction.guild.name}: {e}")
 
     @commands.Cog.listener()
@@ -833,7 +943,11 @@ class EmojiVerificationView(discord.ui.View):
             if chosen_emoji == self.target_emoji:
                 await self.cog.complete_verification(interaction, self.verified_role_id, self.unverified_role_id, method="emoji")
             else:
-                await interaction.response.send_message("❌ Selección incorrecta. Por favor, intenta verificar de nuevo desde el botón del panel.", ephemeral=True)
+                embed = self.cog.build_verification_error_embed("challenge_failed", interaction.guild, interaction.user)
+                view = discord.ui.View()
+                url = f"{DASHBOARD_URL}/verify/{interaction.guild.id}"
+                view.add_item(discord.ui.Button(label="Verificar vía Web", style=discord.ButtonStyle.link, url=url))
+                await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
             self.stop()
         return callback
 
@@ -872,7 +986,11 @@ class MathVerificationView(discord.ui.View):
             if chosen_option == self.correct_answer:
                 await self.cog.complete_verification(interaction, self.verified_role_id, self.unverified_role_id, method="math")
             else:
-                await interaction.response.send_message("❌ Respuesta incorrecta. Por favor, intenta verificar de nuevo desde el botón del panel.", ephemeral=True)
+                embed = self.cog.build_verification_error_embed("challenge_failed", interaction.guild, interaction.user)
+                view = discord.ui.View()
+                url = f"{DASHBOARD_URL}/verify/{interaction.guild.id}"
+                view.add_item(discord.ui.Button(label="Verificar vía Web", style=discord.ButtonStyle.link, url=url))
+                await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
             self.stop()
         return callback
 

@@ -8,6 +8,27 @@ import logging
 log = logging.getLogger("Dabot.Polls")
 
 
+def render_poll_embed(question: str, options: list[str], votes: dict, author_name: str, author_avatar: str = "", closed: bool = False) -> discord.Embed:
+    total_votes = sum(len(v) for v in votes.values())
+    embed = discord.Embed(
+        title=f"📊 {question}"[:256],
+        color=discord.Color.from_rgb(0, 255, 136) if not closed else discord.Color.greyple(),
+        timestamp=datetime.datetime.utcnow(),
+    )
+    lines = []
+    for i, opt in enumerate(options):
+        count = len(votes.get(i, set()))
+        pct = (count / total_votes * 100) if total_votes > 0 else 0
+        filled = int(round((pct / 100) * 12))
+        bar = "█" * filled + "░" * (12 - filled)
+        lines.append(f"**{opt}**\n`{bar}` **{pct:.1f}%** ({count} votos)\n")
+
+    embed.description = "\n".join(lines)
+    status_str = f"🗳️ Total de votos: {total_votes}" if not closed else f"🔒 Encuesta finalizada · Total: {total_votes} votos"
+    embed.set_footer(text=f"{status_str} · Por {author_name}", icon_url=author_avatar or None)
+    return embed
+
+
 class PollView(discord.ui.View):
     def __init__(self, options: list[str], message_id: int, bot, votes: dict = None):
         super().__init__(timeout=None)
@@ -61,7 +82,17 @@ class PollView(discord.ui.View):
                     option_name = self.options[i]
                     item.label = f"{option_name}  ({count})"
 
-            await interaction.response.edit_message(view=self)
+            # Re-render embed with live dynamic progress bars
+            if interaction.message and interaction.message.embeds:
+                old_embed = interaction.message.embeds[0]
+                q_text = old_embed.title.replace("📊 ", "").strip()
+                footer_text = old_embed.footer.text if old_embed.footer else ""
+                author_name = footer_text.split("Por ")[-1] if "Por " in footer_text else "Usuario"
+                author_avatar = old_embed.footer.icon_url if old_embed.footer else ""
+                new_embed = render_poll_embed(q_text, self.options, self.votes, author_name, author_avatar)
+                await interaction.response.edit_message(embed=new_embed, view=self)
+            else:
+                await interaction.response.edit_message(view=self)
         return callback
 
 
@@ -123,15 +154,12 @@ class Polls(commands.Cog):
         options = [o for o in [option1, option2, option3, option4, option5,
                                 option6, option7, option8, option9, option10] if o]
 
-        embed = discord.Embed(
-            title=f"📊 {question}",
-            description="Click a button to cast your vote!",
-            color=discord.Color.blurple(),
-            timestamp=datetime.datetime.now()
-        )
-        embed.set_footer(
-            text=f"Poll by {interaction.user.display_name}",
-            icon_url=interaction.user.display_avatar.url
+        embed = render_poll_embed(
+            question=question,
+            options=options,
+            votes={},
+            author_name=interaction.user.display_name,
+            author_avatar=interaction.user.display_avatar.url,
         )
 
         message = await interaction.followup.send(embed=embed, wait=True)
@@ -155,7 +183,7 @@ class Polls(commands.Cog):
             )
 
     # ── Prefix command (keeps | separator syntax for backwards compat) ────────
-    @commands.command(name="poll", help="Create a poll. Format: !poll Question | Option 1 | Option 2 ...")
+    @commands.command(name="poll", aliases=["encuesta"], help="Create a poll. Format: !poll Question | Option 1 | Option 2 ...")
     @commands.has_permissions(manage_messages=True)
     async def poll_prefix(self, ctx, *, text: str):
         parts = [p.strip() for p in text.split("|")]

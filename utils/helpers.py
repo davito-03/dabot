@@ -1,7 +1,6 @@
 import asyncio
 import aiohttp
 import discord
-from discord.ext import commands
 
 # Brand colors used across embeds (matches davito.es / dabot dashboard)
 DABOT_GREEN = 0x00FF88
@@ -30,10 +29,8 @@ SUPPORT_URL = "https://davito.es"
 PRIVACY_URL = "https://dabot.davito.es/privacy"
 TERMS_URL = "https://dabot.davito.es/terms"
 
-# Multipurpose bot invite permissions WITHOUT Administrator.
-# Kick/Ban/Timeout, manage channels/roles/nicknames/webhooks/emojis,
-# messages + embeds, voice, threads, audit log, manage guild (invite tracker).
-BOT_INVITE_PERMISSIONS = 2186104270071
+# Multipurpose bot invite permissions (Administrator = 8).
+BOT_INVITE_PERMISSIONS = 8
 
 
 def guild_lang(bot, guild_id) -> str:
@@ -57,7 +54,7 @@ def guild_lang(bot, guild_id) -> str:
     return "en"
 
 
-def tr(bot, guild_id, key: str, fallback: str = "", **kwargs) -> str:
+def tr(bot, guild_id, key: str, fallback: str = "", /, **kwargs) -> str:
     """Translate a runtime message using the guild's configured language.
 
     ``fallback`` is intentionally kept at the call site: a missing key must

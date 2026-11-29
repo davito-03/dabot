@@ -1,7 +1,6 @@
 """Server setup health checklist for dashboard and /start."""
 from __future__ import annotations
 
-import json
 
 
 def evaluate(conn, guild_id: int, config: dict | None) -> dict:

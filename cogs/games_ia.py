@@ -1,13 +1,10 @@
 import logging
 import discord
 from discord.ext import commands
-from discord import app_commands
-import os
 import aiohttp
 import io
 import urllib.parse
 import json
-import asyncio
 from PIL import Image, ImageDraw, ImageFont
 
 class GamesIA(commands.Cog):

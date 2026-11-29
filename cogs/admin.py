@@ -1,3 +1,4 @@
+import io
 import logging
 import re
 import asyncio
@@ -138,6 +139,7 @@ class Admin(commands.Cog):
         self.bot = bot
         self.super_owner_id = int(os.getenv('SUPER_OWNER_ID', 0))
         self.logger = logging.getLogger('Dabot')
+        self._tracked_users: set[int] = set()
         # Add global check immediately
         bot.add_check(self.global_blacklist_check)
 
@@ -167,6 +169,13 @@ class Admin(commands.Cog):
             engine.clear_repair_state()
 
     async def cog_load(self):
+        try:
+            rows = await self.bot.db.fetch_all("SELECT user_id FROM tracking")
+            self._tracked_users = {int(r[0]) for r in rows if r and r[0]}
+        except Exception as e:
+            self.logger.debug(f"Failed to load tracking cache: {e}")
+            self._tracked_users = set()
+
         tree = self.bot.tree
         if getattr(tree, "_dabot_abuse_check", False):
             return
@@ -292,7 +301,6 @@ class Admin(commands.Cog):
 
     @staticmethod
     def _premium_purchase_embed(guild_id=None):
-        from utils.premium import FREE_FEATURES, PREMIUM_FEATURES
         target = f"\n\n**Servidor:** `{guild_id}`" if guild_id else ""
         return discord.Embed(
             title="🦞 Dabot Premium",
@@ -586,10 +594,8 @@ class Admin(commands.Cog):
         view = RepairView(self.bot, fixes, ctx.author.id)
         
         if len(final_text) > 2000:
-             with open("health_check.txt", "w", encoding="utf-8") as f:
-                 f.write(final_text.replace("*", ""))
-             await msg.edit(content="Report is too long:", attachments=[discord.File("health_check.txt")], view=view)
-             os.remove("health_check.txt")
+             report = io.BytesIO(final_text.replace("*", "").encode("utf-8"))
+             await msg.edit(content="Report is too long:", attachments=[discord.File(report, filename="health_check.txt")], view=view)
         else:
             await msg.edit(content=final_text, view=view)
 
@@ -714,20 +720,21 @@ class Admin(commands.Cog):
         
         if existing:
             await self.bot.db.execute("DELETE FROM tracking WHERE user_id = ?", uid)
+            self._tracked_users.discard(int(uid))
             await ctx.send(f"🛑 Tracking STOPPED for user `{uid}`.")
         else:
             now = datetime.datetime.now().isoformat()
             await self.bot.db.execute("INSERT INTO tracking (user_id, started_at) VALUES (?, ?)", uid, now)
+            self._tracked_users.add(int(uid))
             await ctx.send(f"👀 Tracking STARTED for user `{uid}`.\nActivity logs will be saved to `logs/activity_{uid}.txt`.")
 
     @commands.Cog.listener()
     async def on_presence_update(self, before, after):
-        # 1. Check if user is being tracked
+        # 1. Fast in-memory check without touching SQLite (avoids 100+ DB queries per minute)
+        if self.bot.is_closed() or not self._tracked_users or after.id not in self._tracked_users:
+            return
+
         try:
-            is_tracked = await self.bot.db.fetch("SELECT started_at FROM tracking WHERE user_id = ?", after.id)
-            if not is_tracked:
-                 return
-            
             # Debug
             self.logger.debug(f"Tracking update for {after} ({after.id})")
                  
@@ -795,8 +802,7 @@ class Admin(commands.Cog):
 
     @premium_slash.command(name="status", description="See this server's Premium plan.")
     async def premium_status(self, interaction: discord.Interaction):
-        from utils.premium import plan_label, PLANS, FREE_FEATURES, PREMIUM_FEATURES
-        from utils.helpers import DASHBOARD_URL
+        from utils.premium import plan_label, FREE_FEATURES, PREMIUM_FEATURES
         active = False
         rec = None
         if interaction.guild:
@@ -865,8 +871,14 @@ class Admin(commands.Cog):
             await interaction.response.send_message("Solo el superusuario.", ephemeral=True)
             return
         gid = int("".join(c for c in guild_id if c.isdigit()) or "0")
-        await self.bot.db.execute("DELETE FROM premium_guilds WHERE guild_id = ?", gid)
-        await interaction.response.send_message(f"✅ Premium quitado a `{gid}`.", ephemeral=True)
+        now = datetime.datetime.now().isoformat()
+        await self.bot.db.execute(
+            """INSERT INTO premium_guilds (guild_id, activated_at, expires_at, plan)
+               VALUES (?, ?, ?, 'disabled')
+               ON CONFLICT(guild_id) DO UPDATE SET plan = 'disabled', expires_at = excluded.expires_at""",
+            gid, now, now,
+        )
+        await interaction.response.send_message(f"✅ Premium desactivado en `{gid}`.", ephemeral=True)
 
     @commands.group(name="premium", description="Learn about Premium features.", invoke_without_command=True)
     async def premium(self, ctx):

@@ -79,13 +79,14 @@ class Stats(commands.Cog):
     @commands.hybrid_group(name="stats", description="📊 Server and user statistics.")
     async def stats_group(self, ctx):
         if ctx.invoked_subcommand is None:
-            embed = discord.Embed(title="📊 Statistics Commands", description=(
-                "`/stats server` — Crecimiento del servidor\n"
+            embed = discord.Embed(title="📊 Comandos de Estadísticas", description=(
+                "`/stats autoconfig` — Configura automáticamente la categoría con contadores en vivo\n"
+                "`/stats setup <tipo>` — Crea un canal de estadísticas individual\n"
+                "`/stats remove <canal>` — Elimina un canal de estadísticas\n"
+                "`/stats server` — Gráfico de crecimiento del servidor\n"
                 "`/stats emoji` — Emojis más usados\n"
                 "`/stats activity [user]` — Actividad de un usuario\n"
-                "`/stats invites` — Ranking de invitaciones\n"
-                "`/stats setup` — Canal de estadísticas en vivo\n"
-                "`/stats remove` — Quitar canal de stats"
+                "`/stats invites` — Ranking de invitaciones"
             ), color=discord.Color.blue())
             await ctx.send(embed=embed)
 
@@ -148,6 +149,22 @@ class Stats(commands.Cog):
         elif stat_type == 'humans':
             count = len([m for m in guild.members if not m.bot])
             return fmt.format(count=count)
+        elif stat_type == 'online':
+            count = len([m for m in guild.members if getattr(m, 'status', discord.Status.offline) != discord.Status.offline])
+            return fmt.format(count=count)
+        elif stat_type == 'voice':
+            count = sum(len(vc.members) for vc in guild.voice_channels)
+            return fmt.format(count=count)
+        elif stat_type == 'boosts':
+            count = getattr(guild, 'premium_subscription_count', 0) or 0
+            tier = getattr(guild, 'premium_tier', 0) or 0
+            return fmt.format(count=count, tier=tier)
+        elif stat_type == 'roles':
+            count = len(guild.roles)
+            return fmt.format(count=count)
+        elif stat_type == 'channels':
+            count = len(guild.channels)
+            return fmt.format(count=count)
         elif stat_type in ('time', 'date'):
             now = now_in_tz(tz_name)
             try:
@@ -156,31 +173,41 @@ class Stats(commands.Cog):
                 return now.strftime("%H:%M" if stat_type == "time" else "%d %b %Y")
         return None
 
-    @stats_group.command(name="setup", description="Create a live stats voice channel with presets and timezone.")
+    @stats_group.command(name="setup", description="Crea un canal de estadísticas en vivo.")
     @commands.has_permissions(administrator=True)
     @app_commands.describe(
-        stat_type="Qué mostrar",
-        timezone="Ciudad/país (Spain, Mexico, Madrid) o IANA/manual (Europe/Madrid, UTC+1)",
+        stat_type="Qué métrica mostrar en el canal",
+        timezone="Ciudad/país (Spain, Mexico, Madrid) o IANA/manual (Europe/Madrid, UTC+1) para hora/fecha",
     )
     @app_commands.choices(stat_type=[
-        app_commands.Choice(name="👥 Miembros", value="members"),
-        app_commands.Choice(name="👤 Humanos", value="humans"),
+        app_commands.Choice(name="👥 Total Miembros", value="members"),
+        app_commands.Choice(name="🟢 En Línea", value="online"),
+        app_commands.Choice(name="🎙️ En Canales de Voz", value="voice"),
+        app_commands.Choice(name="💎 Server Boosts", value="boosts"),
+        app_commands.Choice(name="👤 Usuarios Humanos", value="humans"),
         app_commands.Choice(name="🤖 Bots", value="bots"),
-        app_commands.Choice(name="🕒 Hora", value="time"),
-        app_commands.Choice(name="📅 Fecha", value="date"),
+        app_commands.Choice(name="🏷️ Total Roles", value="roles"),
+        app_commands.Choice(name="📁 Total Canales", value="channels"),
+        app_commands.Choice(name="🕒 Hora Actual", value="time"),
+        app_commands.Choice(name="📅 Fecha Actual", value="date"),
     ])
     async def setup(self, ctx, stat_type: str, timezone: str = "Europe/Madrid"):
         stat_type = (stat_type.value if hasattr(stat_type, "value") else stat_type).lower()
         tz_name = resolve_tz(timezone)
         valid_types = {
-            'members': "👥 Members: {count}",
+            'members': "👥 Miembros: {count}",
+            'online': "🟢 En Línea: {count}",
+            'voice': "🎙️ En Voz: {count}",
+            'boosts': "💎 Boosts: {count}",
+            'humans': "👤 Humanos: {count}",
             'bots': "🤖 Bots: {count}",
-            'humans': "👤 Humans: {count}",
+            'roles': "🏷️ Roles: {count}",
+            'channels': "📁 Canales: {count}",
             'time': "🕒 %H:%M",
             'date': "📅 %d %b %Y"
         }
         if stat_type not in valid_types:
-            await ctx.send("❌ Tipo inválido. Elige members, bots, humans, time o date.")
+            await ctx.send(f"❌ Tipo inválido. Opciones disponibles: {', '.join(valid_types.keys())}")
             return
         try:
             await self.bot.db.execute("ALTER TABLE stats_channels ADD COLUMN timezone TEXT")
@@ -190,21 +217,105 @@ class Stats(commands.Cog):
             ctx.guild.default_role: discord.PermissionOverwrite(connect=False)
         }
         try:
+            fmt = valid_types[stat_type]
+            initial_name = self.get_stat_value(ctx.guild, stat_type, fmt, tz_name) or "Stats Loading..."
             channel = await ctx.guild.create_voice_channel(
-                name="Stats Loading...",
+                name=initial_name,
                 overwrites=overwrites,
                 reason="Dabot stats channel"
             )
-            fmt = valid_types[stat_type]
             await self.bot.db.execute(
                 "INSERT INTO stats_channels (channel_id, guild_id, type, format, timezone) VALUES (?, ?, ?, ?, ?)",
                 channel.id, ctx.guild.id, stat_type, fmt, tz_name
             )
-            new_name = self.get_stat_value(ctx.guild, stat_type, fmt, tz_name)
-            await channel.edit(name=new_name, reason="Dabot stats")
-            await ctx.send(f"✅ Canal de stats: {channel.mention} · zona `{tz_name}`")
+            self.channel_last_edit[channel.id] = time.time()
+            await ctx.send(f"✅ Canal de estadísticas creado: {channel.mention}")
         except Exception as e:
-            await ctx.send(f"❌ Error creating channel: {e}")
+            await ctx.send(f"❌ Error al crear el canal: {e}")
+
+    @stats_group.command(name="autoconfig", description="Crea automáticamente una categoría completa con contadores en vivo del servidor.")
+    @commands.has_permissions(administrator=True)
+    async def autoconfig(self, ctx):
+        """Crea la categoría 📊 ESTADÍSTICAS con canales de voz no conectables para Miembros, En Línea, En Voz y Boosts."""
+        if getattr(ctx, "interaction", None):
+            await ctx.defer()
+
+        guild = ctx.guild
+        me = guild.me
+        if not me.guild_permissions.manage_channels:
+            await ctx.send("❌ Dabot necesita el permiso **Gestionar Canales** o **Administrador** para configurar las estadísticas.")
+            return
+
+        try:
+            await self.bot.db.execute("ALTER TABLE stats_channels ADD COLUMN timezone TEXT")
+        except Exception:
+            pass
+
+        # Buscar si ya existe una categoría de estadísticas previa
+        category = discord.utils.get(guild.categories, name="📊 ESTADÍSTICAS")
+        if not category:
+            category = discord.utils.get(guild.categories, name="📊 Server Stats")
+        
+        overwrites = {
+            guild.default_role: discord.PermissionOverwrite(connect=False, view_channel=True)
+        }
+
+        try:
+            if not category:
+                category = await guild.create_category(
+                    name="📊 ESTADÍSTICAS",
+                    position=0,
+                    overwrites=overwrites,
+                    reason="Dabot Live Stats autoconfig"
+                )
+            else:
+                try:
+                    await category.edit(position=0, overwrites=overwrites)
+                except Exception:
+                    pass
+        except Exception as e:
+            await ctx.send(f"❌ Error al crear la categoría de estadísticas: {e}")
+            return
+
+        stat_presets = [
+            ("members", "👥 Miembros: {count}"),
+            ("online", "🟢 En Línea: {count}"),
+            ("voice", "🎙️ En Voz: {count}"),
+            ("boosts", "💎 Boosts: {count}"),
+        ]
+
+        created_channels = []
+        for stat_type, fmt in stat_presets:
+            try:
+                name = self.get_stat_value(guild, stat_type, fmt) or f"📊 {stat_type}"
+                ch = await guild.create_voice_channel(
+                    name=name,
+                    category=category,
+                    overwrites=overwrites,
+                    reason="Dabot Live Stats"
+                )
+                await self.bot.db.execute(
+                    "INSERT INTO stats_channels (channel_id, guild_id, type, format, timezone) VALUES (?, ?, ?, ?, ?)",
+                    ch.id, guild.id, stat_type, fmt, "Europe/Madrid"
+                )
+                self.channel_last_edit[ch.id] = time.time()
+                created_channels.append(ch)
+                await asyncio.sleep(1)
+            except Exception as e:
+                self.logger.warning(f"Failed to create stat channel {stat_type}: {e}")
+
+        embed = discord.Embed(
+            title="📊 Sistema de Estadísticas Configurado",
+            description=(
+                f"Se ha creado la categoría **{category.name}** en la parte superior del servidor con contadores en vivo.\n\n"
+                + "\n".join(f"• {ch.mention} — `{ch.name}`" for ch in created_channels)
+                + "\n\nℹ️ *Los contadores se actualizan automáticamente de forma periódica respetando los límites de Discord.*"
+            ),
+            color=discord.Color.from_str("#00FF88"),
+            timestamp=datetime.datetime.now(datetime.timezone.utc)
+        )
+        embed.set_footer(text="Dabot Live Stats • Para eliminar usa /stats remove")
+        await ctx.send(embed=embed)
 
     @stats_group.command(name="remove", description="Remove a live stats voice channel.")
     @commands.has_permissions(administrator=True)

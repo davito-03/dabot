@@ -1,6 +1,5 @@
 import discord
 from discord.ext import commands
-import sqlite3
 
 class Social(commands.Cog):
     def __init__(self, bot):
@@ -36,7 +35,7 @@ class Social(commands.Cog):
         
         await ctx.send(f"✅ Updated your **{platform}**.")
 
-    @commands.hybrid_command(name="profile", description="View a user's profile.")
+    @commands.command(name="profile", description="View a user's profile.")
     async def profile(self, ctx, member: discord.Member = None):
         """
         Show a comprehensive profile card.

@@ -5,10 +5,10 @@ import logging
 import re
 import datetime
 import os
-import aiohttp
 import json
 import time
 from collections import defaultdict
+from utils import ai_quota
 
 # Pre-filter keywords to save on HTTP requests (optional, but good for performance)
 TOXICITY_KEYWORDS = [
@@ -18,6 +18,56 @@ TOXICITY_KEYWORDS = [
     "matar", "morir", "puta", "mierda", "joder", "odio", "suicid",
     "marica", "zorra", "violación"
 ]
+
+
+class QuickModAlertView(discord.ui.View):
+    def __init__(self, bot, target_user_id: int, message_id: int, channel_id: int):
+        super().__init__(timeout=86400)
+        self.bot = bot
+        self.target_user_id = target_user_id
+        self.message_id = message_id
+        self.channel_id = channel_id
+
+    @discord.ui.button(label="Silenciar 1h", style=discord.ButtonStyle.danger, emoji="🔇")
+    async def mute_user(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not interaction.user.guild_permissions.moderate_members and not interaction.user.guild_permissions.administrator:
+            return await interaction.response.send_message("❌ No tienes permisos para moderar miembros.", ephemeral=True)
+        member = interaction.guild.get_member(self.target_user_id)
+        if not member:
+            return await interaction.response.send_message("❌ El usuario ya no está en el servidor.", ephemeral=True)
+        try:
+            await member.timeout(datetime.timedelta(hours=1), reason=f"Silenciado por {interaction.user} tras alerta IA")
+            button.disabled = True
+            await interaction.response.edit_message(view=self)
+            await interaction.followup.send(f"✅ {member.mention} ha sido silenciado por 1 hora por {interaction.user.mention}.")
+        except Exception as e:
+            await interaction.followup.send(f"❌ Error al silenciar: {e}", ephemeral=True)
+
+    @discord.ui.button(label="Expulsar", style=discord.ButtonStyle.secondary, emoji="👢")
+    async def kick_user(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not interaction.user.guild_permissions.kick_members and not interaction.user.guild_permissions.administrator:
+            return await interaction.response.send_message("❌ No tienes permisos para expulsar miembros.", ephemeral=True)
+        member = interaction.guild.get_member(self.target_user_id)
+        if not member:
+            return await interaction.response.send_message("❌ El usuario ya no está en el servidor.", ephemeral=True)
+        try:
+            await member.kick(reason=f"Expulsado por {interaction.user} tras alerta IA")
+            button.disabled = True
+            await interaction.response.edit_message(view=self)
+            await interaction.followup.send(f"👢 {member.mention} ha sido expulsado por {interaction.user.mention}.")
+        except Exception as e:
+            await interaction.followup.send(f"❌ Error al expulsar: {e}", ephemeral=True)
+
+    @discord.ui.button(label="Descartar", style=discord.ButtonStyle.gray, emoji="✅")
+    async def dismiss(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not interaction.user.guild_permissions.manage_messages and not interaction.user.guild_permissions.administrator:
+            return await interaction.response.send_message("❌ No tienes permisos para gestionar mensajes.", ephemeral=True)
+        for c in self.children:
+            c.disabled = True
+        try:
+            await interaction.response.edit_message(content="*Alerta revisada y descartada por staff.*", view=self)
+        except Exception:
+            pass
 
 class AIModeration(commands.Cog):
     """
@@ -99,7 +149,15 @@ class AIModeration(commands.Cog):
         embed.add_field(name="Canal de alertas", value=channel.mention if channel else "❌ Desactivado", inline=False)
         embed.add_field(name="Nivel de análisis", value=tier_label, inline=True)
         embed.add_field(name="Uso en el último minuto", value=f"`{recent_count}` / `{max_analyses}` msgs", inline=True)
-        embed.add_field(name="Filtro de Toxicidad (IA)", value="✅ Activo" if self.openai_key else "❌ Sin clave", inline=True)
+
+        quota_stat = await ai_quota.get_guild_quota_status(self.bot, interaction.guild.id, "automod")
+        embed.add_field(
+            name="Cuota Diaria de Análisis IA",
+            value=f"📊 `{quota_stat['used']}` / `{quota_stat['max']}` {quota_stat['unit']} hoy ({quota_stat['percent_used']}%)",
+            inline=False
+        )
+
+        embed.add_field(name="Filtro de Toxicidad (IA)", value="✅ Activo" if self.openai_key else "✅ Swarm IA / Rotativo", inline=True)
         embed.add_field(name="Escáner de Enlaces (SafeBrowsing)", value="✅ Activo" if self.safebrowsing_key else "❌ Sin clave", inline=True)
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
@@ -155,6 +213,19 @@ class AIModeration(commands.Cog):
         if message.author.bot or not message.guild or not message.content:
             return
 
+        # Check if enabled first: most guilds don't use AI moderation.
+        config = await self.bot.db.fetch_cached(
+            "SELECT moderation_channel_id FROM ai_settings WHERE guild_id = ?",
+            message.guild.id
+        )
+        if not config or not config[0]:
+            return
+
+        mod_channel_id = config[0]
+        mod_channel = message.guild.get_channel(mod_channel_id)
+        if not mod_channel:
+            return
+
         # Rate limiter per guild: 10 analyses/min (Free) or 100 analyses/min (Premium)
         is_premium = await self.bot.db.is_guild_premium(message.guild, self.bot)
         max_analyses_per_min = 100 if is_premium else 10
@@ -168,19 +239,6 @@ class AIModeration(commands.Cog):
             return
 
         self._guild_minute_analyses[message.guild.id].append(now)
-
-        # Check if enabled
-        config = await self.bot.db.fetch(
-            "SELECT moderation_channel_id FROM ai_settings WHERE guild_id = ?",
-            message.guild.id
-        )
-        if not config or not config[0]:
-            return
-
-        mod_channel_id = config[0]
-        mod_channel = message.guild.get_channel(mod_channel_id)
-        if not mod_channel:
-            return
 
         # Track conversation rolling window (last 10 messages)
         cid = message.channel.id
@@ -226,84 +284,131 @@ class AIModeration(commands.Cog):
                 embed.add_field(name="Channel", value=message.channel.mention, inline=True)
                 embed.add_field(name="Action Taken", value="Message Deleted" if deleted else "Failed to Delete", inline=True)
                 
-                threat_info = "\\n".join([f"**URL:** `{t.get('threat', {}).get('url')}`\\n**Type:** {t.get('threatType')}" for t in threats])
+                threat_info = "\n".join([f"**URL:** `{t.get('threat', {}).get('url')}`\n**Type:** {t.get('threatType')}" for t in threats])
                 embed.add_field(name="Threat Details", value=threat_info[:1024], inline=False)
                 
                 await mod_channel.send(embed=embed)
                 return # Stop processing further if it's a malicious link
 
-        # 2. TEXT MODERATION (OpenAI)
-        if self.openai_key:
-            content_lower = message.content.lower()
-            # Pre-filter to save requests
-            if any(kw in content_lower for kw in TOXICITY_KEYWORDS):
-                
-                content_hash = str(hash(message.content[:500]))
-                if content_hash in self._recent_cache:
-                    return
+        # 2. TEXT MODERATION
+        await self._moderate_text(message, mod_channel, is_premium)
 
-                result = await self.check_text(message.content[:2000]) # Limit to 2000 chars
-                if result:
-                    self._recent_cache[content_hash] = result
-                    if len(self._recent_cache) > self._cache_max:
-                        keys = list(self._recent_cache.keys())
-                        for k in keys[:50]: del self._recent_cache[k]
+    async def check_semantic_text(self, text: str) -> dict | None:
+        """Fallback semantic moderation using Chatbot AI Swarm (Gemini/Groq/OpenAI)."""
+        chatbot = self.bot.get_cog("Chatbot")
+        if not chatbot or not hasattr(chatbot, "ai"):
+            return None
+        prompt = (
+            "Eres un clasificador de seguridad y moderación en Discord. "
+            "Analiza el siguiente texto y responde estrictamente en JSON con las claves:\n"
+            "- 'flagged': boolean (true si contiene acoso grave, amenazas, odio, incitación a autolesión o doxxing/datos privados)\n"
+            "- 'category': string (ej. 'toxicidad', 'acoso', 'amenazas', 'odio', 'doxxing' o 'ninguna')\n"
+            "- 'score': float entre 0.0 y 1.0\n\n"
+            f"TEXTO A ANALIZAR:\n\"{text[:1000]}\""
+        )
+        try:
+            msgs = [{"role": "user", "content": prompt}]
+            resp, _, _ = await chatbot.ai.generate_response(msgs, use_tools=False, is_premium=True)
+            if resp:
+                clean = resp.strip().strip("`")
+                if clean.startswith("json"):
+                    clean = clean[4:].strip()
+                data = json.loads(clean)
+                if data.get("flagged"):
+                    cat = data.get("category", "toxicidad")
+                    return {
+                        "flagged": True,
+                        "categories": {cat: True},
+                        "category_scores": {cat: float(data.get("score", 0.85))}
+                    }
+        except Exception:
+            pass
+        return None
 
-                    if result.get("flagged", False):
-                        categories = result.get("categories", {})
-                        scores = result.get("category_scores", {})
-                        
-                        # Get all flagged categories
-                        flagged_cats = [k for k, v in categories.items() if v]
-                        cat_str = ", ".join(flagged_cats).replace("-", " ").title()
-                        highest_score = max([scores.get(c, 0) for c in flagged_cats]) if flagged_cats else 0
-                        
-                        severity = "🔴 SEVERE" if highest_score >= 0.9 else "🟠 HIGH" if highest_score >= 0.7 else "🟡 MODERATE"
+    async def _moderate_text(self, message: discord.Message, mod_channel, is_premium: bool) -> None:
+        """Toxicity check with OpenAI moderation, falling back to the semantic AI swarm."""
+        # 2. TEXT MODERATION (OpenAI & Semantic AI Swarm)
+        content_lower = message.content.lower()
+        if any(kw in content_lower for kw in TOXICITY_KEYWORDS) or len(message.content) > 300:
+            content_hash = str(hash(message.content[:500]))
+            if content_hash in self._recent_cache:
+                return
 
-                        action_taken = "Alert Sent"
-                        is_severe = highest_score >= 0.85 or "severe-toxicity" in flagged_cats
-                        is_admin_or_mod = message.author.guild_permissions.administrator or message.author.guild_permissions.manage_messages
-                        
-                        if is_severe and not is_admin_or_mod:
+            # Check and consume daily automod AI quota
+            allowed, used, max_lim, _ = await ai_quota.check_and_consume_quota(
+                self.bot, message.guild.id, "automod", is_premium=is_premium, consume=True
+            )
+            if not allowed:
+                return
+
+            result = None
+            if self.openai_key:
+                result = await self.check_text(message.content[:2000])
+            if not result or not result.get("flagged"):
+                result = await self.check_semantic_text(message.content[:2000])
+
+            if result:
+                self._recent_cache[content_hash] = result
+                if len(self._recent_cache) > self._cache_max:
+                    keys = list(self._recent_cache.keys())
+                    for k in keys[:50]: del self._recent_cache[k]
+
+                if result.get("flagged", False):
+                    categories = result.get("categories", {})
+                    scores = result.get("category_scores", {})
+                    
+                    flagged_cats = [k for k, v in categories.items() if v]
+                    cat_str = ", ".join(flagged_cats).replace("-", " ").title() or "Infracción Semántica"
+                    highest_score = max([scores.get(c, 0) for c in flagged_cats]) if flagged_cats else 0.85
+                    
+                    severity = "🔴 SEVERE" if highest_score >= 0.9 else "🟠 HIGH" if highest_score >= 0.7 else "🟡 MODERATE"
+
+                    action_taken = "Alert Sent"
+                    is_severe = highest_score >= 0.85 or "severe-toxicity" in flagged_cats
+                    is_admin_or_mod = message.author.guild_permissions.administrator or message.author.guild_permissions.manage_messages
+                    
+                    if is_severe and not is_admin_or_mod:
+                        try:
+                            await message.delete()
+                            action_taken = "Message Deleted"
+                        except Exception:
+                            pass
+                            
+                        try:
+                            await message.author.timeout(
+                                datetime.timedelta(minutes=10),
+                                reason=f"Toxicity detected by AI automod: {cat_str}"
+                            )
+                            action_taken += " & User Timed Out (10m)"
                             try:
-                                await message.delete()
-                                action_taken = "Message Deleted"
+                                await message.channel.send(
+                                    f"🔇 {message.author.mention} ha sido silenciado temporalmente por 10 minutos debido a comportamiento tóxico extremo.",
+                                    delete_after=10
+                                )
                             except Exception:
                                 pass
-                                
-                            try:
-                                await message.author.timeout(
-                                    datetime.timedelta(minutes=10),
-                                    reason=f"Toxicity detected by AI automod: {cat_str}"
-                                )
-                                action_taken += " & User Timed Out (10m)"
-                                try:
-                                    await message.channel.send(
-                                        f"🔇 {message.author.mention} ha sido silenciado temporalmente por 10 minutos debido a comportamiento tóxico extremo.",
-                                        delete_after=10
-                                    )
-                                except Exception:
-                                    pass
-                            except Exception as te:
-                                self.logger.error(f"Failed to timeout toxic member: {te}")
+                        except Exception as te:
+                            self.logger.error(f"Failed to timeout toxic member: {te}")
 
-                        embed = discord.Embed(
-                            title=f"{severity} Toxicity Detected",
-                            color=discord.Color.red() if highest_score >= 0.8 else discord.Color.orange(),
-                            timestamp=datetime.datetime.now()
-                        )
-                        embed.add_field(name="User", value=f"{message.author.mention} ({message.author.id})", inline=True)
-                        embed.add_field(name="Channel", value=message.channel.mention, inline=True)
-                        embed.add_field(name="Confidence", value=f"`{highest_score:.2f}` / 1.0", inline=True)
-                        
-                        embed.add_field(name="Categories", value=f"**{cat_str}**", inline=False)
-                        embed.add_field(name="Action Taken", value=f"**{action_taken}**", inline=True)
-                        embed.add_field(name="Content", value=message.content[:1024], inline=False)
-                        if "Deleted" not in action_taken:
-                            embed.add_field(name="Message Link", value=f"[Jump to message]({message.jump_url})", inline=False)
+                    embed = discord.Embed(
+                        title=f"{severity} Toxicity Detected",
+                        color=discord.Color.red() if highest_score >= 0.8 else discord.Color.orange(),
+                        timestamp=datetime.datetime.now()
+                    )
+                    embed.add_field(name="User", value=f"{message.author.mention} ({message.author.id})", inline=True)
+                    embed.add_field(name="Channel", value=message.channel.mention, inline=True)
+                    embed.add_field(name="Confidence", value=f"`{highest_score:.2f}` / 1.0", inline=True)
+                    
+                    embed.add_field(name="Categories", value=f"**{cat_str}**", inline=False)
+                    embed.add_field(name="Action Taken", value=f"**{action_taken}**", inline=True)
+                    embed.add_field(name="Content", value=message.content[:1024], inline=False)
+                    if "Deleted" not in action_taken:
+                        embed.add_field(name="Message Link", value=f"[Jump to message]({message.jump_url})", inline=False)
+                    embed.set_footer(text=f"Cuota diaria Auto-Mod IA: {used}/{max_lim}")
 
-                        await mod_channel.send(embed=embed)
-                        self.logger.info(f"🤖 OpenAI Toxicity alert: {message.author} ({cat_str}) - Action: {action_taken}")
+                    view = QuickModAlertView(self.bot, message.author.id, message.id, message.channel.id)
+                    await mod_channel.send(embed=embed, view=view)
+                    self.logger.info(f"🤖 AI Toxicity alert: {message.author} ({cat_str}) - Action: {action_taken}")
 
     async def check_conversation_tension(self, message, mod_channel):
         """Analyzes a sliding window of recent messages in a channel to detect rising toxic arguments."""

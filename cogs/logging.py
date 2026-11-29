@@ -6,6 +6,12 @@ import logging
 from discord import app_commands
 import io
 
+
+def _can_view_audit(guild) -> bool:
+    """guild.me is None when the event is about the bot itself leaving the guild."""
+    me = getattr(guild, "me", None)
+    return bool(me and me.guild_permissions.view_audit_log)
+
 class Logging(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -16,7 +22,11 @@ class Logging(commands.Cog):
         asyncio.create_task(self.initialize_invites_cache())
 
     async def initialize_invites_cache(self):
-        await self.bot.wait_until_ready()
+        try:
+            await self.bot.wait_until_ready()
+        except RuntimeError:
+            while not self.bot.is_ready():
+                await asyncio.sleep(1)
         for guild in self.bot.guilds:
             try:
                 if guild.me and getattr(guild.me, "guild_permissions", None) and guild.me.guild_permissions.manage_guild:
@@ -44,9 +54,11 @@ class Logging(commands.Cog):
     @app_commands.checks.has_permissions(manage_guild=True)
     async def log_config(self, interaction: discord.Interaction, log_type: app_commands.Choice[str], channel: discord.TextChannel):
         """Sets the log channel for a specific log type."""
-        success = self.bot.config.set_config(interaction.guild.id, f"logs.{log_type.value}", str(channel.id))
+        await interaction.response.defer(ephemeral=True)
+        loop = asyncio.get_running_loop()
+        success = await loop.run_in_executor(None, self.bot.config.set_config, interaction.guild.id, f"logs.{log_type.value}", str(channel.id))
         if log_type.value == "tickets":
-            self.bot.config.set_config(interaction.guild.id, "tickets.transcript_channel_id", str(channel.id))
+            await loop.run_in_executor(None, self.bot.config.set_config, interaction.guild.id, "tickets.transcript_channel_id", str(channel.id))
         
         if success:
             embed = discord.Embed(
@@ -54,9 +66,9 @@ class Logging(commands.Cog):
                 description=f"✅ **{log_type.name}** logs will now be sent to {channel.mention}.",
                 color=discord.Color.green()
             )
-            await interaction.response.send_message(embed=embed)
+            await interaction.followup.send(embed=embed, ephemeral=True)
         else:
-            await interaction.response.send_message("❌ Failed to save configuration.", ephemeral=True)
+            await interaction.followup.send("❌ Failed to save configuration.", ephemeral=True)
 
     @commands.Cog.listener()
     async def on_command_completion(self, ctx):
@@ -132,7 +144,7 @@ class Logging(commands.Cog):
 
         # 1. Lookup who deleted the message in the audit logs
         deleted_by = None
-        if message.guild.me.guild_permissions.view_audit_log:
+        if _can_view_audit(message.guild):
             try:
                 async for entry in message.guild.audit_logs(action=discord.AuditLogAction.message_delete, limit=5):
                     if entry.target.id == message.author.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:
@@ -233,7 +245,7 @@ class Logging(commands.Cog):
 
              # Check who moved the member
              moved_by = None
-             if member.guild.me.guild_permissions.view_audit_log:
+             if _can_view_audit(member.guild):
                  try:
                      async for entry in member.guild.audit_logs(action=discord.AuditLogAction.member_move, limit=5):
                          if entry.target.id == member.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:
@@ -271,9 +283,15 @@ class Logging(commands.Cog):
              added = [r.mention for r in after.roles if r not in before.roles]
              removed = [r.mention for r in before.roles if r not in after.roles]
              if added:
-                 embed.add_field(name="Added", value=", ".join(added), inline=False)
+                 val_added = ", ".join(added)
+                 if len(val_added) > 1020:
+                     val_added = val_added[:1000] + f"... y {len(added)} más"
+                 embed.add_field(name="Added", value=val_added, inline=False)
              if removed:
-                 embed.add_field(name="Removed", value=", ".join(removed), inline=False)
+                 val_removed = ", ".join(removed)
+                 if len(val_removed) > 1020:
+                     val_removed = val_removed[:1000] + f"... y {len(removed)} más"
+                 embed.add_field(name="Removed", value=val_removed, inline=False)
 
         # Avatar Change (Server-specific or Global)
         elif before.display_avatar != after.display_avatar:
@@ -293,8 +311,10 @@ class Logging(commands.Cog):
                      
                      await self.log_event(after.guild, 'members', embed, file=file)
                      return
+             except (discord.NotFound, discord.HTTPException):
+                 pass
              except Exception as e:
-                 self.logger.error(f"Error processing avatar change log: {e}")
+                 self.logger.warning(f"Error processing avatar change log: {e}")
 
         # Timeout Change (Muted/Unmuted)
         elif before.timed_out_until != after.timed_out_until:
@@ -304,7 +324,7 @@ class Logging(commands.Cog):
                  moderator = None
                  reason = "No especificado"
                  
-                 if after.guild.me.guild_permissions.view_audit_log:
+                 if _can_view_audit(after.guild):
                      try:
                          async for entry in after.guild.audit_logs(action=discord.AuditLogAction.member_update, limit=5):
                              if entry.target.id == after.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:
@@ -366,8 +386,10 @@ class Logging(commands.Cog):
         if avatar_changed:
             try:
                 pair = (await before.display_avatar.read(), await after.display_avatar.read())
+            except discord.NotFound:
+                self.logger.debug(f"Global avatar not found (404) for user {after.id}")
             except Exception as e:
-                self.logger.error(f"Error reading global avatar: {e}")
+                self.logger.warning(f"Could not read global avatar for user {after.id}: {e}")
         from utils.images import create_avatar_comparison
         for guild in self.bot.guilds:
             if not guild.get_member(after.id):
@@ -417,7 +439,7 @@ class Logging(commands.Cog):
         guild = member.guild
         total_invites = 0
         
-        if guild.me.guild_permissions.manage_guild:
+        if guild.me and guild.me.guild_permissions.manage_guild:
             try:
                 new_invs = await guild.invites()
                 old_invs = self.invites_cache.get(guild.id, {})
@@ -471,7 +493,7 @@ class Logging(commands.Cog):
         reason = "No especificado"
         was_kicked = False
         
-        if member.guild.me.guild_permissions.view_audit_log:
+        if _can_view_audit(member.guild):
             try:
                 async for entry in member.guild.audit_logs(action=discord.AuditLogAction.kick, limit=5):
                     if entry.target.id == member.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:
@@ -501,7 +523,7 @@ class Logging(commands.Cog):
         moderator = None
         reason = "No especificado"
         
-        if guild.me.guild_permissions.view_audit_log:
+        if _can_view_audit(guild):
             try:
                 async for entry in guild.audit_logs(action=discord.AuditLogAction.ban, limit=5):
                     if entry.target.id == user.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:
@@ -526,7 +548,7 @@ class Logging(commands.Cog):
         moderator = None
         reason = "No especificado"
         
-        if guild.me.guild_permissions.view_audit_log:
+        if _can_view_audit(guild):
             try:
                 async for entry in guild.audit_logs(action=discord.AuditLogAction.unban, limit=5):
                     if entry.target.id == user.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:
@@ -549,7 +571,7 @@ class Logging(commands.Cog):
     @commands.Cog.listener()
     async def on_guild_channel_create(self, channel):
         moderator = None
-        if channel.guild.me.guild_permissions.view_audit_log:
+        if _can_view_audit(channel.guild):
             try:
                 async for entry in channel.guild.audit_logs(action=discord.AuditLogAction.channel_create, limit=5):
                     if entry.target.id == channel.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:
@@ -569,7 +591,7 @@ class Logging(commands.Cog):
     @commands.Cog.listener()
     async def on_guild_channel_delete(self, channel):
         moderator = None
-        if channel.guild.me.guild_permissions.view_audit_log:
+        if _can_view_audit(channel.guild):
             try:
                 async for entry in channel.guild.audit_logs(action=discord.AuditLogAction.channel_delete, limit=5):
                     if entry.target.id == channel.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:
@@ -604,7 +626,7 @@ class Logging(commands.Cog):
             return
             
         moderator = None
-        if after.guild.me.guild_permissions.view_audit_log:
+        if _can_view_audit(after.guild):
             try:
                 async for entry in after.guild.audit_logs(action=discord.AuditLogAction.channel_update, limit=5):
                     if entry.target.id == after.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:
@@ -624,7 +646,7 @@ class Logging(commands.Cog):
     @commands.Cog.listener()
     async def on_guild_role_create(self, role):
         moderator = None
-        if role.guild.me.guild_permissions.view_audit_log:
+        if _can_view_audit(role.guild):
             try:
                 async for entry in role.guild.audit_logs(action=discord.AuditLogAction.role_create, limit=5):
                     if entry.target.id == role.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:
@@ -643,7 +665,7 @@ class Logging(commands.Cog):
     @commands.Cog.listener()
     async def on_guild_role_delete(self, role):
         moderator = None
-        if role.guild.me.guild_permissions.view_audit_log:
+        if _can_view_audit(role.guild):
             try:
                 async for entry in role.guild.audit_logs(action=discord.AuditLogAction.role_delete, limit=5):
                     if entry.target.id == role.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:
@@ -683,7 +705,7 @@ class Logging(commands.Cog):
             return
             
         moderator = None
-        if after.guild.me.guild_permissions.view_audit_log:
+        if _can_view_audit(after.guild):
             try:
                 async for entry in after.guild.audit_logs(action=discord.AuditLogAction.role_update, limit=5):
                     if entry.target.id == after.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:

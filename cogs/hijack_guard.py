@@ -7,12 +7,10 @@ Image hashes are remembered across every guild Dabot is in.
 """
 from __future__ import annotations
 
-import asyncio
 import datetime
 import io
 import json
 import logging
-import os
 import re
 
 import discord
@@ -52,6 +50,14 @@ SCHEMA = [
         guild_id INTEGER NOT NULL,
         PRIMARY KEY (ahash, guild_id)
     )""",
+    """CREATE TABLE IF NOT EXISTS hijack_bad_domains (
+        guild_id INTEGER NOT NULL DEFAULT 0,
+        domain TEXT NOT NULL,
+        reason TEXT,
+        added_by TEXT,
+        added_at TEXT NOT NULL,
+        PRIMARY KEY (guild_id, domain)
+    )""",
 ]
 
 REASON_ES = {
@@ -61,7 +67,8 @@ REASON_ES = {
     "invite_nitro": "invite + Nitro",
     "zalgo": "texto distorsionado",
     "ping_masivo": "ping masivo",
-    "url_phishing": "dominio falso de Discord/Nitro/Steam",
+    "url_known_scam": "dominio en lista negra de estafas conocidas",
+    "url_phishing": "dominio falso de Discord/Steam/Roblox/Juegos",
     "url_shortener": "acortador de enlaces",
     "url_bait_host": "host con cebo de regalo",
     "url_homoglyph": "URL con caracteres falsos",
@@ -91,6 +98,23 @@ class HijackGuard(commands.Cog):
     async def cog_load(self):
         for stmt in SCHEMA:
             await self.bot.db.execute(stmt)
+        try:
+            try:
+                await self.bot.db.execute("ALTER TABLE hijack_bad_domains ADD COLUMN guild_id INTEGER DEFAULT 0")
+            except Exception:
+                pass
+            try:
+                await self.bot.db.execute("ALTER TABLE hijack_bad_domains ADD COLUMN added_by TEXT")
+            except Exception:
+                pass
+            rows = await self.bot.db.fetch_all("SELECT guild_id, domain FROM hijack_bad_domains")
+            for row in (rows or []):
+                gid = int(row[0]) if len(row) > 1 and row[0] is not None else 0
+                d = row[1] if len(row) > 1 else row[0]
+                if d:
+                    H.add_custom_phish_domain(d, gid)
+        except Exception as e:
+            log.warning("Could not load hijack_bad_domains: %s", e)
         try:
             self.bot.tree.add_command(self.ctx_menu)
         except Exception:
@@ -145,7 +169,101 @@ class HijackGuard(commands.Cog):
         embed.add_field(name="Canal de avisos", value=ch.mention if ch else "mod / alts / members", inline=True)
         embed.add_field(name="Casos aquí", value=str((n or [0])[0]), inline=True)
         embed.add_field(name="Imágenes en memoria global", value=str((hashes or [0])[0]), inline=True)
+        gid = interaction.guild.id if interaction.guild else 0
+        server_domains = len(H.CUSTOM_PHISH_DOMAINS.get(gid, set()))
+        global_domains = len(H.KNOWN_PHISH_DOMAINS) + len(H.CUSTOM_PHISH_DOMAINS.get(0, set()))
+        embed.add_field(name="Dominios scam bloqueados", value=f"{global_domains} global · {server_domains} local", inline=True)
+        embed.add_field(name="Plataformas protegidas", value=str(len(H.SAFE_HOSTS)), inline=True)
         embed.set_footer(text=f"Ajustes en {DASHBOARD_URL.replace('https://', '')} → Módulos → AutoMod")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    @radar.command(name="block_domain", description="Añade un dominio sospechoso a la lista negra de este servidor.")
+    @app_commands.describe(domain="Dominio a bloquear (ej: fake-game.xyz)")
+    async def radar_block_domain(self, interaction: discord.Interaction, domain: str):
+        if not interaction.user.guild_permissions.administrator:
+            await interaction.response.send_message("Necesitas permisos de Administrador.", ephemeral=True)
+            return
+        clean_d = H.host_of(domain) or domain.strip().lower()
+        if not clean_d or "." not in clean_d:
+            await interaction.response.send_message("Dominio no válido.", ephemeral=True)
+            return
+        if H.is_safe_url("https://" + clean_d):
+            await interaction.response.send_message("❌ No puedes bloquear un dominio oficial de la lista segura de plataformas.", ephemeral=True)
+            return
+        if clean_d in H.KNOWN_PHISH_DOMAINS or any(clean_d.endswith("." + d) for d in H.KNOWN_PHISH_DOMAINS):
+            await interaction.response.send_message(
+                f"ℹ️ El dominio `{clean_d}` ya está bloqueado en la **lista global inmutable de malware** para todos los servidores.",
+                ephemeral=True
+            )
+            return
+        gid = interaction.guild.id if interaction.guild else 0
+        H.add_custom_phish_domain(clean_d, gid)
+        now = datetime.datetime.utcnow().isoformat()
+        await self.bot.db.execute(
+            """INSERT OR REPLACE INTO hijack_bad_domains (guild_id, domain, reason, added_by, added_at)
+               VALUES (?, ?, ?, ?, ?)""",
+            gid, clean_d, f"Bloqueado en {interaction.guild.name if interaction.guild else 'Global'}",
+            f"{interaction.user} ({interaction.user.id})", now
+        )
+        await interaction.response.send_message(f"🛡️ Dominio `{clean_d}` añadido al radar de secuestro para **este servidor**.", ephemeral=True)
+
+    @radar.command(name="unblock_domain", description="Quita un dominio de la lista negra de este servidor.")
+    @app_commands.describe(domain="Dominio a desbloquear")
+    async def radar_unblock_domain(self, interaction: discord.Interaction, domain: str):
+        if not interaction.user.guild_permissions.administrator:
+            await interaction.response.send_message("Necesitas permisos de Administrador.", ephemeral=True)
+            return
+        clean_d = H.host_of(domain) or domain.strip().lower()
+        if not clean_d:
+            await interaction.response.send_message("Dominio no válido.", ephemeral=True)
+            return
+
+        # Protección: la lista negra global inmutable de malware NO puede ser desbloqueada por nadie
+        if clean_d in H.KNOWN_PHISH_DOMAINS or any(clean_d.endswith("." + d) for d in H.KNOWN_PHISH_DOMAINS):
+            await interaction.response.send_message(
+                f"❌ El dominio `{clean_d}` pertenece a la **lista negra global inmutable** de malware y phishing de Dabot.\n"
+                "Ningún servidor puede desbloquearlo por motivos de seguridad.",
+                ephemeral=True
+            )
+            return
+
+        gid = interaction.guild.id if interaction.guild else 0
+        is_super = interaction.user.id == getattr(self.bot, "super_owner_id", 0)
+
+        # Comprobar si estaba bloqueado en este servidor
+        row = await self.bot.db.fetch("SELECT 1 FROM hijack_bad_domains WHERE domain = ? AND guild_id = ?", clean_d, gid)
+        if not row and not (is_super and await self.bot.db.fetch("SELECT 1 FROM hijack_bad_domains WHERE domain = ? AND guild_id = 0", clean_d)):
+            await interaction.response.send_message(
+                f"El dominio `{clean_d}` no está en la lista de dominios bloqueados de este servidor.",
+                ephemeral=True
+            )
+            return
+
+        H.remove_custom_phish_domain(clean_d, gid)
+        await self.bot.db.execute("DELETE FROM hijack_bad_domains WHERE domain = ? AND guild_id = ?", clean_d, gid)
+        if is_super:
+            H.remove_custom_phish_domain(clean_d, 0)
+            await self.bot.db.execute("DELETE FROM hijack_bad_domains WHERE domain = ? AND guild_id = 0", clean_d)
+
+        await interaction.response.send_message(f"✅ Dominio `{clean_d}` desbloqueado para este servidor.", ephemeral=True)
+
+    @radar.command(name="stats", description="Estadísticas de plataformas protegidas y dominios bloqueados.")
+    async def radar_stats(self, interaction: discord.Interaction):
+        gid = interaction.guild.id if interaction.guild else 0
+        server_custom = len(H.CUSTOM_PHISH_DOMAINS.get(gid, set()))
+        builtin_count = len(H.KNOWN_PHISH_DOMAINS)
+        safe_count = len(H.SAFE_HOSTS)
+        embed = discord.Embed(
+            title="🛡️ Estadísticas del Radar Anti-Phishing",
+            description=(
+                f"• **Lista negra global inmutable:** `{builtin_count}` dominios conocidos\n"
+                f"• **Dominios bloqueados en este servidor:** `{server_custom}` dominios\n"
+                f"• **Plataformas y CDNs protegidas:** `{safe_count}` plataformas oficiales\n\n"
+                "Cubre Steam, Roblox, Discord Nitro, Epic Games, Riot/Valorant, Minecraft, Spotify, Twitch, Telegram, Crypto y más.\n\n"
+                "🔒 *La lista global inmutable no puede ser modificada por ningún servidor para garantizar la seguridad colectiva.*"
+            ),
+            color=discord.Color.from_rgb(0, 255, 136),
+        )
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     @radar.command(name="recovered", description="I secured my Discord account after a hijack timeout.")
@@ -272,39 +390,42 @@ class HijackGuard(commands.Cog):
     async def analyze(self, message: discord.Message, force_vision: bool = False) -> dict:
         text_parts = [message.content or ""]
         urls = H.extract_urls(message.content or "")
+        image_urls = []
+
         for e in message.embeds or []:
             for piece in (e.title, e.description, e.url, e.footer.text if e.footer else None):
                 if piece:
                     text_parts.append(piece)
                     urls.extend(H.extract_urls(piece))
-            if e.image and e.image.url:
-                urls.append(e.image.url)
-            if e.thumbnail and e.thumbnail.url:
-                urls.append(e.thumbnail.url)
             if e.author and e.author.url:
-                urls.append(e.author.url)
-        image_urls = []
+                urls.extend(H.extract_urls(e.author.url))
+            if e.image and e.image.url:
+                image_urls.append(e.image.url)
+            if e.thumbnail and e.thumbnail.url:
+                image_urls.append(e.thumbnail.url)
+
         for att in message.attachments:
             text_parts.append(att.filename or "")
             if (att.content_type or "").startswith("image") or (att.filename or "").lower().endswith(
                 (".png", ".jpg", ".jpeg", ".webp", ".gif")
             ):
                 image_urls.append(att.url)
-            if att.url:
-                urls.append(att.url)
-        for e in message.embeds or []:
-            if e.image and e.image.url:
-                image_urls.append(e.image.url)
-            if e.thumbnail and e.thumbnail.url:
-                image_urls.append(e.thumbnail.url)
 
         blob = "\n".join(p for p in text_parts if p)
         text_score, text_reasons = H.score_text(blob)
-        # discord CDN of the image itself is not a phishing URL
-        ext_urls = [u for u in urls if not H.host_of(u).endswith("discordapp.com")
-                    and not H.host_of(u).endswith("discord.com")
-                    and "discordapp.net" not in H.host_of(u)]
-        url_score, url_reasons = H.score_urls(ext_urls)
+
+        # Discord CDN of attachments/emojis are not destination phishing URLs
+        ext_urls = [
+            u for u in urls
+            if not H.host_of(u).endswith("discordapp.com")
+            and not H.host_of(u).endswith("discord.com")
+            and "discordapp.net" not in H.host_of(u)
+        ]
+        # De-duplicate preserving order
+        ext_urls = list(dict.fromkeys(ext_urls))
+        gid = message.guild.id if message.guild else 0
+        url_score, url_reasons = H.score_urls(ext_urls, guild_id=gid)
+        all_urls_safe = bool(ext_urls) and all(H.is_safe_url(u) for u in ext_urls)
 
         ahash = None
         known = False
@@ -317,7 +438,11 @@ class HijackGuard(commands.Cog):
                 gid = message.guild.id if message.guild else 0
                 hit = await self._hash_hit(ahash, gid)
                 if hit:
-                    known, known_kind = True, hit[0]
+                    # If all links are verified safe platforms, do not let an accidental hash collision convict the message
+                    if not all_urls_safe:
+                        known, known_kind = True, hit[0]
+                    else:
+                        log.info("Ignored hash hit %s because all URLs are safe hosts", ahash)
 
         silent = False
         staff = False
@@ -341,10 +466,12 @@ class HijackGuard(commands.Cog):
             silent_member=silent,
             everyone=everyone,
             staff=staff,
+            all_urls_safe=all_urls_safe,
         )
         reasons = text_reasons + url_reasons + extra
         kind = known_kind or ("mrbeast" if any(r == "celebridad_giveaway" for r in reasons) else "giveaway")
 
+        vision_safe = False
         need_vision = force_vision or (img is not None and 40 <= score < 80 and (url_score or everyone or silent))
         if need_vision and img is not None:
             vis = await self._vision(message.guild.id, img, blob[:400])
@@ -353,8 +480,12 @@ class HijackGuard(commands.Cog):
                     score = min(100, score + 28)
                     reasons.append("vision_ia")
                     kind = vis.get("kind") or kind
-                elif vis.get("scam") is False and int(vis.get("confidence") or 0) >= 80 and not known:
-                    score = max(0, score - 20)
+                elif vis.get("scam") is False and int(vis.get("confidence") or 0) >= 80:
+                    vision_safe = True
+                    if not known:
+                        score = max(0, score - 20)
+                    if url_score == 0:
+                        score = min(score, 30)
 
         return {
             "score": int(score),
@@ -367,6 +498,9 @@ class HijackGuard(commands.Cog):
             "silent": silent,
             "staff": staff,
             "known": known,
+            "url_score": url_score,
+            "all_urls_safe": all_urls_safe,
+            "vision_safe": vision_safe,
         }
 
     async def _download_image(self, url: str):
@@ -477,7 +611,14 @@ class HijackGuard(commands.Cog):
             except Exception:
                 pass
 
-        await self._remember_hash(result.get("ahash") or "", result.get("kind") or "giveaway")
+        can_remember = (
+            bool(result.get("ahash"))
+            and not result.get("vision_safe")
+            and not result.get("all_urls_safe")
+            and (result["score"] >= 70 or result.get("url_score", 0) >= 50 or "vision_ia" in (result.get("reasons") or []))
+        )
+        if can_remember:
+            await self._remember_hash(result.get("ahash") or "", result.get("kind") or "giveaway")
         now = datetime.datetime.utcnow().isoformat()
         case_id = await self.bot.db.execute(
             """INSERT INTO hijack_events

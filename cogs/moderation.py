@@ -4,6 +4,7 @@ import re
 import hashlib
 import unicodedata
 import discord
+from discord import app_commands
 from discord.ext import commands, tasks
 import datetime
 import asyncio
@@ -125,13 +126,19 @@ class Moderation(commands.Cog):
             if guild:
                 try:
                     user = await self.bot.fetch_user(user_id)
-                    await guild.unban(user, reason="Tempban expired")
+                    try:
+                        await guild.unban(user, reason="Tempban expired")
+                    except discord.NotFound:
+                        pass
+                    except discord.Forbidden:
+                        self.logger.warning(f"Missing permissions to unban user {user_id} in guild {guild_id}")
+                except Exception as e:
+                    self.logger.error(f"Error fetching user {user_id} for expired tempban: {e}")
+                finally:
                     await self.bot.db.execute(
                         "DELETE FROM tempbans WHERE user_id = ? AND guild_id = ?",
                         user_id, guild_id
                     )
-                except:
-                    pass
     
     @tempban_checker.before_loop
     async def before_tempban_checker(self):
@@ -178,7 +185,7 @@ class Moderation(commands.Cog):
                 extra={"acción": action, "objetivo": user_id},
             )
 
-    def _t(self, guild_id, key, fallback, **kwargs):
+    def _t(self, guild_id, key, fallback, /, **kwargs):
         return tr(self.bot, guild_id, key, fallback, **kwargs)
 
     def _dm_staff_note(self, guild_id, status: str) -> str:
@@ -482,7 +489,8 @@ class Moderation(commands.Cog):
             embed.set_thumbnail(url=icon)
         footer = self._t(
             gid, "moderation.footer",
-            "Dabot · dabot.davito.es · ID servidor {guild_id}",
+            "Dabot · dabot.davito.es · ID servidor {server_id}",
+            server_id=origin.id,
             guild_id=origin.id,
         )
         if verified:
@@ -861,7 +869,62 @@ class Moderation(commands.Cog):
                     await ctx.guild.unban(user, reason=f"Apelación aceptada #{case_id}")
             except Exception:
                 pass
+
+        try:
+            target_user = await self.bot.fetch_user(row[0])
+            if target_user:
+                status_title = "✅ Apelación Aprobada" if approve else "❌ Apelación Rechazada"
+                desc = (
+                    f"Tu apelación sobre el caso **#{case_id}** en el servidor **{ctx.guild.name}** "
+                    f"ha sido **{'APROBADA' if approve else 'RECHAZADA'}** por {ctx.author.name}.\n\n"
+                    f"**Nota del moderador:** {response}"
+                )
+                dm_embed = discord.Embed(title=status_title, description=desc, color=discord.Color.green() if approve else discord.Color.red())
+                dm_embed.set_footer(text="Dabot Sistema de Apelaciones · dabot.davito.es")
+                await target_user.send(embed=dm_embed)
+        except Exception:
+            pass
+
         await ctx.send(f"Apelación del caso #{case_id}: **{new_app}**.")
+
+    @mod.command(name="appeals", aliases=["apelaciones"], description="List pending infraction appeals in this server.")
+    @commands.has_permissions(kick_members=True)
+    async def list_appeals(self, ctx):
+        """Muestra la lista de apelaciones pendientes para moderadores."""
+        await ctx.defer(ephemeral=True)
+        rows = await self.bot.db.fetch_all(
+            """SELECT a.infraction_id, a.user_id, a.appeal_reason, a.timestamp, i.type, i.reason
+               FROM infraction_appeals a
+               JOIN infractions i ON a.infraction_id = i.id
+               WHERE a.guild_id = ? AND a.status = 'pending'
+               ORDER BY a.timestamp ASC LIMIT 10""",
+            ctx.guild.id
+        )
+        if not rows:
+            await ctx.send("✅ No hay ninguna apelación pendiente en este servidor.", ephemeral=True)
+            return
+
+        embed = discord.Embed(
+            title=f"📩 Apelaciones Pendientes ({len(rows)})",
+            description="Usa `/mod appeal <caso> accept|reject [nota]` para resolverlas, o pulsa en los botones si están en el canal de logs.",
+            color=discord.Color.gold(),
+            timestamp=discord.utils.utcnow()
+        )
+        for inf_id, uid, appeal_txt, ts, inf_type, inf_reason in rows:
+            user_str = f"<@{uid}> (`{uid}`)"
+            ts_str = ""
+            try:
+                ts_int = int(datetime.datetime.fromisoformat(ts).timestamp())
+                ts_str = f"\n⏰ <t:{ts_int}:R>"
+            except Exception:
+                pass
+            embed.add_field(
+                name=f"Caso #{inf_id} · {inf_type.upper()}",
+                value=f"👤 **Usuario:** {user_str}\n⚠️ **Sanción:** {inf_reason or 'Sin motivo'}\n📝 **Apelación:** {appeal_txt[:250]}{ts_str}",
+                inline=False
+            )
+        embed.set_footer(text="Dabot Moderation Desk")
+        await ctx.send(embed=embed, ephemeral=True)
 
     @mod.command(name="warnlist", description="View warning history for a member.")
     @commands.has_permissions(kick_members=True)
@@ -1006,14 +1069,26 @@ class Moderation(commands.Cog):
 
     @mod.command(name="purge", description="Delete messages from a channel.")
     @commands.has_permissions(manage_messages=True)
-    async def purge(self, ctx, amount: int, member: discord.Member = None):
+    async def purge(self, ctx, amount: int, member: typing.Optional[typing.Union[discord.Member, discord.User]] = None):
+        if amount < 1:
+            await ctx.send("❌ La cantidad mínima de mensajes a purgar es 1.", ephemeral=True)
+            return
         if amount > 1000:
-            await ctx.send("Limit is 1000.")
+            await ctx.send("❌ El límite máximo es de 1000 mensajes.", ephemeral=True)
             return
         await ctx.defer(ephemeral=True)
         def check(m): return m.author.id == member.id if member else True
-        deleted = await ctx.channel.purge(limit=amount, check=check)
-        await ctx.send(f"Deleted **{len(deleted)}** messages.", ephemeral=True, delete_after=5)
+        try:
+            deleted = await ctx.channel.purge(limit=amount, check=check)
+            target_info = f" de **{getattr(member, 'display_name', None) or getattr(member, 'name', 'usuario')}**" if member else ""
+            await ctx.send(f"✅ Se han eliminado **{len(deleted)}** mensajes{target_info}.", ephemeral=True, delete_after=5)
+        except discord.Forbidden:
+            await ctx.send("❌ Dabot no tiene permisos para gestionar mensajes en este canal.", ephemeral=True)
+        except discord.HTTPException as e:
+            if getattr(e, "code", None) == 50034:
+                await ctx.send("⚠️ Discord no permite eliminar en masa mensajes con más de 14 días de antigüedad.", ephemeral=True)
+            else:
+                await ctx.send(f"❌ Error al purgar mensajes: {e}", ephemeral=True)
 
     @mod.command(name="slowmode", description="Set slowmode.")
     @commands.has_permissions(manage_channels=True)
@@ -1056,35 +1131,289 @@ class Moderation(commands.Cog):
     @commands.has_permissions(ban_members=True)
     async def tempban(self, ctx, member: discord.Member, duration: str, *, reason: str = "No reason provided"):
         import re
-        match = re.match(r'(\d+)([dhm])', duration.lower())
-        if not match: return await ctx.send("Format: 1d, 12h, 30m")
+        match = re.match(r'^(\d+)([dhm])$', duration.lower().strip())
+        if not match:
+            return await ctx.send("❌ Formato de duración inválido. Usa por ejemplo: `1d`, `12h`, `30m`.")
 
         amount, unit = match.groups()
         amount = int(amount)
+        if amount <= 0:
+            return await ctx.send("❌ La duración debe ser mayor que 0.")
+
         if unit == 'd': delta = datetime.timedelta(days=amount)
         elif unit == 'h': delta = datetime.timedelta(hours=amount)
         elif unit == 'm': delta = datetime.timedelta(minutes=amount)
 
-        expires_at = (datetime.datetime.now() + delta).isoformat()
-        case_id = await self.create_infraction(member.id, ctx.guild.id, ctx.author.id, "tempban", reason)
+        # Defer immediately to avoid Discord interaction 3-second timeout
+        if getattr(ctx, "interaction", None):
+            await ctx.defer()
 
+        # Hierarchy & permission checks
+        auth_id = ctx.author.id
+        if member.top_role >= ctx.author.top_role and auth_id != self.bot.super_owner_id:
+            return await ctx.send("❌ No puedes banear a este usuario debido a la jerarquía de roles.")
+
+        if ctx.guild.me and member.top_role >= ctx.guild.me.top_role:
+            return await ctx.send("❌ No puedo banear a este usuario porque su rol más alto es igual o superior al mío. Para solucionarlo, ve a **Ajustes del Servidor ➔ Roles** y coloca el rol de **Dabot** en lo más alto.")
+
+        if not ctx.guild.me or not getattr(ctx.guild.me, "guild_permissions", None) or not ctx.guild.me.guild_permissions.ban_members:
+            return await ctx.send("❌ No tengo permisos para banear miembros (`ban_members`) en este servidor. Revisa los permisos y el rol de Dabot.")
+
+        if self.is_immune(member) or member.id == self.bot.super_owner_id:
+            return await ctx.send("❌ No puedes banear al creador del bot.")
+
+        expires_at = (datetime.datetime.now() + delta).isoformat()
+
+        # Send DM notification prior to banning (user can't receive DMs once banned if no shared servers)
+        dm_status = await self.send_dm_notification(
+            member, "tempban", reason, case_id=None, guild_id=ctx.guild.id, guild=ctx.guild,
+            duration=duration, moderator_id=ctx.author.id,
+        )
+
+        try:
+            await member.ban(reason=f"Tempban: {reason} ({duration})")
+        except discord.Forbidden:
+            return await ctx.send("❌ Error de permisos (403): Dabot no tiene permisos para banear a este miembro. Comprueba que el rol de Dabot tenga el permiso 'Banear miembros' y esté por encima del rol del usuario.")
+        except discord.HTTPException as e:
+            return await ctx.send(f"❌ Fallo al banear miembro: {e}")
+        except Exception as e:
+            return await ctx.send(f"❌ Error inesperado al banear miembro: {e}")
+
+        # Ban succeeded: persist infraction and schedule unban
+        case_id = await self.create_infraction(member.id, ctx.guild.id, ctx.author.id, "tempban", reason)
         try:
             await self.bot.db.execute(
                 "INSERT OR REPLACE INTO tempbans (user_id, guild_id, expires_at, reason) VALUES (?, ?, ?, ?)",
                 member.id, ctx.guild.id, expires_at, reason
             )
-            dm_status = await self.send_dm_notification(
-                member, "tempban", reason, case_id, ctx.guild.id, guild=ctx.guild,
-                duration=duration, moderator_id=ctx.author.id,
-            )
-            await member.ban(reason=f"Tempban: {reason} ({duration})")
             await ctx.send(
-                f"✅ Tempbanned **{member.display_name}** for {duration}.\n"
+                f"✅ Baneado temporalmente **{member.display_name}** por {duration}. (Caso #{case_id})\n"
                 f"{self._dm_staff_note(ctx.guild.id, dm_status)}"
             )
             await self.log_action(ctx.guild, ctx.author, member, "tempban", f"{reason} ({duration})", case_id)
         except Exception as e:
-            await ctx.send(f"Error: {e}")
+            await ctx.send(f"⚠️ El usuario fue baneado temporalmente pero falló el registro en base de datos: {e}")
+
+    @commands.hybrid_command(
+        name="sanciones",
+        aliases=["apelaciones", "mis_sanciones", "misanciones"],
+        description="Consulta tu historial de sanciones en formato lista y apela en la web."
+    )
+    @app_commands.describe(miembro="Usuario a consultar (solo para moderadores)")
+    async def cmd_sanciones(self, ctx: commands.Context, miembro: typing.Union[discord.Member, discord.User] = None):
+        """Muestra las sanciones en formato lista."""
+        await ctx.defer(ephemeral=True if ctx.interaction else False)
+
+        target = miembro or ctx.author
+        if target.id != ctx.author.id:
+            perms = ctx.channel.permissions_for(ctx.author) if hasattr(ctx.channel, "permissions_for") and ctx.guild else None
+            is_staff = (
+                ctx.author.id == getattr(self.bot, "super_owner_id", 0)
+                or (perms and (perms.kick_members or perms.ban_members or perms.manage_guild or perms.administrator))
+            )
+            if not is_staff:
+                await ctx.send("❌ Solo el equipo de moderación puede consultar las sanciones de otros usuarios.", ephemeral=True)
+                return
+
+        rows = await self.bot.db.fetch_all(
+            """
+            SELECT i.id, i.guild_id, i.type, i.reason, i.timestamp, i.status,
+                   a.status as appeal_status, a.mod_response
+            FROM infractions i
+            LEFT JOIN infraction_appeals a ON a.infraction_id = i.id
+            WHERE i.user_id = ?
+            ORDER BY i.id DESC
+            LIMIT 15
+            """,
+            target.id
+        )
+
+        target_name = getattr(target, "display_name", None) or getattr(target, "name", str(target))
+        avatar_url = target.display_avatar.url if hasattr(target, "display_avatar") else None
+
+        if not rows:
+            embed = discord.Embed(
+                title="🛡️ Sin Sanciones Registradas",
+                description=f"**{target_name}** no tiene ninguna sanción registrada en la red de servidores de Dabot.",
+                color=0x00FF88,
+            )
+            if avatar_url:
+                embed.set_thumbnail(url=avatar_url)
+            embed.set_footer(text="Dabot Moderación · dabot.davito.es/cuenta")
+            await ctx.send(embed=embed)
+            return
+
+        total_count = len(rows)
+        active_count = sum(1 for r in rows if r[5] == "active")
+
+        embed = discord.Embed(
+            title=f"📋 Historial de Sanciones — {target_name}",
+            description=(
+                f"Total registradas: **{total_count}** ({active_count} activas)\n"
+                f"Puedes apelar tus sanciones activas en [dabot.davito.es/cuenta](https://dabot.davito.es/cuenta) o con `/apelar <caso_id>`.\n"
+                f"───────────────────────────────"
+            ),
+            color=0xEF4444 if active_count > 0 else 0x38BDF8,
+        )
+        if avatar_url:
+            embed.set_thumbnail(url=avatar_url)
+
+        type_emojis = {
+            "ban": "🔨 **BAN**",
+            "tempban": "⏳ **TEMPBAN**",
+            "timeout": "🔇 **TIMEOUT**",
+            "mute": "🔇 **MUTE**",
+            "kick": "👢 **KICK**",
+            "warn": "⚠️ **WARN**",
+        }
+
+        for r in rows[:10]:
+            cid = r[0]
+            gid = r[1]
+            itype = (r[2] or "warn").lower()
+            reason = (r[3] or "Sin motivo especificado")
+            ts = r[4] or ""
+            status = r[5] or "active"
+            appeal_st = r[6]
+            mod_resp = r[7]
+
+            guild = self.bot.get_guild(gid)
+            guild_name = guild.name if guild else f"Servidor `{gid}`"
+
+            if status == "appealed" or appeal_st == "approved":
+                status_badge = "✅ *Apelada / Revocada*"
+            elif appeal_st == "pending":
+                status_badge = "⏳ *Apelación pendiente*"
+            elif appeal_st == "rejected":
+                status_badge = "❌ *Apelación rechazada*"
+            elif status == "active":
+                status_badge = "🔴 **Activa**"
+            else:
+                status_badge = "⚪ *Inactiva / Expirada*"
+
+            date_str = ts[:10] if ts else "—"
+            if "T" in ts:
+                try:
+                    dt = datetime.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+                    date_str = f"<t:{int(dt.timestamp())}:d>"
+                except Exception:
+                    pass
+
+            type_label = type_emojis.get(itype, f"📌 **{itype.upper()}**")
+            reason_preview = reason[:70] + "..." if len(reason) > 70 else reason
+
+            field_name = f"#{cid} • {type_label} | {guild_name}"
+            field_value = (
+                f"• **Motivo:** {reason_preview}\n"
+                f"• **Fecha:** {date_str} • **Estado:** {status_badge}"
+            )
+            embed.add_field(name=field_name, value=field_value, inline=False)
+
+        if total_count > 10:
+            embed.set_footer(text=f"Mostrando 10 de {total_count} sanciones. Revisa la lista completa en dabot.davito.es/cuenta")
+        else:
+            embed.set_footer(text="Dabot Sistema de Apelaciones · dabot.davito.es/cuenta")
+
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(
+            label="🌐 Ver & Apelar en la Web",
+            style=discord.ButtonStyle.link,
+            url="https://dabot.davito.es/cuenta",
+        ))
+
+        await ctx.send(embed=embed, view=view)
+
+    @commands.hybrid_command(
+        name="apelar",
+        description="Envía una apelación formal para una sanción activa."
+    )
+    @app_commands.describe(
+        caso_id="El número de caso (#ID) de tu sanción",
+        motivo="Explicación detallada de por qué debería revocarse la sanción"
+    )
+    async def cmd_apelar(self, ctx: commands.Context, caso_id: int, *, motivo: str = None):
+        """Permite a un usuario apelar una sanción activa."""
+        if ctx.interaction and not motivo:
+            row = await self.bot.db.fetch(
+                "SELECT user_id, guild_id, status FROM infractions WHERE id = ?", caso_id
+            )
+            if not row or int(row[0]) != ctx.author.id:
+                await ctx.send("❌ Este caso no existe o no te pertenece.", ephemeral=True)
+                return
+            if row[2] != "active":
+                await ctx.send("❌ Esta sanción no está activa.", ephemeral=True)
+                return
+            from cogs.staffdesk import AppealModal
+            await ctx.interaction.response.send_modal(AppealModal(self.bot, int(row[1]), caso_id))
+            return
+
+        if not motivo or len(motivo.strip()) < 10:
+            await ctx.send("❌ Debes incluir una explicación de al menos 10 caracteres. Uso: `/apelar <caso_id> <motivo>`", ephemeral=True)
+            return
+
+        row = await self.bot.db.fetch(
+            "SELECT user_id, guild_id, status, type, reason FROM infractions WHERE id = ?", caso_id
+        )
+        if not row or int(row[0]) != ctx.author.id:
+            await ctx.send("❌ Este caso no existe o no te pertenece.", ephemeral=True)
+            return
+        if row[2] != "active":
+            await ctx.send("❌ Solo se pueden apelar sanciones activas.", ephemeral=True)
+            return
+
+        existing = await self.bot.db.fetch(
+            "SELECT status FROM infraction_appeals WHERE infraction_id = ?", caso_id
+        )
+        if existing and existing[0] == "pending":
+            await ctx.send("❌ Ya tienes una apelación pendiente para este caso.", ephemeral=True)
+            return
+        if existing and existing[0] == "approved":
+            await ctx.send("❌ Esta sanción ya fue aceptada / revocada.", ephemeral=True)
+            return
+
+        now = datetime.datetime.now().isoformat()
+        guild_id = int(row[1])
+        await self.bot.db.execute(
+            """INSERT OR REPLACE INTO infraction_appeals (infraction_id, guild_id, user_id, appeal_reason, status, timestamp)
+               VALUES (?, ?, ?, ?, 'pending', ?)""",
+            caso_id, guild_id, ctx.author.id, motivo.strip(), now
+        )
+
+        embed = discord.Embed(
+            title="📩 Apelación Enviada",
+            description=f"Tu apelación para el **Caso #{caso_id}** ha sido registrada correctamente.\nEl equipo de moderación del servidor la revisará pronto.",
+            color=0x00FF88
+        )
+        embed.add_field(name="Motivo expuesto", value=motivo[:500], inline=False)
+        embed.set_footer(text="Puedes seguir el estado en dabot.davito.es/cuenta")
+
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(
+            label="🌐 Ver Estado en la Web",
+            style=discord.ButtonStyle.link,
+            url="https://dabot.davito.es/cuenta"
+        ))
+
+        await ctx.send(embed=embed, view=view, ephemeral=True if ctx.interaction else False)
+
+        guild = self.bot.get_guild(guild_id)
+        if guild:
+            cfg = self.bot.config.get(guild_id) or {}
+            chan_id = (cfg.get("moderation") or {}).get("appeals_channel") or (cfg.get("logs") or {}).get("moderation")
+            channel = guild.get_channel(int(chan_id)) if chan_id else None
+            if channel:
+                staff_embed = discord.Embed(
+                    title=f"📩 Nueva Apelación · Caso #{caso_id}",
+                    description=motivo[:1500],
+                    color=0xFBBF24
+                )
+                staff_embed.add_field(name="Usuario", value=f"{ctx.author.mention} (`{ctx.author.id}`)")
+                staff_embed.add_field(name="Sanción", value=f"{(row[3] or 'warn').upper()} — {row[4] or 'Sin motivo'}"[:250])
+                staff_embed.set_footer(text=f"Resolver con: /mod appeal {caso_id} accept|reject [respuesta]")
+                try:
+                    await channel.send(embed=staff_embed)
+                except Exception:
+                    pass
 
 async def setup(bot):
     await bot.add_cog(Moderation(bot))

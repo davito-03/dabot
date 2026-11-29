@@ -2,14 +2,26 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <script src="/static/js/error-reporter.js?v=1"></script>
+    <script src="/static/js/actions.js?v=1"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n-title="title.dashboard">Panel — Dabot</title>
-    <link rel="icon" href="https://davito.es/media/dabot.png">
+    <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=20261022">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png?v=20261022">
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/img/favicon-16x16.png?v=20261022">
+    <link rel="icon" href="/static/img/favicon.ico?v=20261022">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=20261022">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#ff5252">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dabot">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <meta http-equiv="Cache-Control" content="no-store">
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <link rel="stylesheet" href="/static/css/style.css?v=7.4">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
+    <link rel="stylesheet" href="/static/css/style.css?v=7.5">
 </head>
 <body>
     <div class="ambient"></div>
@@ -20,48 +32,64 @@
             </a>
             
             <div class="nav-section-title">PRINCIPAL</div>
-            <button class="nav-btn" id="nav-servers" onclick="showServers()"><i class="fas fa-server"></i> <span data-i18n="dash.nav.servers">Servidores</span></button>
+            <button class="nav-btn" id="nav-servers" data-onclick="showServers()"><i class="fas fa-server"></i> <span data-i18n="dash.nav.servers">Servidores</span></button>
             <a class="nav-btn" href="/servers" target="_blank"><i class="fas fa-compass"></i> <span>Descubrimiento</span> <i class="fas fa-arrow-up-right-from-square" style="font-size:10px;margin-left:auto;opacity:0.5"></i></a>
             <a class="nav-btn" href="/cuenta"><i class="fa-brands fa-spotify" style="color:#1DB954"></i> <span>Mi Música (Spotify)</span></a>
 
             <div id="guild-nav" class="hidden">
-                <div id="sidebar-guild-card" class="sidebar-guild-card" onclick="showServers()" title="Volver a lista de servidores">
+                <div id="sidebar-guild-card" class="sidebar-guild-card" data-onclick="showServers()" title="Volver a lista de servidores">
                     <img id="sidebar-guild-icon" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="">
                     <div style="min-width:0;flex:1">
                         <div id="sidebar-guild-name" class="guild-title truncate">Servidor</div>
                         <div class="guild-sub"><i class="fas fa-chevron-left"></i> Cambiar servidor</div>
                     </div>
                 </div>
-                <div class="nav-section-title">SERVIDOR</div>
-                <button class="nav-btn active" id="nav-overview" onclick="switchTab('overview')"><i class="fas fa-chart-pie"></i> <span data-i18n="dash.nav.overview">Resumen</span></button>
-                <button class="nav-btn" id="nav-config" onclick="switchTab('config')"><i class="fas fa-sliders"></i> <span data-i18n="dash.nav.config">Módulos</span></button>
-                <button class="nav-btn" id="nav-discord" onclick="switchTab('discord')"><i class="fab fa-discord"></i> <span data-i18n="dash.nav.discord">Discord</span></button>
-                <button class="nav-btn" id="nav-moderation" onclick="switchTab('moderation')"><i class="fas fa-gavel"></i> <span data-i18n="dash.nav.staffdesk">Mesa staff</span></button>
-                <button class="nav-btn" id="nav-alts" onclick="switchTab('alts')"><i class="fas fa-fingerprint"></i> <span data-i18n="dash.nav.alts">Multicuentas</span></button>
-                <button class="nav-btn" id="nav-verifications" onclick="switchTab('verifications')"><i class="fas fa-shield-halved"></i> <span data-i18n="dash.nav.verifications">Verificaciones</span></button>
-                <button class="nav-btn" id="nav-tickets" onclick="switchTab('tickets')"><i class="fas fa-ticket"></i> <span data-i18n="dash.nav.tickets">Tickets</span></button>
-                <button class="nav-btn" id="nav-logs" onclick="switchTab('logs')"><i class="fas fa-clipboard-list"></i> <span data-i18n="dash.nav.logs">Registros</span></button>
-                <button class="nav-btn" id="nav-templates" onclick="switchTab('templates')"><i class="fas fa-layer-group"></i> <span data-i18n="dash.nav.templates">Plantillas</span></button>
-                <button class="nav-btn hidden" id="nav-staff" onclick="switchTab('staff')"><i class="fas fa-users-gear"></i> <span data-i18n="dash.nav.staff">Staff</span></button>
-                <button class="nav-btn" id="nav-ranking" onclick="switchTab('ranking')"><i class="fas fa-trophy"></i> <span data-i18n="dash.nav.levels">Niveles</span></button>
-                <button class="nav-btn" id="nav-invites" onclick="switchTab('invites')"><i class="fas fa-user-plus"></i> <span data-i18n="dash.nav.invites">Invitaciones</span></button>
-                <button class="nav-btn" id="nav-economy" onclick="switchTab('economy')"><i class="fas fa-coins"></i> <span data-i18n="dash.nav.economy">Economía</span></button>
+
+                <!-- 1. GENERAL -->
+                <div class="nav-section-title"><i class="fas fa-chart-pie" style="font-size:10px;opacity:0.7;"></i> GENERAL</div>
+                <button class="nav-btn active" id="nav-overview" data-onclick="switchTab('overview')"><i class="fas fa-chart-line" style="color:#38bdf8"></i> <span data-i18n="dash.nav.overview">Resumen</span></button>
+
+                <!-- 2. CONFIGURACIÓN & MÓDULOS -->
+                <div class="nav-section-title"><i class="fas fa-sliders" style="font-size:10px;opacity:0.7;"></i> CONFIGURACIÓN</div>
+                <button class="nav-btn" id="nav-config" data-onclick="switchTab('config')"><i class="fas fa-cube" style="color:#a855f7"></i> <span data-i18n="dash.nav.config">Módulos del Bot</span></button>
+                <button class="nav-btn" id="nav-templates" data-onclick="switchTab('templates')"><i class="fas fa-layer-group" style="color:#f472b6"></i> <span data-i18n="dash.nav.templates">Plantillas</span></button>
+
+                <!-- 3. SEGURIDAD & MODERACIÓN -->
+                <div class="nav-section-title"><i class="fas fa-shield-halved" style="font-size:10px;opacity:0.7;"></i> SEGURIDAD & MOD</div>
+                <button class="nav-btn" id="nav-moderation" data-onclick="switchTab('moderation')"><i class="fas fa-gavel" style="color:#fb7185"></i> <span data-i18n="dash.nav.staffdesk">Mesa Staff & Sanciones</span></button>
+                <button class="nav-btn" id="nav-verifications" data-onclick="switchTab('verifications')"><i class="fas fa-user-shield" style="color:#4ade80"></i> <span data-i18n="dash.nav.verifications">Verificaciones Web</span></button>
+                <button class="nav-btn" id="nav-alts" data-onclick="switchTab('alts')"><i class="fas fa-fingerprint" style="color:#c084fc"></i> <span data-i18n="dash.nav.alts">Multicuentas</span></button>
+                <button class="nav-btn" id="nav-logs" data-onclick="switchTab('logs')"><i class="fas fa-clipboard-list" style="color:#60a5fa"></i> <span data-i18n="dash.nav.logs">Registros de Auditoría</span></button>
+                <button class="nav-btn hidden" id="nav-staff" data-onclick="switchTab('staff')"><i class="fas fa-users-gear" style="color:#fbbf24"></i> <span data-i18n="dash.nav.staff">Métricas Staff</span></button>
+
+                <!-- 4. COMUNIDAD & SOPORTE -->
+                <div class="nav-section-title"><i class="fas fa-comments" style="font-size:10px;opacity:0.7;"></i> COMUNIDAD & SOPORTE</div>
+                <button class="nav-btn" id="nav-tickets" data-onclick="switchTab('tickets')"><i class="fas fa-ticket" style="color:#00ff88"></i> <span data-i18n="dash.nav.tickets">Tickets</span></button>
+                <button class="nav-btn" id="nav-discord" data-onclick="switchTab('discord')"><i class="fab fa-discord" style="color:#5865f2"></i> <span data-i18n="dash.nav.discord">Mensajes & Embeds</span></button>
+
+                <!-- 5. ENTRETENIMIENTO & ACTIVIDAD -->
+                <div class="nav-section-title"><i class="fas fa-gamepad" style="font-size:10px;opacity:0.7;"></i> ENTRETENIMIENTO</div>
+                <button class="nav-btn" id="nav-music" data-onclick="switchTab('music')"><i class="fas fa-compact-disc" style="color:#1DB954"></i> <span>Música & Radios 24/7</span></button>
+                <button class="nav-btn" id="nav-ranking" data-onclick="switchTab('ranking')"><i class="fas fa-trophy" style="color:#facc15"></i> <span data-i18n="dash.nav.levels">Niveles & Rangos</span></button>
+                <button class="nav-btn" id="nav-economy" data-onclick="switchTab('economy')"><i class="fas fa-coins" style="color:#fbbf24"></i> <span data-i18n="dash.nav.economy">Economía</span></button>
+                <button class="nav-btn" id="nav-invites" data-onclick="switchTab('invites')"><i class="fas fa-user-plus" style="color:#38bdf8"></i> <span data-i18n="dash.nav.invites">Invitaciones</span></button>
             </div>
 
             <div class="nav-section-title">GESTIÓN</div>
-            <button class="nav-btn hidden" id="nav-admin" onclick="showGlobalAdmin()"><i class="fas fa-crown"></i> <span data-i18n="dash.nav.admin">Admin global</span></button>
-            <button class="nav-btn" id="nav-suggest" onclick="showSuggest()"><i class="fas fa-lightbulb"></i> Sugerir a Dabot</button>
+            <a class="nav-btn hidden" id="nav-admin" href="/admin"><i class="fas fa-crown" style="color:var(--gold,#fbbf24)"></i> <span data-i18n="dash.nav.admin">Admin global</span></a>
+            <button class="nav-btn" id="nav-suggest" data-onclick="showSuggest()"><i class="fas fa-lightbulb" style="color:#facc15"></i> Sugerir a Dabot</button>
             
             <div class="sidebar-foot">
-                <a class="nav-btn" href="/help"><i class="fas fa-book"></i> <span data-i18n="dash.nav.help">Comandos</span></a>
+                <a class="nav-btn" href="/help" target="_blank" style="color:var(--text);"><i class="fas fa-terminal" style="color:#00ff88"></i> <span data-i18n="dash.nav.help">Comandos</span> <span style="margin-left:auto;font-size:10px;background:rgba(0,255,136,0.15);color:#00ff88;padding:2px 7px;border-radius:6px;font-weight:700;">+90</span></a>
                 <a class="nav-btn" href="/logout"><i class="fas fa-right-from-bracket"></i> <span data-i18n="dash.nav.logout">Salir</span></a>
             </div>
         </aside>
+        <div class="sidebar-backdrop" id="sidebar-backdrop" data-onclick="closeSidebar()"></div>
 
         <div class="content">
             <header class="topbar">
                 <div style="display:flex;align-items:center;gap:10px">
-                    <button class="btn btn-ghost btn-sm hamburger" onclick="document.getElementById('sidebar').classList.toggle('open')"><i class="fas fa-bars"></i></button>
+                    <button class="btn btn-ghost btn-sm hamburger" data-onclick="document.getElementById('sidebar').classList.toggle('open')"><i class="fas fa-bars"></i></button>
                     <div>
                         <div class="h-title" id="top-title" style="font-size:1.1rem" data-i18n="dash.top.servers">Tus servidores</div>
                         <div style="font-size:12px;color:var(--muted)" id="top-sub">dabot.davito.es</div>
@@ -87,7 +115,16 @@
                 <section id="view-servers">
                     <div class="toolbar">
                         <h2 class="h-title" data-i18n="dash.servers">Servidores</h2>
-                        <input class="search" id="server-search" data-i18n-placeholder="dash.search" placeholder="Buscar servidor…" oninput="filterServers(this.value)">
+                        <input class="search" id="server-search" data-i18n-placeholder="dash.search" placeholder="Buscar servidor…" data-oninput="filterServers(this.value)">
+                    </div>
+                    
+                    <div class="panel glass" style="margin-bottom:24px; display:flex; align-items:center; gap:16px;">
+                        <img id="welcome-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png" style="width:64px;height:64px;border-radius:50%;border:2px solid var(--line);">
+                        <div>
+                            <h3 style="margin:0;">¡Hola, <span id="welcome-name">Usuario</span>!</h3>
+                            <p class="sub" style="margin:4px 0 0;">Aquí puedes gestionar los servidores donde tienes permisos de administrador, o invitar a Dabot a nuevos servidores.</p>
+                        </div>
+                        <a href="/cuenta" class="btn btn-secondary" style="margin-left:auto;"><i class="fas fa-user"></i> Mi Cuenta</a>
                     </div>
                     <h3 data-i18n="dash.servers.active">Servidores activos (con Dabot)</h3>
                     <div class="cards" id="active-servers-grid"><div class="empty" data-i18n="dash.loading">Cargando servidores…</div></div>
@@ -109,268 +146,12 @@
                         <div class="field"><label>Tu sugerencia</label>
                             <textarea id="suggest-text" rows="8" maxlength="1800" placeholder="Qué te gustaría que Dabot hiciera mejor…"></textarea>
                         </div>
-                        <button class="btn btn-primary" onclick="submitBotSuggestion()">Enviar sugerencia</button>
-                        <p class="sub" id="suggest-hint">También puedes usar <code>/sugerir</code> o <code>!sugerir</code> en Discord.</p>
+                        <button class="btn btn-primary" data-onclick="submitBotSuggestion()">Enviar sugerencia</button>
+                        <p class="sub" id="suggest-hint">También puedes usar <code>/sugerencia dabot</code> o <code>!sugerir</code> en Discord.</p>
                     </div>
                 </section>
 
-                <!-- GLOBAL ADMIN -->
-                <section id="view-admin" class="hidden">
-                    <div class="toolbar">
-                        <h2 class="h-title" data-i18n="dash.admin">Administración global</h2>
-                        <button class="btn btn-primary btn-sm" onclick="downloadDbBackup()"><i class="fas fa-download"></i> Backup DB</button>
-                    </div>
-                    <div class="stats" style="padding:0;margin:0 0 20px;max-width:none;grid-template-columns:repeat(3,1fr)">
-                        <div class="stat glass"><i class="fas fa-server" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--green)"></i><b id="diag-bot-guilds">—</b><span data-i18n="dash.admin.servers">Servidores</span></div>
-                        <div class="stat glass"><i class="fas fa-clock" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--warn)"></i><b id="diag-alt-pending">—</b><span data-i18n="dash.admin.pending">Casos pendientes</span></div>
-                        <div class="stat glass"><i class="fas fa-fingerprint" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--purple)"></i><b id="diag-alt-sights">—</b><span data-i18n="dash.admin.sightings">Huellas web</span></div>
-                        <div class="stat glass"><i class="fas fa-user-check" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--cyan)"></i><b id="diag-verify-people">—</b><span data-i18n="dash.admin.verified">Gente verificada</span></div>
-                        <div class="stat glass"><i class="fas fa-gem" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--gold)"></i><b id="diag-g-count">—</b><span data-i18n="dash.premium.servers">Servidores premium</span></div>
-                        <div class="stat glass"><i class="fas fa-bolt" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--green)"></i><b id="diag-lvl-count">—</b><span data-i18n="dash.admin.xp">Registros XP</span></div>
-                    </div>
-
-                    <div class="panel glass stack" style="margin-bottom:20px">
-                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-                            <div>
-                                <h3 style="margin:0;display:flex;align-items:center;gap:8px">
-                                    <i class="fas fa-terminal" style="color:var(--green)"></i>
-                                    <span>Logs del Sistema en Vivo</span>
-                                    <span id="live-logs-badge" class="badge" style="background:rgba(0,255,136,0.15);color:var(--green);font-size:0.75rem;padding:2px 8px;border-radius:10px">En vivo</span>
-                                </h3>
-                                <p class="sub" style="margin:4px 0 0" id="live-logs-sub">Últimas líneas del log actual del bot (sesión activa).</p>
-                            </div>
-                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                                <label style="display:flex;align-items:center;gap:6px;font-size:0.85rem;cursor:pointer">
-                                    <input type="checkbox" id="live-logs-auto" checked onchange="toggleLiveLogsAuto(this.checked)"> Auto-refresco (5s)
-                                </label>
-                                <select id="live-logs-lines" onchange="loadAdminLiveLogs()" style="width:auto;padding:4px 8px;font-size:0.85rem">
-                                    <option value="100">100 líneas</option>
-                                    <option value="200" selected>200 líneas</option>
-                                    <option value="500">500 líneas</option>
-                                </select>
-                                <button class="btn btn-secondary btn-sm" onclick="loadAdminLiveLogs()"><i class="fas fa-sync-alt"></i> Refrescar</button>
-                                <button class="btn btn-secondary btn-sm" onclick="downloadCurrentLog()"><i class="fas fa-file-download"></i> Descargar</button>
-                            </div>
-                        </div>
-                        <div id="live-logs-terminal" style="background:#0d1117;color:#c9d1d9;font-family:'JetBrains Mono',Consolas,monospace;font-size:0.82rem;line-height:1.45;padding:14px;border-radius:10px;height:360px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 2px 8px rgba(0,0,0,0.5)">Cargando logs del sistema...</div>
-                    </div>
-
-                    <div class="panel glass stack" style="margin-bottom:20px">
-                        <div>
-                            <h3 style="margin:0">Consola en vivo</h3>
-                            <p class="sub" style="margin:6px 0 0">Solo tú. Elige un servidor, mira el canal y habla como Dabot. Los mensajes nuevos aparecen solos para ver las respuestas.</p>
-                        </div>
-                        <div class="live-console">
-                            <div class="live-side">
-                                <div class="field">
-                                    <label>Servidor</label>
-                                    <select id="live-guild" onchange="liveSelectGuild(this.value)"></select>
-                                </div>
-                                <div id="live-channels" class="live-channels"><div class="empty">Elige un servidor</div></div>
-                            </div>
-                            <div class="live-main">
-                                <div class="live-head">
-                                    <b id="live-channel-title">Ningún canal</b>
-                                    <span class="sub" id="live-channel-sub">Los mensajes del canal aparecerán aquí</span>
-                                </div>
-                                <div id="live-messages" class="live-messages"><div class="empty">Selecciona un canal a la izquierda</div></div>
-                                <form class="live-composer" onsubmit="liveSend(event)">
-                                    <textarea id="live-input" rows="2" maxlength="2000" placeholder="Escribe como Dabot…" disabled></textarea>
-                                    <button type="submit" class="btn btn-primary" id="live-send-btn" disabled>Enviar</button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="panel glass stack" style="margin-bottom:20px">
-                        <div>
-                            <h3 style="margin:0" data-i18n="dash.admin.announcements">Anuncios globales</h3>
-                            <p class="sub" style="margin:6px 0 0" data-i18n="dash.admin.announcements.help">Todo lo que envíes en el canal privado configurado también se replica aquí. Desde este cuadro puedes enviar un anuncio a todos los servidores. Las ediciones hechas en el canal fuente se propagan a sus copias.</p>
-                        </div>
-                        <textarea id="adm-announcement-content" rows="4" maxlength="2000" placeholder="Escribe el anuncio…"></textarea>
-                        <div><button class="btn btn-primary" onclick="sendGlobalAnnouncement()"><i class="fas fa-bullhorn"></i> <span data-i18n="dash.admin.send_all">Enviar a todos</span></button></div>
-                        <div id="adm-announcement-recent" class="stack"></div>
-                        <div>
-                            <h4 style="margin-bottom:6px" data-i18n="dash.admin.destination">Canal de destino por servidor</h4>
-                            <p class="sub" data-i18n="dash.admin.destination.help">Si dejas «Predeterminado», se usa un canal llamado general. Si no existe o no se puede escribir, se prueba el primer canal de texto disponible.</p>
-                            <div id="adm-announcement-guilds" class="stack"><div class="empty">Cargando…</div></div>
-                        </div>
-                    </div>
-
-                    <div class="panel glass stack" style="margin-bottom:20px">
-                        <div class="toolbar" style="margin-bottom:0">
-                            <div>
-                                <h3 style="margin:0" data-i18n="dash.admin.alts">Multicuentas · todos los servidores</h3>
-                                <p class="sub" style="margin:6px 0 0" data-i18n="dash.admin.alts.sub">Cada detección queda aquí. Aprueba, deniega, banea o permite siempre igual que en Discord. La IP completa solo la ves tú.</p>
-                            </div>
-                            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-                                <select id="adm-alts-status" onchange="loadAdminAlts()">
-                                    <option value="pending">Pendientes</option>
-                                    <option value="">Todos</option>
-                                    <option value="approved">Aprobados</option>
-                                    <option value="denied">Denegados</option>
-                                    <option value="banned">Baneados</option>
-                                    <option value="allow_always">Permitir siempre</option>
-                                </select>
-                                <input class="search" id="adm-alts-query" placeholder="ID de usuario" onkeydown="if(event.key==='Enter')loadAdminAlts()">
-                                <button class="btn btn-primary btn-sm" onclick="loadAdminAlts()" data-i18n="dash.alts.search">Buscar</button>
-                            </div>
-                        </div>
-                        <div style="overflow:auto">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>#</th>
-                                        <th>Servidor</th>
-                                        <th>Usuario</th>
-                                        <th>Riesgo</th>
-                                        <th>IP / dispositivo</th>
-                                        <th>Estado</th>
-                                        <th></th>
-                                    </tr>
-                                </thead>
-                                <tbody id="adm-alts-body"><tr><td colspan="7" class="empty">Cargando…</td></tr></tbody>
-                            </table>
-                        </div>
-                        <div id="adm-alts-dossier" class="stack"></div>
-                    </div>
-
-                    <div class="panel glass stack" style="margin-bottom:20px">
-                        <div class="toolbar" style="margin-bottom:0">
-                            <div>
-                                <h3 style="margin:0" data-i18n="dash.admin.verifications">Verificaciones · todos los servidores</h3>
-                                <p class="sub" style="margin:6px 0 0" data-i18n="dash.admin.verifs.help">Todas las verificaciones de todos los servidores. Pulsa el # para ver IP completa, ISP, dispositivo, VPN y el resto de detalles. Solo tú ves esto.</p>
-                            </div>
-                            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-                                <select id="adm-verify-status" onchange="loadAdminVerifications()">
-                                    <option value="" data-i18n="dash.filter.all_states">Todos los estados</option>
-                                    <option value="ok">Verificado</option>
-                                    <option value="already">Ya estaba</option>
-                                    <option value="pending">Pendiente</option>
-                                    <option value="fail">Fallido</option>
-                                    <option value="denied">Denegado</option>
-                                    <option value="vpn">VPN / proxy</option>
-                                </select>
-                                <select id="adm-verify-method" onchange="loadAdminVerifications()">
-                                    <option value="" data-i18n="dash.filter.all_methods">Todos los métodos</option>
-                                    <option value="web">Navegador</option>
-                                    <option value="emoji">Emoji</option>
-                                    <option value="math">Mates</option>
-                                    <option value="manual">Staff</option>
-                                    <option value="alt_approve">Multicuenta</option>
-                                </select>
-                                <input class="search" id="adm-verify-query" placeholder="ID o nombre" onkeydown="if(event.key==='Enter')loadAdminVerifications()">
-                                <button class="btn btn-primary btn-sm" onclick="loadAdminVerifications()">Buscar</button>
-                            </div>
-                        </div>
-                        <div style="overflow:auto">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>#</th>
-                                        <th>Servidor</th>
-                                        <th>Usuario</th>
-                                        <th data-i18n="dash.table.method">Método</th>
-                                        <th>Estado</th>
-                                        <th>Red / ISP</th>
-                                        <th data-i18n="dash.raw.when">Cuándo</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="adm-verify-body"><tr><td colspan="7" class="empty">Cargando…</td></tr></tbody>
-                            </table>
-                        </div>
-                        <div id="adm-verify-detail" class="stack"></div>
-                    </div>
-
-                    <!-- PANEL PRIVACIDAD Y SOLICITUDES RGPD -->
-                    <div class="panel glass stack" style="margin-bottom:20px" id="adm-privacy-panel">
-                        <div class="toolbar" style="margin-bottom:0">
-                            <div>
-                                <h3 style="margin:0"><i class="fas fa-user-shield" style="color:var(--cyan,#06b6d4)"></i> Solicitudes RGPD / Privacidad (UE)</h3>
-                                <p class="sub" style="margin:6px 0 0">Supervisión y tramitación de derechos RGPD (Art. 15 Exportación y Art. 17 Supresión/Derecho al Olvido). Al procesar una eliminación, se respaldará la IP de forma encriptada (HMAC-SHA256 con sal) para prevención de multicuentas y abusos, y se purgará el resto de datos personales.</p>
-                            </div>
-                            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-                                <select id="adm-privacy-filter" onchange="loadAdminPrivacyRequests()">
-                                    <option value="">Todas las solicitudes</option>
-                                    <option value="pending" selected>Pendientes de eliminación</option>
-                                    <option value="completed">Exportadas / Completadas</option>
-                                    <option value="approved">Aprobadas</option>
-                                    <option value="rejected">Rechazadas</option>
-                                </select>
-                                <button class="btn btn-primary btn-sm" onclick="loadAdminPrivacyRequests()"><i class="fas fa-sync"></i> Actualizar</button>
-                            </div>
-                        </div>
-
-                        <!-- Formulario de eliminación manual directa -->
-                        <div class="panel glass" style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.25);padding:14px 18px;border-radius:8px">
-                            <h4 style="margin:0 0 8px;color:#ef4444"><i class="fas fa-trash-alt"></i> Tramitación Manual Directa de Eliminación</h4>
-                            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
-                                <div style="flex:1;min-width:200px" class="field">
-                                    <label style="font-size:0.82rem">ID de Usuario de Discord</label>
-                                    <input id="adm-manual-privacy-uid" class="search" placeholder="Ej: 123456789012345678" style="width:100%">
-                                </div>
-                                <div style="flex:2;min-width:260px" class="field">
-                                    <label style="font-size:0.82rem">Motivo / Notas internas</label>
-                                    <input id="adm-manual-privacy-notes" class="search" placeholder="Solicitud por ticket / derecho al olvido" style="width:100%">
-                                </div>
-                                <button class="btn btn-danger btn-sm" onclick="executeManualPrivacyDeletion()" style="height:38px"><i class="fas fa-user-slash"></i> Ejecutar Eliminación y Backup Encriptado</button>
-                            </div>
-                        </div>
-
-                        <div style="overflow:auto">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th># Caso</th>
-                                        <th>Usuario</th>
-                                        <th>Tipo Solicitud</th>
-                                        <th>Fecha Solicitada</th>
-                                        <th>Estado</th>
-                                        <th>Backup de Seguridad</th>
-                                        <th>Acción</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="adm-privacy-body"><tr><td colspan="7" class="empty">Cargando solicitudes RGPD…</td></tr></tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div class="module-layout" style="grid-template-columns: 320px 1fr">
-                        <div class="panel glass stack">
-                            <h3>Licencias</h3>
-                            <div class="field"><label>Tipo</label>
-                                <select id="adm-target-type"><option value="guild">Servidor</option></select>
-                            </div>
-                            <div class="field"><label>ID</label><input id="adm-target-id" placeholder="Snowflake"></div>
-                            <div class="row">
-                                <div class="field"><label data-i18n="dash.raw.action">Acción</label>
-                                    <select id="adm-target-action"><option value="grant">Dar</option><option value="revoke">Quitar</option></select>
-                                </div>
-                                <div class="field"><label>Plan</label>
-                                    <select id="adm-target-plan">
-                                        <option value="monthly">Mensual (30d)</option>
-                                        <option value="yearly">Anual (365d)</option>
-                                        <option value="lifetime">Vitalicio</option>
-                                    </select>
-                                </div>
-                                <div class="field"><label data-i18n="dash.raw.custom_days">Días (si mensual custom)</label><input type="number" id="adm-target-days" value="30"></div>
-                            </div>
-                            <p class="sub" data-i18n="dash.admin.premium.id_help">El ID es el snowflake del servidor o del usuario. Vitalicio no caduca.</p>
-                            <button class="btn btn-primary" onclick="submitAdminGrant()">Aplicar</button>
-                            <div id="adm-premium-list" class="stack" style="margin-top:8px"></div>
-                        </div>
-                        <div class="panel glass">
-                            <div class="toolbar" style="margin-bottom:8px">
-                                <h3 style="margin:0" data-i18n="dash.admin.guilds">Servidores del bot</h3>
-                                <input class="search" id="adm-guild-search" placeholder="Filtrar servidores…" oninput="filterAdminGuilds(this.value)">
-                            </div>
-                            <p class="sub" data-i18n="dash.admin.any_panel.help">Abre el panel de cualquiera. Configuración, Discord, sanciones, logs y verificación: tú tienes control total aunque no estés dentro del servidor.</p>
-                            <div id="admin-bot-guilds-list" class="stack admin-guild-list"></div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- GUILD DASHBOARD -->
+                <!-- GUILD DASHBOARD (ADMIN GLOBAL HAS BEEN MOVED TO /admin TEMPLATE) -->
                 <section id="view-guild" class="hidden">
                     <div id="tab-overview" class="tab-content stack">
                         <div class="stats" style="padding:0;margin:0;max-width:none">
@@ -379,6 +160,8 @@
                             <div class="stat glass"><i class="fas fa-gavel" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--danger)"></i><b id="ov-infra">—</b><span data-i18n="dash.sanctions_stat">Sanciones</span></div>
                             <div class="stat glass"><i class="fas fa-user-plus" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--cyan)"></i><b id="ov-invites">—</b><span data-i18n="dash.nav.invites">Invites</span></div>
                             <div class="stat glass"><i class="fas fa-shield-halved" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--ok)"></i><b id="ov-verifies">—</b><span data-i18n="dash.nav.verifications">Verificados</span></div>
+                            <div class="stat glass"><i class="fas fa-ticket" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:#00ff88"></i><b id="ov-tickets-count">—</b><span>Tickets</span></div>
+                            <div class="stat glass"><i class="fas fa-star" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--gold)"></i><b id="ov-tickets-csat">—</b><span>Satisfacción Staff</span></div>
                         </div>
                         <div class="panel glass stack" id="health-panel">
                             <h2>Salud del servidor <span class="pill" id="health-score">—</span></h2>
@@ -390,11 +173,276 @@
                             <p class="sub" data-i18n="dash.quick.sub">Tickets y verificación se publican en Discord con los mismos botones persistentes.</p>
                             <div class="row">
                                 <div class="field"><label data-i18n="dash.ticket.ch">Canal para panel de tickets</label><select id="action-ticket-channel"></select></div>
-                                <div style="display:flex;align-items:end"><button class="btn btn-primary btn-block" onclick="sendTicketPanel()" data-i18n="dash.ticket.btn">Publicar panel de tickets</button></div>
+                                <div style="display:flex;align-items:end"><button class="btn btn-primary btn-block" data-onclick="sendTicketPanel()" data-i18n="dash.ticket.btn">Publicar panel de tickets</button></div>
                             </div>
                             <div class="row" style="margin-top:12px">
                                 <div class="field"><label data-i18n="dash.verify.ch">Canal para verificación</label><select id="action-verify-channel"></select></div>
-                                <div style="display:flex;align-items:end"><button class="btn btn-ghost btn-block" onclick="sendVerifyPanel()" data-i18n="dash.verify.btn">Publicar verificación web</button></div>
+                                <div style="display:flex;align-items:end"><button class="btn btn-ghost btn-block" data-onclick="sendVerifyPanel()" data-i18n="dash.verify.btn">Publicar verificación web</button></div>
+                            </div>
+                        </div>
+
+                        <!-- Command Hub Quick Access -->
+                        <div class="panel glass" style="display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;border:1px solid rgba(0,255,136,0.2);background:linear-gradient(135deg, rgba(0,255,136,0.06), rgba(56,189,248,0.04));">
+                            <div style="display:flex;align-items:center;gap:16px;">
+                                <div style="width:48px;height:48px;border-radius:12px;background:rgba(0,255,136,0.15);display:flex;align-items:center;justify-content:center;color:#00ff88;font-size:1.4rem;">
+                                    <i class="fas fa-terminal"></i>
+                                </div>
+                                <div>
+                                    <h3 style="margin:0 0 4px;font-size:1.05rem;">Biblioteca Interactiva de Comandos</h3>
+                                    <p class="sub" style="margin:0;font-size:0.85rem;">Explora los más de 90 comandos organizados por categorías (Economía Langosta, Música Hi-Fi, IA Gemini, Moderación, Tickets...).</p>
+                                </div>
+                            </div>
+                            <a href="/help" target="_blank" class="btn btn-primary" style="text-decoration:none;white-space:nowrap;">
+                                <i class="fas fa-book-open"></i> Ver Catálogo Completo
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- TAB MUSIC PLAYER -->
+                    <div id="tab-music" class="tab-content hidden stack">
+                        <!-- Premium Autoplay Banner -->
+                        <div id="music-quota-banner" class="panel glass" style="display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-left:4px solid #1DB954;background:rgba(29,185,84,0.06);">
+                            <div style="display:flex;align-items:center;gap:12px;">
+                                <i class="fas fa-sparkles" style="color:#1DB954;font-size:1.3rem;"></i>
+                                <div>
+                                    <div style="font-weight:600;font-size:0.95rem;" id="music-plan-title">Autoplay Inteligente</div>
+                                    <div style="font-size:0.85rem;color:var(--muted);" id="music-plan-subtitle">Cargando estado...</div>
+                                </div>
+                            </div>
+                            <span id="music-plan-badge" class="badge" style="background:#1DB954;color:#000;font-weight:700;">GRATUITO</span>
+                        </div>
+
+                        <!-- Multi-DJ Fleet Quick-Invite Banner -->
+                        <div class="panel glass" style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-left:4px solid #EB459E;background:rgba(235,69,158,0.06);border-radius:12px;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
+                            <div style="display:flex;align-items:center;gap:12px;">
+                                <i class="fas fa-headphones-simple" style="color:#EB459E;font-size:1.3rem;"></i>
+                                <div>
+                                    <div style="font-weight:600;font-size:0.95rem;color:#fff;">Red Multi-Canal Dabot's DJs</div>
+                                    <div style="font-size:0.82rem;color:var(--muted);">¿Quieres música en varias salas a la vez? Invita a las 4 DJs independientes y contrólalas aquí:</div>
+                                </div>
+                            </div>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                                <a href="https://discord.com/oauth2/authorize?client_id=981863217515094046&permissions=37088832&scope=bot%20applications.commands" target="_blank" class="btn btn-ghost btn-sm" style="font-size:0.75rem;padding:3px 10px;border-color:rgba(168,85,247,0.4);color:#c084fc;display:inline-flex;align-items:center;gap:6px;">
+                                    <img src="/static/img/djs/dj1.png" style="width:18px;height:18px;border-radius:50%;object-fit:cover;"> DJ 1 (Raiden)
+                                </a>
+                                <a href="https://discord.com/oauth2/authorize?client_id=1559685914584948876&permissions=37088832&scope=bot%20applications.commands" target="_blank" class="btn btn-ghost btn-sm" style="font-size:0.75rem;padding:3px 10px;border-color:rgba(6,182,212,0.4);color:#22d3ee;display:inline-flex;align-items:center;gap:6px;">
+                                    <img src="/static/img/djs/dj2.png" style="width:18px;height:18px;border-radius:50%;object-fit:cover;"> DJ 2 (Lucy)
+                                </a>
+                                <a href="https://discord.com/oauth2/authorize?client_id=1559694177946828870&permissions=37088832&scope=bot%20applications.commands" target="_blank" class="btn btn-ghost btn-sm" style="font-size:0.75rem;padding:3px 10px;border-color:rgba(236,72,153,0.4);color:#f472b6;display:inline-flex;align-items:center;gap:6px;">
+                                    <img src="/static/img/djs/dj3.png" style="width:18px;height:18px;border-radius:50%;object-fit:cover;"> DJ 3 (Marin)
+                                </a>
+                                <a href="https://discord.com/oauth2/authorize?client_id=1559695075494199368&permissions=37088832&scope=bot%20applications.commands" target="_blank" class="btn btn-ghost btn-sm" style="font-size:0.75rem;padding:3px 10px;border-color:rgba(226,232,240,0.4);color:#cbd5e1;display:inline-flex;align-items:center;gap:6px;">
+                                    <img src="/static/img/djs/dj4.png" style="width:18px;height:18px;border-radius:50%;object-fit:cover;"> DJ 4 (L)
+                                </a>
+                                <a href="https://status.davito.dev" target="_blank" class="btn btn-ghost btn-sm" style="font-size:0.75rem;padding:3px 10px;border-color:rgba(16,185,129,0.4);color:#10b981;display:inline-flex;align-items:center;gap:6px;" title="Ver monitor Uptime Kuma en tiempo real">
+                                    <span class="dot" style="background:#10b981;width:7px;height:7px;border-radius:50%;box-shadow:0 0 6px #10b981;display:inline-block;"></span> Uptime Kuma
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Main Music Player Panel -->
+                        <div class="panel glass" style="padding:24px;border:1px solid rgba(255,255,255,0.08);background:linear-gradient(145deg, rgba(20,24,33,0.9), rgba(13,16,23,0.95));border-radius:16px;">
+                            <div style="display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:center;" class="music-player-grid">
+                                <!-- Album Art -->
+                                <div style="position:relative;width:240px;height:240px;margin:0 auto;border-radius:18px;overflow:hidden;box-shadow:0 14px 36px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.12);" id="music-np-art-wrap" class="music-art-wrap">
+                                    <img id="music-np-art" src="https://davito.es/media/dabot.png" style="width:100%;height:100%;object-fit:cover;transition:all 0.3s ease;">
+                                    <div id="music-playing-indicator" style="position:absolute;bottom:12px;right:12px;background:rgba(8,12,24,0.85);backdrop-filter:blur(8px);padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,0.1);">
+                                        <span class="dot" style="background:#1DB954;box-shadow:0 0 8px #1DB954;"></span> <span id="music-status-text">LISTO</span>
+                                    </div>
+                                </div>
+
+                                <!-- Track Details & Controls -->
+                                <div style="display:flex;flex-direction:column;gap:16px;min-width:0;">
+                                    <div>
+                                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                            <div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#1DB954;font-weight:700;" id="music-np-platform">YOUTUBE / SPOTIFY</div>
+                                            <span id="music-247-badge" class="badge hidden" style="background:#f59e0b;color:#000;font-size:10px;font-weight:700;padding:2px 6px;">24/7 ACTIVO</span>
+                                            <span id="music-radio-badge" class="badge hidden" style="background:#6366f1;color:#fff;font-size:10px;font-weight:700;padding:2px 6px;">RADIO EN VIVO</span>
+                                        </div>
+                                        <h2 id="music-np-title" style="margin:4px 0 6px;font-size:1.45rem;font-weight:700;display:flex;align-items:center;gap:10px;overflow:hidden;min-width:0;">
+                                            <span id="music-np-title-text" class="truncate" style="min-width:0;flex:1;">Ninguna canción en reproducción</span>
+                                            <span id="music-equalizer" class="audio-equalizer hidden" title="Reproduciendo audio Hi-Fi">
+                                                <span class="eq-bar"></span>
+                                                <span class="eq-bar"></span>
+                                                <span class="eq-bar"></span>
+                                                <span class="eq-bar"></span>
+                                            </span>
+                                        </h2>
+                                        <div id="music-np-artist" style="color:var(--muted);font-size:0.95rem;">Usa el buscador para añadir tu música favorita</div>
+                                        <div id="music-np-requester" style="font-size:0.8rem;color:var(--muted);margin-top:4px;"></div>
+                                    </div>
+
+                                    <!-- Progress Scrubber (Seek) -->
+                                    <div style="display:flex;flex-direction:column;gap:6px;">
+                                        <input type="range" id="music-seek-bar" min="0" max="100" value="0" step="1" style="width:100%;accent-color:#1DB954;cursor:pointer;" data-oninput="onMusicSeekInput(this.value)" data-onchange="onMusicSeekCommit(this.value)">
+                                        <div style="display:flex;justify-content:space-between;font-size:12px;font-family:var(--font-mono);color:var(--muted);">
+                                            <span id="music-time-current">0:00</span>
+                                            <span id="music-time-total">0:00</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Action Buttons -->
+                                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+                                        <div style="display:flex;align-items:center;gap:10px;">
+                                            <button class="btn btn-ghost" id="btn-music-shuffle" data-onclick="sendMusicCmd('shuffle')" title="Mezclar cola"><i class="fas fa-shuffle"></i></button>
+                                            <button class="btn btn-secondary btn-icon" id="btn-music-prev" data-onclick="sendMusicCmd('seek', {position: 0})" title="Reiniciar canción"><i class="fas fa-backward-step"></i></button>
+                                            <button class="btn btn-primary btn-icon" id="btn-music-playpause" data-onclick="toggleMusicPlayPause()" style="width:48px;height:48px;border-radius:50%;font-size:1.1rem;background:#1DB954;color:#000;border:none;"><i class="fas fa-play" id="icon-music-playpause"></i></button>
+                                            <button class="btn btn-secondary btn-icon" id="btn-music-skip" data-onclick="sendMusicCmd('skip')" title="Siguiente canción"><i class="fas fa-forward-step"></i></button>
+                                            <button class="btn btn-danger btn-icon" id="btn-music-stop" data-onclick="sendMusicCmd('stop')" title="Detener y desconectar"><i class="fas fa-stop"></i></button>
+                                            <button class="btn btn-ghost" id="btn-music-loop" data-onclick="cycleMusicLoop()" title="Modo Bucle"><i class="fas fa-repeat"></i> <span id="label-music-loop" style="font-size:11px;">OFF</span></button>
+                                            <button class="btn btn-ghost" id="btn-music-autoplay" data-onclick="toggleMusicAutoplay()" title="Autoplay similar a Spotify"><i class="fas fa-radio"></i> <span id="label-music-autoplay" style="font-size:11px;">Auto</span></button>
+                                            <button class="btn btn-ghost" id="btn-music-similar" data-onclick="queueSimilarTracks()" title="Añadir 5 canciones similares a la que está sonando"><i class="fas fa-wand-magic-sparkles" style="color:#a855f7;"></i> <span style="font-size:11px;">Similares</span></button>
+                                        </div>
+
+                                        <!-- Volume Control -->
+                                        <div style="display:flex;align-items:center;gap:8px;min-width:140px;">
+                                            <i class="fas fa-volume-high" style="color:var(--muted);font-size:0.9rem;"></i>
+                                            <input type="range" id="music-vol-slider" min="5" max="150" value="100" style="width:90px;accent-color:#1DB954;" data-oninput="onMusicVolumeInput(this.value)" data-onchange="onMusicVolumeChange(this.value)">
+                                            <span id="music-vol-label" style="font-size:12px;font-family:var(--font-mono);min-width:36px;">100%</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Radio Stations & 24/7 Mode Panel -->
+                        <div class="panel glass" style="padding:18px 24px;border:1px solid rgba(255,255,255,0.08);background:linear-gradient(145deg, rgba(20,24,33,0.85), rgba(13,16,23,0.9));border-radius:14px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;">
+                                <!-- Left: Radio Stations & Quick Lofi -->
+                                <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:1;min-width:300px;">
+                                    <div style="display:flex;align-items:center;gap:8px;">
+                                        <i class="fas fa-tower-broadcast" style="color:#818cf8;font-size:1.2rem;"></i>
+                                        <span style="font-weight:600;font-size:0.95rem;">Radios 24/7</span>
+                                    </div>
+                                    <select id="music-radio-station" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.15);color:#fff;padding:8px 12px;border-radius:8px;font-size:0.88rem;cursor:pointer;flex:1;max-width:280px;">
+                                        <option value="lofi">☕ Lofi Hip Hop (Lofi Girl 24/7)</option>
+                                        <option value="chillhop">🌿 Chillhop Relax Beats</option>
+                                        <option value="top_hits">🔥 LOS40 España (Top Hits)</option>
+                                        <option value="urban">🎧 LOS40 Urban (Reggaeton & Trap)</option>
+                                        <option value="rock">⚡ Rock Antenne Classic Rock</option>
+                                        <option value="synthwave">🌆 Nightride FM (Synthwave)</option>
+                                        <option value="edm">🌴 Ibiza Global Radio (EDM)</option>
+                                        <option value="jazz">🎷 Smooth Jazz 24/7</option>
+                                    </select>
+                                    <button class="btn btn-primary btn-sm" data-onclick="playMusicRadio()" style="background:#6366f1;border:none;font-weight:600;"><i class="fas fa-play"></i> Sintonizar</button>
+                                    <button class="btn btn-ghost btn-sm" data-onclick="playMusicLofi()" title="Sintonizar directamente Lofi Hip Hop 24/7" style="border:1px solid rgba(234,179,8,0.3);color:#facc15;"><i class="fas fa-mug-hot"></i> Modo Lofi</button>
+                                </div>
+
+                                <!-- Right: 24/7 Premium Toggle -->
+                                <div style="display:flex;align-items:center;gap:14px;padding-left:14px;border-left:1px solid rgba(255,255,255,0.1);">
+                                    <div>
+                                        <div style="display:flex;align-items:center;gap:6px;">
+                                            <span style="font-weight:600;font-size:0.92rem;">Modo 24/7</span>
+                                            <span class="badge" style="background:var(--gold,#f59e0b);color:#000;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;">⭐ PREMIUM</span>
+                                        </div>
+                                        <div style="font-size:0.78rem;color:var(--muted);" id="music-247-subtitle">El bot nunca abandona el canal de voz</div>
+                                    </div>
+                                    <input type="checkbox" class="toggle" id="music-247-toggle" data-onchange="toggleMusic247(this.checked)" title="Activar/Desactivar permanencia 24/7 en canal de voz">
+                                </div>
+                            </div>
+                            <!-- Fast Radio Tune Pills -->
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.06);">
+                                <span style="font-size:0.8rem;color:var(--muted);font-weight:600;"><i class="fas fa-tower-broadcast"></i> Sintonía Rápida:</span>
+                                <button class="btn btn-ghost btn-sm" data-onclick="tuneRadioQuick('top_hits')" style="font-size:0.78rem;padding:3px 10px;border-radius:20px;border:1px solid rgba(255,255,255,0.1);"><i class="fas fa-fire" style="color:#ff5252;"></i> LOS40</button>
+                                <button class="btn btn-ghost btn-sm" data-onclick="tuneRadioQuick('urban')" style="font-size:0.78rem;padding:3px 10px;border-radius:20px;border:1px solid rgba(255,255,255,0.1);"><i class="fas fa-headphones" style="color:#a855f7;"></i> LOS40 Urban</button>
+                                <button class="btn btn-ghost btn-sm" data-onclick="tuneRadioQuick('lofi')" style="font-size:0.78rem;padding:3px 10px;border-radius:20px;border:1px solid rgba(255,255,255,0.1);"><i class="fas fa-mug-hot" style="color:#facc15;"></i> Lofi Girl</button>
+                                <button class="btn btn-ghost btn-sm" data-onclick="tuneRadioQuick('rock')" style="font-size:0.78rem;padding:3px 10px;border-radius:20px;border:1px solid rgba(255,255,255,0.1);"><i class="fas fa-bolt" style="color:#38bdf8;"></i> Rock Antenne</button>
+                                <button class="btn btn-ghost btn-sm" data-onclick="tuneRadioQuick('synthwave')" style="font-size:0.78rem;padding:3px 10px;border-radius:20px;border:1px solid rgba(255,255,255,0.1);"><i class="fas fa-city" style="color:#ec4899;"></i> Synthwave</button>
+                            </div>
+                        </div>
+
+                        <!-- DJ IA Inteligente (⭐ Premium) Panel -->
+                        <div class="panel glass" style="padding:20px 24px;border:1px solid rgba(168,85,247,0.25);background:linear-gradient(135deg, rgba(88,28,135,0.18), rgba(15,23,42,0.85));border-radius:14px;position:relative;overflow:hidden;margin-bottom:12px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
+                                <div style="display:flex;align-items:center;gap:10px;">
+                                    <div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg, #a855f7, #ec4899);display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.1rem;box-shadow:0 0 14px rgba(168,85,247,0.4);">
+                                        <i class="fas fa-wand-magic-sparkles"></i>
+                                    </div>
+                                    <div>
+                                        <div style="display:flex;align-items:center;gap:8px;">
+                                            <span style="font-weight:700;font-size:1.05rem;color:#fff;">DJ IA Inteligente</span>
+                                            <span class="badge" style="background:var(--gold,#f59e0b);color:#000;font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;">⭐ PREMIUM</span>
+                                        </div>
+                                        <div style="font-size:0.82rem;color:var(--muted);">Dile qué te apetece escuchar y la IA creará una sesión personalizada de 15 a 30 canciones manteniendo el estilo en Autoplay.</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                                <div style="position:relative;flex:1;min-width:280px;">
+                                    <input type="text" id="music-ai-prompt" placeholder="Ej: quiero escuchar los mejores temas de chase atlantic y música del estilo..." style="width:100%;background:rgba(0,0,0,0.35);border:1px solid rgba(168,85,247,0.3);padding:10px 14px 10px 38px;border-radius:10px;color:#fff;font-size:0.92rem;outline:none;" data-onkeydown="if(event.key==='Enter') triggerMusicAiSession()">
+                                    <i class="fas fa-microphone" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#a855f7;font-size:0.9rem;"></i>
+                                </div>
+                                <button class="btn btn-primary" id="btn-music-ai-generate" data-onclick="triggerMusicAiSession()" style="background:linear-gradient(135deg, #9333ea, #db2777);border:none;font-weight:600;padding:10px 18px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(168,85,247,0.3);cursor:pointer;">
+                                    <i class="fas fa-sparkles"></i> Iniciar Sesión con IA
+                                </button>
+                            </div>
+
+                            <!-- Quick Prompt Suggestions -->
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);">
+                                <span style="font-size:0.78rem;color:var(--muted);font-weight:600;"><i class="fas fa-lightbulb" style="color:#fbbf24;"></i> Ideas rápidas:</span>
+                                <button class="btn btn-ghost btn-sm" data-onclick="setMusicAiPrompt('los mejores temas de chase atlantic y música alternativa oscura')" style="font-size:0.75rem;padding:3px 10px;border-radius:14px;border:1px solid rgba(168,85,247,0.25);color:#d8b4fe;cursor:pointer;">🌙 Chase Atlantic & Dark Vibe</button>
+                                <button class="btn btn-ghost btn-sm" data-onclick="setMusicAiPrompt('synthwave retro ochentero cyberpunk para programar y concentrarse')" style="font-size:0.75rem;padding:3px 10px;border-radius:14px;border:1px solid rgba(236,72,153,0.25);color:#f472b6;cursor:pointer;">⚡ Synthwave Cyberpunk</button>
+                                <button class="btn btn-ghost btn-sm" data-onclick="setMusicAiPrompt('reggaeton veraniego fiesta de bad bunny, feid y mora')" style="font-size:0.75rem;padding:3px 10px;border-radius:14px;border:1px solid rgba(251,191,36,0.25);color:#fde047;cursor:pointer;">🏖️ Reggaeton & Feid</button>
+                                <button class="btn btn-ghost btn-sm" data-onclick="setMusicAiPrompt('indie rock melancólico estilo the neighbourhood y arctic monkeys')" style="font-size:0.75rem;padding:3px 10px;border-radius:14px;border:1px solid rgba(56,189,248,0.25);color:#7dd3fc;cursor:pointer;">🌧️ The Neighbourhood & Arctic</button>
+                            </div>
+                        </div>
+
+                        <!-- Add Song Search Bar -->
+                        <div class="panel glass music-search-panel" style="padding:22px 26px; overflow:visible !important; position:relative; z-index:90;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+                                <h3 style="margin:0;font-size:1.1rem;display:flex;align-items:center;gap:10px;font-weight:700;">
+                                    <i class="fas fa-magnifying-glass" style="color:#1DB954;"></i>
+                                    <span>Buscador y Cola de Reproducción</span>
+                                </h3>
+                                <span class="badge" style="background:rgba(29,185,84,0.12);border-color:rgba(29,185,84,0.3);color:#1DB954;font-size:11px;">
+                                    <i class="fab fa-youtube"></i> <i class="fab fa-spotify" style="margin-left:4px;"></i> <i class="fab fa-soundcloud" style="margin-left:4px;"></i> Hi-Fi Engine
+                                </span>
+                            </div>
+                            <div class="music-search-wrap" style="position:relative;width:100%;">
+                                <div class="music-search-bar" style="display:flex;gap:12px;align-items:center;position:relative;">
+                                    <div style="position:relative;flex:1;display:flex;align-items:center;">
+                                        <i class="fas fa-search music-search-icon" style="position:absolute;left:16px;color:var(--muted);pointer-events:none;font-size:0.95rem;"></i>
+                                        <input type="text" id="music-search-input" class="search music-input-styled" style="width:100%;padding-left:44px;padding-right:40px;height:48px;font-size:0.95rem;border-radius:14px;" placeholder="Pega un enlace de YouTube, Spotify, Deezer o busca cualquier canción o artista..." data-oninput="onMusicSearchInput(this.value)" data-onkeydown="onMusicSearchKeydown(event)">
+                                        <button type="button" id="music-search-clear" data-onclick="clearMusicSearch()" class="music-clear-btn hidden" title="Limpiar búsqueda" style="position:absolute;right:14px;background:none;border:none;color:var(--muted);cursor:pointer;padding:4px;font-size:0.95rem;display:flex;align-items:center;"><i class="fas fa-xmark"></i></button>
+                                    </div>
+                                    <button class="btn btn-primary" data-onclick="addMusicTrack()" style="background:#1DB954;color:#000;font-weight:700;height:48px;padding:0 24px;border-radius:14px;box-shadow:0 4px 18px rgba(29,185,84,0.35);white-space:nowrap;">
+                                        <i class="fas fa-play"></i> Encolar
+                                    </button>
+                                </div>
+                                <!-- Autocomplete Dropdown Selector (Escapes container cleanly, high z-index, sleek scroll) -->
+                                <div id="music-autocomplete-dropdown" class="music-autocomplete-menu hidden"></div>
+                            </div>
+                        </div>
+
+                        <!-- Queue List -->
+                        <div class="panel glass" style="padding:20px 24px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+                                <h3 style="margin:0;font-size:1.05rem;"><i class="fas fa-list-ol"></i> Próximas Canciones (<span id="music-queue-count">0</span>)</h3>
+                                <button class="btn btn-ghost btn-sm" data-onclick="clearMusicQueue()" style="color:var(--danger);"><i class="fas fa-trash"></i> Vaciar cola</button>
+                            </div>
+                            <div id="music-queue-list" style="display:flex;flex-direction:column;gap:8px;">
+                                <div class="empty">No hay canciones en la cola. ¡Añade algunas arriba!</div>
+                            </div>
+                        </div>
+
+                        <!-- Cloud Playlists Panel -->
+                        <div class="panel glass" style="padding:20px 24px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+                                <div>
+                                    <h3 style="margin:0;font-size:1.05rem;display:flex;align-items:center;gap:8px;">
+                                        <i class="fas fa-cloud-arrow-up" style="color:#38bdf8;"></i>
+                                        <span>Playlists en la Nube</span>
+                                    </h3>
+                                    <p class="sub" style="margin:4px 0 0;font-size:0.8rem;">Guarda la cola actual para restaurarla o compartirla cuando quieras con tu servidor.</p>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:10px;">
+                                    <span id="playlist-quota-badge" class="badge" style="background:rgba(56,189,248,0.15);color:#38bdf8;border-color:rgba(56,189,248,0.3);font-size:11px;">0 / 1 Playlists</span>
+                                    <button class="btn btn-primary btn-sm" data-onclick="promptSaveCurrentPlaylist()" style="background:#38bdf8;color:#000;font-weight:700;"><i class="fas fa-plus"></i> Guardar Cola Actual</button>
+                                </div>
+                            </div>
+                            <div id="cloud-playlists-list" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));gap:12px;">
+                                <div class="empty" style="padding:16px;">Cargando playlists...</div>
                             </div>
                         </div>
                     </div>
@@ -402,25 +450,25 @@
                     <div id="tab-config" class="tab-content hidden">
                         <div class="toolbar">
                             <h2 class="h-title" data-i18n="dash.config">Configuración</h2>
-                            <button class="btn btn-primary" onclick="saveAllConfig()"><i class="fas fa-floppy-disk"></i> Guardar</button>
+                            <button class="btn btn-primary" data-onclick="saveAllConfig()"><i class="fas fa-floppy-disk"></i> Guardar</button>
                         </div>
                         <div class="module-layout">
                             <div class="mod-nav glass">
-                                <button class="active" id="sub-nav-general" onclick="switchSubConfig('general')"><i class="fas fa-sliders" style="color:#38bdf8"></i> <span>General</span></button>
-                                <button id="sub-nav-welcome" onclick="switchSubConfig('welcome')" data-i18n="dash.btn.welcome"><i class="fas fa-door-open" style="color:#4ade80"></i> <span>Bienvenida</span></button>
-                                <button id="sub-nav-leveling" onclick="switchSubConfig('leveling')" data-i18n="nav.levels"><i class="fas fa-trophy" style="color:#facc15"></i> <span>Niveles</span></button>
-                                <button id="sub-nav-chatbot" onclick="switchSubConfig('chatbot')"><i class="fas fa-brain" style="color:#c084fc"></i> <span>IA Chatbot</span></button>
-                                <button id="sub-nav-logs" onclick="switchSubConfig('logs')"><i class="fas fa-clipboard-list" style="color:#60a5fa"></i> <span>Logs</span></button>
-                                <button id="sub-nav-tickets" onclick="switchSubConfig('tickets')" data-i18n="dash.nav.tickets"><i class="fas fa-ticket" style="color:#00ff88"></i> <span>Tickets</span></button>
-                                <button id="sub-nav-automod" onclick="switchSubConfig('automod')"><i class="fas fa-shield-halved" style="color:#fb923c"></i> <span>AutoMod</span></button>
-                                <button id="sub-nav-antiraid" onclick="switchSubConfig('antiraid')"><i class="fas fa-user-shield" style="color:#f87171"></i> <span>Anti-raid</span></button>
-                                <button id="sub-nav-antinuke" onclick="switchSubConfig('antinuke')"><i class="fas fa-radiation" style="color:#f43f5e"></i> <span>Anti-Nuke</span></button>
-                                <button id="sub-nav-suggestions" onclick="switchSubConfig('suggestions')"><i class="fas fa-lightbulb" style="color:#eab308"></i> <span>Sugerencias</span></button>
-                                <button id="sub-nav-autoresponses" onclick="switchSubConfig('autoresponses')"><i class="fas fa-reply" style="color:#22d3ee"></i> <span>Auto-Respuestas</span></button>
-                                <button id="sub-nav-starboard" onclick="switchSubConfig('starboard')"><i class="fas fa-star" style="color:#fde047"></i> <span>Starboard</span></button>
-                                <button id="sub-nav-economy" onclick="switchSubConfig('economy')" data-i18n="dash.nav.economy"><i class="fas fa-coins" style="color:#eab308"></i> <span>Economía</span></button>
-                                <button id="sub-nav-moderation" onclick="switchSubConfig('moderation')"><i class="fas fa-gavel" style="color:#ec4899"></i> <span>Sanciones</span></button>
-                                <button id="sub-nav-backup" onclick="switchSubConfig('backup')"><i class="fas fa-database" style="color:#34d399"></i> <span>Backup</span></button>
+                                <button class="active" id="sub-nav-general" data-onclick="switchSubConfig('general')"><i class="fas fa-sliders" style="color:#38bdf8"></i> <span>General</span></button>
+                                <button id="sub-nav-welcome" data-onclick="switchSubConfig('welcome')" data-i18n="dash.btn.welcome"><i class="fas fa-door-open" style="color:#4ade80"></i> <span>Bienvenida</span></button>
+                                <button id="sub-nav-leveling" data-onclick="switchSubConfig('leveling')" data-i18n="nav.levels"><i class="fas fa-trophy" style="color:#facc15"></i> <span>Niveles</span></button>
+                                <button id="sub-nav-chatbot" data-onclick="switchSubConfig('chatbot')"><i class="fas fa-brain" style="color:#c084fc"></i> <span>IA Chatbot</span></button>
+                                <button id="sub-nav-logs" data-onclick="switchSubConfig('logs')"><i class="fas fa-clipboard-list" style="color:#60a5fa"></i> <span>Logs</span></button>
+                                <button id="sub-nav-tickets" data-onclick="switchSubConfig('tickets')" data-i18n="dash.nav.tickets"><i class="fas fa-ticket" style="color:#00ff88"></i> <span>Tickets</span></button>
+                                <button id="sub-nav-automod" data-onclick="switchSubConfig('automod')"><i class="fas fa-shield-halved" style="color:#fb923c"></i> <span>AutoMod</span></button>
+                                <button id="sub-nav-antiraid" data-onclick="switchSubConfig('antiraid')"><i class="fas fa-user-shield" style="color:#f87171"></i> <span>Anti-raid</span></button>
+                                <button id="sub-nav-antinuke" data-onclick="switchSubConfig('antinuke')"><i class="fas fa-radiation" style="color:#f43f5e"></i> <span>Anti-Nuke</span></button>
+                                <button id="sub-nav-suggestions" data-onclick="switchSubConfig('suggestions')"><i class="fas fa-lightbulb" style="color:#eab308"></i> <span>Sugerencias</span></button>
+                                <button id="sub-nav-autoresponses" data-onclick="switchSubConfig('autoresponses')"><i class="fas fa-reply" style="color:#22d3ee"></i> <span>Auto-Respuestas</span></button>
+                                <button id="sub-nav-starboard" data-onclick="switchSubConfig('starboard')"><i class="fas fa-star" style="color:#fde047"></i> <span>Starboard</span></button>
+                                <button id="sub-nav-economy" data-onclick="switchSubConfig('economy')" data-i18n="dash.nav.economy"><i class="fas fa-coins" style="color:#eab308"></i> <span>Economía</span></button>
+                                <button id="sub-nav-moderation" data-onclick="switchSubConfig('moderation')"><i class="fas fa-gavel" style="color:#ec4899"></i> <span>Sanciones</span></button>
+                                <button id="sub-nav-backup" data-onclick="switchSubConfig('backup')"><i class="fas fa-database" style="color:#34d399"></i> <span>Backup</span></button>
                             </div>
                             <div class="panel glass">
                                 <div id="sub-config-general" class="sub-config-content stack">
@@ -432,6 +480,17 @@
                                                 <option value="es-ES" data-i18n="dash.spanish">Español</option>
                                                 <option value="en-US">English</option>
                                             </select>
+                                        </div>
+                                    </div>
+                                    <div class="panel" style="padding:14px;background:linear-gradient(135deg, rgba(168,85,247,.12), rgba(59,130,246,.08));border:1px solid rgba(168,85,247,.3);border-radius:10px;margin-top:10px;">
+                                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+                                            <span style="background:#a855f7;color:#fff;font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:4px;text-transform:uppercase;">Premium</span>
+                                            <h4 style="margin:0;" data-i18n="dash.persona.title">Identidad del bot (Persona Premium)</h4>
+                                        </div>
+                                        <p class="sub" style="margin:0 0 10px 0;" data-i18n="dash.persona.help">Personaliza el nombre y avatar con el que Dabot responde y envía mensajes en este servidor (mediante webhooks automatizados). En servidores gratuitos se mantendrá la identidad estándar de Dabot.</p>
+                                        <div class="row">
+                                            <div class="field"><label data-i18n="dash.persona.name">Nombre personalizado</label><input id="cfg-premium-bot-name" maxlength="32" placeholder="Ej: Dabot de mi servidor"></div>
+                                            <div class="field"><label data-i18n="dash.persona.avatar">Avatar personalizado (URL HTTPS)</label><input id="cfg-premium-bot-avatar" placeholder="https://…/avatar.png"></div>
                                         </div>
                                     </div>
                                 </div>
@@ -503,23 +562,20 @@
                                             <div class="field"><label data-i18n="dash.leveling.card.extra">Texto extra X / Y / tamaño</label><div style="display:flex;gap:6px"><input type="number" id="cfg-level-custom-x" min="0" max="1200"><input type="number" id="cfg-level-custom-y" min="0" max="400"><input type="number" id="cfg-level-custom-size" min="12" max="64"></div></div>
                                         </div>
                                     </div>
-                                    <div class="panel" style="padding:12px;background:rgba(168,85,247,.08)">
-                                        <h4 data-i18n="dash.persona.title">Persona del bot Premium</h4>
-                                        <p class="sub" data-i18n="dash.persona.help">Cambia el nombre y el avatar de los mensajes enviados mediante la persona Premium. En servidores no Premium se mantiene Dabot y su avatar normal.</p>
-                                        <div class="row">
-                                            <div class="field"><label data-i18n="dash.persona.name">Nombre personalizado</label><input id="cfg-premium-bot-name" maxlength="32" placeholder="Dabot de mi servidor"></div>
-                                            <div class="field"><label data-i18n="dash.persona.avatar">Avatar personalizado (URL HTTPS)</label><input id="cfg-premium-bot-avatar" placeholder="https://…"></div>
-                                        </div>
+                                    <div style="margin-top:10px">
+                                        <button type="button" class="btn btn-secondary btn-sm" data-onclick="switchTab('ranking')"><i class="fas fa-trophy" style="color:#facc15"></i> Ver Tabla de Clasificación / Leaderboard</button>
                                     </div>
                                 </div>
                                 <div id="sub-config-chatbot" class="sub-config-content hidden stack">
                                     <h3>Chatbot (Premium)</h3>
-                                    <div class="switch-row"><div><b>Activar chatbot</b><p data-i18n="dash.chatbot.help">Apagado por defecto. Solo servidores premium y solo en los canales indicados. El interruptor se guarda al instante.</p></div><input type="checkbox" class="toggle" id="cfg-ai-enabled" onchange="saveChatbotToggle()"></div>
+                                    <div class="switch-row"><div><b>Activar chatbot</b><p data-i18n="dash.chatbot.help">Apagado por defecto. Solo servidores premium y solo en los canales indicados. El interruptor se guarda al instante.</p></div><input type="checkbox" class="toggle" id="cfg-ai-enabled" data-onchange="saveChatbotToggle()"></div>
+                                    <div class="switch-row"><div><b>Mensajes motivacionales / Apoyo emocional (Premium)</b><p>Apagado por defecto. Solo servidores premium. Si un usuario expresa tristeza o desánimo en el chat, el bot le enviará un mensaje privado de apoyo motivacional y cariñoso. El interruptor se guarda al instante.</p></div><input type="checkbox" class="toggle" id="cfg-ai-emotional" data-onchange="saveChatbotToggle()"></div>
+                                    <div class="switch-row"><div><b>Transcripción automática de audios y notas de voz (Premium)</b><p>Apagado por defecto. Solo servidores premium. Cuando un usuario envía un mensaje de voz o archivo de audio (.ogg, .mp3, .m4a, .wav), Dabot lo transcribe a texto automáticamente usando IA Whisper. El interruptor se guarda al instante.</p></div><input type="checkbox" class="toggle" id="cfg-ai-transcription" data-onchange="saveChatbotToggle()"></div>
                                     <div class="field"><label>Canales permitidos (IDs, separados por coma)</label><input id="cfg-ai-channels" placeholder="123..., 456..."></div>
                                     <div class="field"><label>Personalidad</label><textarea id="cfg-ai-prompt" rows="5" placeholder="Cómo debe hablar Dabot en este servidor"></textarea></div>
                                     <div class="field">
                                         <label>Umbral de toxicidad IA</label>
-                                        <input type="range" id="cfg-ai-toxicity" min="0.5" max="0.95" step="0.05" oninput="document.getElementById('toxicity-value').innerText=this.value">
+                                        <input type="range" id="cfg-ai-toxicity" min="0.5" max="0.95" step="0.05" data-oninput="document.getElementById('toxicity-value').innerText=this.value">
                                         <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Estricto</span><span id="toxicity-value">0.80</span><span>Permisivo</span></div>
                                     </div>
                                 </div>
@@ -544,7 +600,22 @@
                                         <div class="field"><label>Carpeta Discord por defecto</label><input id="cfg-ticket-category"></div>
                                         <div class="field"><label>Canal de logs de tickets (nombre + enlace web)</label><select id="cfg-ticket-transcript"></select></div>
                                     </div>
-                                    <p class="sub">El diseño completo (embeds, fotos, desplegable de productos) está en la pestaña <b data-i18n="dash.nav.tickets">Tickets</b>. Aquí solo la carpeta por defecto y el canal de logs. Tras guardar, publica el panel desde Tickets.</p>
+                                    <div class="field">
+                                        <label><i class="fas fa-lock" style="color:var(--warn);margin-right:6px"></i>¿Quién puede cerrar los tickets?</label>
+                                        <select id="cfg-ticket-close-perm">
+                                            <option value="everyone">Todas las personas (Staff y miembros del ticket)</option>
+                                            <option value="staff_only">Solamente el Staff</option>
+                                        </select>
+                                        <p class="sub" style="margin-top:4px">Si eliges "Solamente el Staff", los miembros normales no podrán usar el botón de cerrar ticket.</p>
+                                    </div>
+                                    <div class="switch-row">
+                                        <div><b>Enviar transcripción por DM</b><p>Al cerrar un ticket, envía al creador un archivo con la conversación completa.</p></div>
+                                        <input type="checkbox" class="toggle" id="cfg-ticket-transcript-dm">
+                                    </div>
+                                    <p class="sub">El diseño completo (embeds, fotos, desplegable de productos) está en la pestaña <b data-i18n="dash.nav.tickets">Tickets</b>. Aquí solo la carpeta por defecto y el canal de logs.</p>
+                                    <div style="margin-top:10px">
+                                        <button type="button" class="btn btn-secondary btn-sm" data-onclick="switchTab('tickets')"><i class="fas fa-ticket" style="color:var(--green)"></i> Abrir Gestor y Diseñador de Tickets</button>
+                                    </div>
                                 </div>
                                 <div id="sub-config-automod" class="sub-config-content hidden stack">
                                     <div class="switch-row"><div><b>AutoMod</b><p>Spam, flood y menciones.</p></div><input type="checkbox" class="toggle" id="cfg-automod-enabled"></div>
@@ -552,6 +623,45 @@
                                     <div class="switch-row"><div><b>Auto-warn</b></div><input type="checkbox" class="toggle" id="cfg-automod-auto-warn"></div>
                                     <div class="switch-row"><div><b>Radar de secuestro</b><p data-i18n="dash.hijack.help">Imágenes de MrBeast / Nitro falso. No banea: silencia a la víctima y avisa al staff.</p></div><input type="checkbox" class="toggle" id="cfg-automod-hijack"></div>
                                     <div class="switch-row"><div><b>Timeout al detectar secuestro</b></div><input type="checkbox" class="toggle" id="cfg-automod-hijack-timeout"></div>
+                                    <div class="card p-3" style="background:rgba(0,255,136,0.04);border:1px solid rgba(0,255,136,0.2);border-radius:10px;margin:12px 0;">
+                                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+                                            <div style="display:flex;align-items:center;gap:8px">
+                                                <i class="fas fa-shield-halved" style="color:var(--green);font-size:1.1rem"></i>
+                                                <b style="color:var(--text)">Protección Anti-Phishing & Secuestro</b>
+                                            </div>
+                                            <span class="badge" style="background:rgba(0,255,136,0.15);color:var(--green);font-size:0.75rem">Blindaje Activo</span>
+                                        </div>
+                                        <p class="sub" style="font-size:0.85rem;margin-bottom:12px">
+                                            Neutraliza enlaces maliciosos de token grabbers, Nitro falso, Steam phishing, Robux gratis, fake V-Bucks y homóglifos.
+                                        </p>
+                                        <div class="row" style="gap:10px;margin-bottom:12px">
+                                            <div class="field" style="background:rgba(255,255,255,0.03);padding:8px 12px;border-radius:6px;flex:1">
+                                                <span style="font-size:0.75rem;color:var(--sub)">Lista Global Inmutable</span>
+                                                <div style="font-size:1.05rem;font-weight:700;color:var(--text)" id="radar-stat-global">110+ dominios</div>
+                                            </div>
+                                            <div class="field" style="background:rgba(255,255,255,0.03);padding:8px 12px;border-radius:6px;flex:1">
+                                                <span style="font-size:0.75rem;color:var(--sub)">Plataformas Seguras</span>
+                                                <div style="font-size:1.05rem;font-weight:700;color:var(--text)" id="radar-stat-safe">45+ oficiales</div>
+                                            </div>
+                                            <div class="field" style="background:rgba(255,255,255,0.03);padding:8px 12px;border-radius:6px;flex:1">
+                                                <span style="font-size:0.75rem;color:var(--sub)">Bloqueados en este Servidor</span>
+                                                <div style="font-size:1.05rem;font-weight:700;color:var(--green)" id="radar-stat-server">0 dominios</div>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label style="font-weight:600;font-size:0.85rem">Dominios de phishing adicionales bloqueados en este servidor</label>
+                                            <div style="display:flex;gap:8px;margin:6px 0">
+                                                <input type="text" id="radar-new-domain-input" placeholder="ej: fake-nitro-site.xyz" style="flex:1">
+                                                <button type="button" class="btn btn-primary btn-sm" data-onclick="addServerRadarDomain()"><i class="fas fa-plus"></i> Bloquear</button>
+                                            </div>
+                                            <div id="radar-server-domains-list" class="stack" style="gap:6px;max-height:160px;overflow-y:auto;margin-top:6px">
+                                                <span class="sub" style="font-size:0.8rem">No hay dominios sospechosos adicionales añadidos en este servidor.</span>
+                                            </div>
+                                            <p class="sub" style="font-size:0.75rem;color:var(--sub);margin-top:6px">
+                                                <i class="fas fa-lock"></i> La lista global inmutable protege a todos los servidores de manera colectiva y no puede ser modificada por ningún servidor para garantizar la seguridad.
+                                            </p>
+                                        </div>
+                                    </div>
                                     <div class="row">
                                         <div class="field"><label data-i18n="dash.raw.mention_limit">Límite de menciones</label><input type="number" id="cfg-automod-mentions"></div>
                                         <div class="field"><label>Umbral de spam</label><input type="number" id="cfg-automod-spam-threshold"></div>
@@ -578,7 +688,7 @@
                                     <div>
                                         <label>Dominios bloqueados</label>
                                         <div id="links-block-rows" class="stack" style="gap:8px;margin:8px 0"></div>
-                                        <button type="button" class="btn btn-ghost btn-sm" onclick="addLinkBlockRow()">Añadir dominio bloqueado</button>
+                                        <button type="button" class="btn btn-ghost btn-sm" data-onclick="addLinkBlockRow()">Añadir dominio bloqueado</button>
                                     </div>
                                     <div id="links-premium-gate" class="empty" style="margin-top:12px">El corte de tracking (utm, fbclid, etc.) es <b>Premium</b>. Los referidos (ref, tag, affiliate) se pueden dejar pasar.</div>
                                     <div id="links-premium-box" class="stack hidden" style="margin-top:12px">
@@ -660,7 +770,7 @@
                                 </div>
                                 <div id="sub-config-suggestions" class="sub-config-content hidden stack">
                                     <h3><i class="fas fa-lightbulb" style="color: #eab308;"></i> Sugerencias de la Comunidad</h3>
-                                    <p class="sub">Permite a los miembros usar <code>/suggest</code> o <code>!suggest</code>. Dabot enviará un embed profesional con botones de votación 👍 y 👎 y gestionará su estado automáticamente.</p>
+                                    <p class="sub">Permite a los miembros usar <code>/sugerencia servidor</code> o <code>!suggest</code>. Dabot enviará un embed profesional con botones de votación 👍 y 👎 y gestionará su estado automáticamente.</p>
                                     <div class="row">
                                         <div class="field">
                                             <label>Canal de sugerencias</label>
@@ -678,7 +788,7 @@
                                     
                                     <div class="panel glass stack" style="margin-bottom: 20px; background: rgba(0,0,0,0.25);">
                                         <h4 style="margin:0;"><i class="fas fa-plus-circle" style="color: var(--green);"></i> Crear Auto-Respuesta</h4>
-                                        <form id="form-add-autoresponse" onsubmit="addAutoResponseWeb(event)" class="row" style="align-items: flex-end;">
+                                        <form id="form-add-autoresponse" data-onsubmit="addAutoResponseWeb(event)" class="row" style="align-items: flex-end;">
                                             <div class="field" style="flex:1;">
                                                 <label>Palabra o frase clave (Trigger)</label>
                                                 <input id="ar-trigger" placeholder="ej: horario, ip, twitter" required maxlength="100">
@@ -695,7 +805,7 @@
                                     <div class="panel glass stack" style="background: rgba(0,0,0,0.25);">
                                         <h4 style="margin:0;"><i class="fas fa-terminal" style="color: #38bdf8;"></i> Comandos Personalizados</h4>
                                         <p class="sub">Comandos invocados con el prefijo (ej: <code>!normas</code>, <code>!vip</code>).</p>
-                                        <form id="form-add-customcmd" onsubmit="addCustomCommandWeb(event)" class="row" style="align-items: flex-end;">
+                                        <form id="form-add-customcmd" data-onsubmit="addCustomCommandWeb(event)" class="row" style="align-items: flex-end;">
                                             <div class="field" style="flex:1;">
                                                 <label>Nombre del comando (sin prefijo)</label>
                                                 <input id="cc-trigger" placeholder="ej: tienda, redessociales" required maxlength="32">
@@ -717,8 +827,29 @@
                                     </div>
                                 </div>
                                 <div id="sub-config-economy" class="sub-config-content hidden stack">
-                                    <div class="switch-row"><div><b data-i18n="dash.nav.economy">Economía</b></div><input type="checkbox" class="toggle" id="cfg-eco-enabled"></div>
-                                    <div class="field"><label data-i18n="dash.raw.coin_symbol">Símbolo de moneda</label><input id="cfg-eco-symbol" maxlength="4"></div>
+                                    <div class="switch-row">
+                                        <div><b data-i18n="dash.nav.economy">Economía Nativa Langosta</b><p class="sub">Control del motor económico, moneda oficial y recompensas.</p></div>
+                                        <input type="checkbox" class="toggle" id="cfg-eco-enabled">
+                                    </div>
+                                    <div class="row">
+                                        <div class="field"><label>Nombre de moneda</label><input type="text" id="cfg-eco-name" placeholder="Langostas"></div>
+                                        <div class="field"><label data-i18n="dash.raw.coin_symbol">Símbolo de moneda</label><input id="cfg-eco-symbol" maxlength="8" placeholder="🦞"></div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="field"><label>Recompensa diaria (/daily)</label><input type="number" id="cfg-eco-daily" min="0" placeholder="200"></div>
+                                        <div class="field"><label>Impuesto transferencias (0 a 1)</label><input type="number" id="cfg-eco-tax" min="0" max="1" step="0.01" placeholder="0.05"></div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="field"><label>Trabajo mínimo (/work)</label><input type="number" id="cfg-eco-work-min" min="0" placeholder="50"></div>
+                                        <div class="field"><label>Trabajo máximo (/work)</label><input type="number" id="cfg-eco-work-max" min="0" placeholder="150"></div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="field"><label>Límite bancario (/deposit max)</label><input type="number" id="cfg-eco-bank-max" min="0" placeholder="50000"></div>
+                                    </div>
+                                    <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+                                        <button type="button" class="btn btn-primary btn-sm" data-onclick="saveEconomySettings()"><i class="fas fa-save"></i> Guardar Ajustes de Economía</button>
+                                        <button type="button" class="btn btn-secondary btn-sm" data-onclick="switchTab('economy')"><i class="fas fa-coins" style="color:#fbbf24"></i> Explorar Economía del Servidor</button>
+                                    </div>
                                 </div>
                                 <div id="sub-config-moderation" class="sub-config-content hidden stack">
                                     <h3>Sanciones y apelaciones</h3>
@@ -742,19 +873,40 @@
                                         </div>
                                         <div class="field"><label>Motivo de prueba</label><input id="preview-reason" value="Spam"></div>
                                     </div>
-                                    <button class="btn btn-ghost btn-sm" onclick="previewSanction()">Vista previa</button>
+                                    <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;">
+                                        <button class="btn btn-ghost btn-sm" data-onclick="previewSanction()">Vista previa</button>
+                                        <button type="button" class="btn btn-secondary btn-sm" data-onclick="switchTab('moderation')"><i class="fas fa-gavel" style="color:#fb7185"></i> Abrir Mesa Staff y Lista de Sanciones</button>
+                                    </div>
                                     <div id="preview-box" class="panel" style="margin-top:10px;padding:12px;background:rgba(255,255,255,.03)"></div>
                                     <h3>Cambios de config</h3>
                                     <div id="config-revisions" class="sub">Cargando…</div>
                                 </div>
                                 <div id="sub-config-backup" class="sub-config-content hidden stack">
+                                    <div class="panel glass" style="margin-bottom:16px;">
+                                        <h3 style="display:flex;align-items:center;gap:8px;font-size:1.05rem;margin-bottom:6px;">
+                                            <i class="fas fa-file-code" style="color:var(--primary,#5865F2)"></i> Copia de Configuración de Dabot (JSON)
+                                        </h3>
+                                        <p class="sub" style="margin-bottom:14px;">
+                                            Exporta o restaura en 1 clic los ajustes de Dabot de este servidor (módulos, bienvenida, IA, antiraid, comandos personalizados y respuestas automáticas) en un archivo JSON portátil.
+                                        </p>
+                                        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                                            <button class="btn btn-primary btn-sm" data-onclick="exportDabotConfig()">
+                                                <i class="fas fa-download"></i> Exportar Configuración (.json)
+                                            </button>
+                                            <label class="btn btn-ghost btn-sm" style="margin:0;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+                                                <i class="fas fa-upload"></i> Restaurar Configuración (.json)
+                                                <input type="file" id="import-dabot-config-input" accept=".json,application/json" style="display:none" data-onchange="importDabotConfig(event)">
+                                            </label>
+                                        </div>
+                                    </div>
                                     <div id="backup-premium-gate" class="hidden empty" data-i18n="dash.backup.gate">Función premium: copia canales y roles.</div>
                                     <div id="backup-controls">
                                         <p id="backup-status-text">Cargando…</p>
-                                        <div style="display:flex;gap:8px;flex-wrap:wrap">
-                                            <button class="btn btn-primary btn-sm" onclick="createGuildBackup()">Crear backup</button>
-                                            <button class="btn btn-danger btn-sm" id="btn-restore-backup" onclick="restoreGuildBackup()">Restaurar</button>
+                                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+                                            <button class="btn btn-primary btn-sm" data-onclick="createGuildBackup()"><i class="fas fa-plus"></i> Crear copia de seguridad</button>
+                                            <button class="btn btn-danger btn-sm" id="btn-restore-backup" data-onclick="restoreGuildBackup()"><i class="fas fa-rotate-left"></i> Restaurar</button>
                                         </div>
+                                        <div id="backup-history-list" style="margin-top:12px;"></div>
                                     </div>
                                 </div>
                             </div>
@@ -764,11 +916,16 @@
                     <div id="tab-tickets" class="tab-content hidden">
                         <div class="toolbar">
                             <h2 class="h-title" data-i18n="dash.nav.tickets">Tickets</h2>
-                            <select id="tickets-filter" onchange="loadTickets()" class="search">
-                                <option value="open">Abiertos</option>
-                                <option value="closed">Cerrados</option>
-                                <option value="">Todos</option>
-                            </select>
+                            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                                <select id="tickets-filter" data-onchange="loadTickets()" class="search">
+                                    <option value="open">Abiertos</option>
+                                    <option value="closed">Cerrados</option>
+                                    <option value="">Todos</option>
+                                </select>
+                                <button class="btn btn-ghost btn-sm" data-onclick="syncRetroactiveTickets(event)" title="Sube a Discord los registros HTML con fotos y vídeos de los tickets que aún no lo tengan">
+                                    <i class="fas fa-bolt" style="color:var(--green)"></i> Efecto retroactivo
+                                </button>
+                            </div>
                         </div>
                         <p class="sub" data-i18n="dash.ticket.design.help">Diseña el panel (embeds, fotos de producto, desplegable) y publícalo. El historial de cada ticket vive aquí aunque se borre el canal.</p>
                         <div class="panel glass stack" id="ticket-designer" style="margin-bottom:18px">
@@ -783,16 +940,29 @@
                                 <div class="field"><label>Imagen de portada (https)</label><input id="tp-image" placeholder="https://…"></div>
                                 <div class="field"><label>Miniatura (https)</label><input id="tp-thumb" placeholder="https://…"></div>
                             </div>
-                            <div class="field"><label>Pie</label><input id="tp-footer" placeholder="Dabot · dabot.davito.es"></div>
+                            <div class="row">
+                                <div class="field"><label>Pie</label><input id="tp-footer" placeholder="Dabot · dabot.davito.es"></div>
+                                <div class="field">
+                                    <label><i class="fas fa-lock" style="color:var(--warn);margin-right:6px"></i>¿Quién puede cerrar los tickets?</label>
+                                    <select id="tp-close-perm">
+                                        <option value="everyone">Todas las personas (Staff y miembros)</option>
+                                        <option value="staff_only">Solamente el Staff</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="switch-row" style="margin-top:6px">
+                                <div><b>Enviar transcripción por DM</b><p>Al cerrar un ticket, envía al creador un archivo con la conversación completa.</p></div>
+                                <input type="checkbox" class="toggle" id="tp-transcript-dm">
+                            </div>
                             <div class="toolbar" style="margin:8px 0 0">
                                 <h3 style="margin:0">Opciones del desplegable</h3>
-                                <button type="button" class="btn btn-ghost btn-sm" onclick="addTicketType()" data-i18n="dash.ticket.add">+ Añadir opción</button>
+                                <button type="button" class="btn btn-ghost btn-sm" data-onclick="addTicketType()" data-i18n="dash.ticket.add">+ Añadir opción</button>
                             </div>
                             <div id="ticket-type-cards" class="stack"></div>
                             <div class="row" style="margin-top:8px">
                                 <div class="field"><label>Canal donde publicar el panel</label><select id="tp-publish-channel"></select></div>
                                 <div style="display:flex;align-items:end;gap:8px;flex-wrap:wrap">
-                                    <button class="btn btn-primary btn-block" onclick="publishTicketDesigner()">Guardar y publicar</button>
+                                    <button class="btn btn-primary btn-block" data-onclick="publishTicketDesigner()">Guardar y publicar</button>
                                 </div>
                             </div>
                         </div>
@@ -819,6 +989,21 @@
                                 <tbody id="csat-staff-body"><tr><td colspan="3" class="empty">Cargando valoraciones…</td></tr></tbody>
                             </table>
                         </div>
+
+                        <!-- Búsqueda avanzada de mensajes y Exportación de Tickets -->
+                        <div class="row" style="margin-bottom:12px;gap:8px;align-items:center;flex-wrap:wrap">
+                            <div style="flex:1;min-width:280px;display:flex;gap:8px;align-items:center">
+                                <input type="text" id="ticket-search-query" class="search" style="flex:1" placeholder="🔍 Buscar palabras clave en mensajes de tickets..." data-onkeydown="if(event.key==='Enter')searchTicketMessages()">
+                                <button class="btn btn-primary btn-sm" data-onclick="searchTicketMessages()"><i class="fas fa-search"></i> Buscar</button>
+                                <button class="btn btn-ghost btn-sm" id="ticket-search-clear" style="display:none;" data-onclick="clearTicketSearch()"><i class="fas fa-times"></i> Limpiar</button>
+                            </div>
+                            <div style="display:flex;gap:6px;align-items:center">
+                                <button class="btn btn-ghost btn-sm" data-onclick="exportData('tickets', 'csv')" title="Descargar historial de tickets en CSV"><i class="fas fa-file-csv"></i> CSV Tickets</button>
+                                <button class="btn btn-ghost btn-sm" data-onclick="exportData('tickets', 'json')" title="Descargar historial de tickets en JSON"><i class="fas fa-file-code"></i> JSON Tickets</button>
+                            </div>
+                        </div>
+                        <div id="ticket-search-results" class="panel glass stack hidden" style="margin-bottom:14px;border:1px solid rgba(88,101,242,.4)"></div>
+
                         <div class="panel glass" style="overflow:auto">
                             <table>
                                 <thead><tr><th>#</th><th>Usuario</th><th>Estado</th><th>Abierto</th><th></th></tr></thead>
@@ -831,17 +1016,21 @@
                     <div id="tab-logs" class="tab-content hidden">
                         <div class="toolbar">
                             <h2 class="h-title">Registros del servidor</h2>
-                            <select id="audit-filter" onchange="loadAudit()" class="search">
-                                <option value="">Todos</option>
-                                <option value="moderation" data-i18n="home.card.mod.cat">Moderación</option>
-                                <option value="messages">Mensajes</option>
-                                <option value="joins">Entradas / salidas</option>
-                                <option value="voice">Voz</option>
-                                <option value="members">Miembros</option>
-                                <option value="hijack">Cuentas hackeadas</option>
-                                <option value="verification" data-i18n="dash.nav.verifications">Verificaciones</option>
-                                <option value="tickets" data-i18n="dash.nav.tickets">Tickets</option>
-                            </select>
+                            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                                <select id="audit-filter" data-onchange="loadAudit()" class="search">
+                                    <option value="">Todos</option>
+                                    <option value="moderation" data-i18n="home.card.mod.cat">Moderación</option>
+                                    <option value="messages">Mensajes</option>
+                                    <option value="joins">Entradas / salidas</option>
+                                    <option value="voice">Voz</option>
+                                    <option value="members">Miembros</option>
+                                    <option value="hijack">Cuentas hackeadas</option>
+                                    <option value="verification" data-i18n="dash.nav.verifications">Verificaciones</option>
+                                    <option value="tickets" data-i18n="dash.nav.tickets">Tickets</option>
+                                </select>
+                                <button class="btn btn-ghost btn-sm" data-onclick="exportData('sanctions', 'csv')" title="Exportar sanciones en CSV (GDPR)"><i class="fas fa-file-csv"></i> Exportar Sanciones (CSV)</button>
+                                <button class="btn btn-ghost btn-sm" data-onclick="exportData('sanctions', 'json')" title="Exportar sanciones en JSON (GDPR)"><i class="fas fa-file-code"></i> Exportar Sanciones (JSON)</button>
+                            </div>
                         </div>
                         <p class="sub">Copia persistente de lo que Dabot registra en Discord. Configura canales en Configuración → Logs o usa <code>/log here</code>.</p>
                         <div class="panel glass" style="overflow:auto">
@@ -855,14 +1044,14 @@
                     <div id="tab-templates" class="tab-content hidden">
                         <div class="toolbar">
                             <h2 class="h-title">Plantillas de servidor</h2>
-                            <div class="lang-switch"><button type="button" id="tpl-lang-es" onclick="setTemplateLang('es')">ES</button><button type="button" id="tpl-lang-en" onclick="setTemplateLang('en')">EN</button></div>
+                            <div class="lang-switch"><button type="button" id="tpl-lang-es" data-onclick="setTemplateLang('es')">ES</button><button type="button" id="tpl-lang-en" data-onclick="setTemplateLang('en')">EN</button></div>
                         </div>
                         <p class="sub">Desde la web la plantilla <b>reconstruye el servidor</b>: borra canales y roles actuales y monta logs, verificación, bienvenida, normas y tickets. El nuke deja solo #general.</p>
                         <div class="cards" id="templates-grid"></div>
                         <div class="panel glass stack" style="margin-top:24px;border-color:rgba(251,113,133,.35)">
                             <h3>Nuke del servidor</h3>
                             <p class="sub">Borra <b>todos</b> los canales y roles. Solo el dueño de este servidor o el superusuario de Dabot. Irreversible.</p>
-                            <button class="btn btn-danger" onclick="nukeGuild()">Nukear servidor</button>
+                            <button class="btn btn-danger" data-onclick="nukeGuild()">Nukear servidor</button>
                         </div>
                     </div>
 
@@ -872,11 +1061,13 @@
                         </div>
                         <div class="module-layout">
                             <div class="mod-nav glass">
-                                <button class="active" id="d-nav-server" onclick="switchDiscord('server')">Servidor</button>
-                                <button id="d-nav-channels" onclick="switchDiscord('channels')">Canales</button>
-                                <button id="d-nav-roles" onclick="switchDiscord('roles')">Roles</button>
-                                <button id="d-nav-members" onclick="switchDiscord('members')">Miembros</button>
-                                <button id="d-nav-rules" onclick="switchDiscord('rules')" data-i18n="dash.raw.public_rules">Normas públicas</button>
+                                <button class="active" id="d-nav-server" data-onclick="switchDiscord('server')">Servidor</button>
+                                <button id="d-nav-channels" data-onclick="switchDiscord('channels')">Canales</button>
+                                <button id="d-nav-roles" data-onclick="switchDiscord('roles')">Roles</button>
+                                <button id="d-nav-members" data-onclick="switchDiscord('members')">Miembros</button>
+                                <button id="d-nav-rules" data-onclick="switchDiscord('rules')" data-i18n="dash.raw.public_rules">Normas públicas</button>
+                                <button id="d-nav-webhooks" data-onclick="switchDiscord('webhooks')">Webhooks</button>
+                                <button id="d-nav-embeds" data-onclick="switchDiscord('embeds')"><i class="fas fa-palette" style="color:#00ff88;"></i> Creador de Embeds</button>
                             </div>
                             <div class="panel glass">
                                 <div id="d-pane-server" class="stack">
@@ -898,7 +1089,7 @@
                                             </select>
                                         </div>
                                     </div>
-                                    <button class="btn btn-primary" onclick="saveGuildDiscord()">Guardar servidor</button>
+                                    <button class="btn btn-primary" data-onclick="saveGuildDiscord()">Guardar servidor</button>
                                     <p class="sub" id="d-guild-meta"></p>
                                 </div>
                                 <div id="d-pane-channels" class="hidden stack">
@@ -908,7 +1099,7 @@
                                             <select id="d-ch-type"><option value="0">Texto</option><option value="2">Voz</option><option value="4" data-i18n="dash.raw.category">Categoría</option></select>
                                         </div>
                                     </div>
-                                    <button class="btn btn-primary btn-sm" onclick="createChannel()">Crear canal</button>
+                                    <button class="btn btn-primary btn-sm" data-onclick="createChannel()">Crear canal</button>
                                     <div id="d-ch-list" class="stack"></div>
                                 </div>
                                 <div id="d-pane-roles" class="hidden stack">
@@ -916,18 +1107,212 @@
                                         <div class="field"><label>Nombre</label><input id="d-role-name" placeholder="nuevo rol"></div>
                                         <div class="field"><label>Color</label><input id="d-role-color" type="color" value="#00ff88"></div>
                                     </div>
-                                    <button class="btn btn-primary btn-sm" onclick="createRole()">Crear rol</button>
+                                    <button class="btn btn-primary btn-sm" data-onclick="createRole()">Crear rol</button>
                                     <div id="d-role-list" class="stack"></div>
                                 </div>
                                 <div id="d-pane-members" class="hidden stack">
-                                    <input class="search" id="d-member-q" placeholder="Buscar miembro…" onkeydown="if(event.key==='Enter')loadMembers()">
-                                    <button class="btn btn-ghost btn-sm" onclick="loadMembers()">Buscar</button>
+                                    <input class="search" id="d-member-q" placeholder="Buscar miembro…" data-onkeydown="if(event.key==='Enter')loadMembers()">
+                                    <button class="btn btn-ghost btn-sm" data-onclick="loadMembers()">Buscar</button>
                                     <div id="d-member-list" class="stack"></div>
                                 </div>
                                 <div id="d-pane-rules" class="hidden stack">
                                     <p class="sub" data-i18n="dash.rules.publish.help">Esto se publica en dabot.davito.es/normas para este servidor.</p>
                                     <textarea id="d-rules" rows="14" placeholder="Normas de convivencia…"></textarea>
-                                    <button class="btn btn-primary" onclick="saveGuildDiscord()">Publicar normas</button>
+                                    <button class="btn btn-primary" data-onclick="saveGuildDiscord()">Publicar normas</button>
+                                </div>
+                                <div id="d-pane-webhooks" class="hidden stack">
+                                    <div class="panel" style="padding:14px;background:rgba(255,255,255,0.03);border-radius:8px;">
+                                        <h4 style="margin-top:0;">Crear Webhook</h4>
+                                        <div class="row">
+                                            <div class="field">
+                                                <label>Canal</label>
+                                                <select id="d-wh-channel"></select>
+                                            </div>
+                                            <div class="field">
+                                                <label>Nombre del Webhook</label>
+                                                <input id="d-wh-name" placeholder="Ej: Anuncios, Dabot Persona...">
+                                            </div>
+                                        </div>
+                                        <button class="btn btn-primary btn-sm" data-onclick="createWebhook()">Crear Webhook</button>
+                                    </div>
+
+                                    <div class="panel" style="padding:14px;background:rgba(255,255,255,0.03);border-radius:8px;">
+                                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                            <h4 style="margin:0;">Webhooks del Servidor</h4>
+                                            <button class="btn btn-ghost btn-sm" data-onclick="loadWebhooks()"><i class="fas fa-arrows-rotate"></i> Refrescar</button>
+                                        </div>
+                                        <div id="d-wh-list" class="stack"></div>
+                                    </div>
+
+                                    <div class="panel" style="padding:14px;background:rgba(255,255,255,0.03);border-radius:8px;">
+                                        <h4 style="margin-top:0;">Enviar Mensaje con Webhook</h4>
+                                        <div class="field">
+                                            <label>Selecciona Webhook o URL</label>
+                                            <select id="d-wh-send-target" data-onchange="onWebhookTargetChange()"></select>
+                                            <input id="d-wh-send-url" placeholder="O pega aquí una URL de webhook de Discord..." style="margin-top:6px; display:none;">
+                                        </div>
+                                        <div class="row">
+                                            <div class="field">
+                                                <label>Nombre de autor personalizado (opcional)</label>
+                                                <input id="d-wh-send-user" placeholder="Ej: Dabot Noticiero">
+                                            </div>
+                                            <div class="field">
+                                                <label>Avatar URL personalizado (opcional)</label>
+                                                <input id="d-wh-send-avatar" placeholder="https://ejemplo.com/avatar.png">
+                                            </div>
+                                        </div>
+                                        <div class="field">
+                                            <label>Contenido del mensaje (opcional si envías Embed)</label>
+                                            <textarea id="d-wh-send-content" rows="3" placeholder="Mensaje de texto a enviar..."></textarea>
+                                        </div>
+                                        <details style="margin-bottom:12px;background:rgba(0,0,0,0.2);padding:8px 12px;border-radius:6px;">
+                                            <summary style="cursor:pointer; font-weight:600; color:var(--accent, #00ff88);">+ Añadir Embed personalizado (Opcional)</summary>
+                                            <div class="row" style="margin-top:8px;">
+                                                <div class="field">
+                                                    <label>Título del Embed</label>
+                                                    <input id="d-wh-embed-title" placeholder="Título del anuncio">
+                                                </div>
+                                                <div class="field">
+                                                    <label>Color (HEX)</label>
+                                                    <input id="d-wh-embed-color" type="color" value="#5865F2">
+                                                </div>
+                                            </div>
+                                            <div class="field">
+                                                <label>Descripción / Texto del Embed</label>
+                                                <textarea id="d-wh-embed-desc" rows="3" placeholder="Texto dentro de la tarjeta embebida..."></textarea>
+                                            </div>
+                                        </details>
+                                        <button class="btn btn-primary" data-onclick="sendWebhookMessage()"><i class="fas fa-paper-plane"></i> Enviar mensaje vía Webhook</button>
+                                    </div>
+                                </div>
+
+                                <div id="d-pane-embeds" class="hidden stack">
+                                    <div class="embed-builder-layout" style="display:grid; grid-template-columns: 1fr 1.1fr; gap: 20px;">
+                                        <!-- Left: Editor Controls -->
+                                        <div class="panel" style="padding:16px; background:rgba(255,255,255,0.03); border-radius:12px;">
+                                            <h4 style="margin:0 0 12px 0; color:#fff; display:flex; align-items:center; gap:8px;">
+                                                <i class="fas fa-sliders" style="color:#00ff88;"></i> Ajustes del Embed
+                                            </h4>
+                                            <div class="field" style="margin-bottom:10px;">
+                                                <label>Canal de destino *</label>
+                                                <select id="d-em-channel"></select>
+                                            </div>
+                                            <div class="field" style="margin-bottom:10px;">
+                                                <label>Mensaje de texto superior (opcional)</label>
+                                                <textarea id="d-em-content" rows="2" placeholder="Texto plano fuera del embed (ej: @everyone)..." data-oninput="updateLiveEmbedPreview()"></textarea>
+                                            </div>
+                                            <div class="row" style="margin-bottom:10px;">
+                                                <div class="field">
+                                                    <label>Título del Embed</label>
+                                                    <input id="d-em-title" placeholder="Título principal" data-oninput="updateLiveEmbedPreview()">
+                                                </div>
+                                                <div class="field">
+                                                    <label>Color</label>
+                                                    <div style="display:flex; gap:6px; align-items:center;">
+                                                        <input id="d-em-color" type="color" value="#5865F2" style="width:40px; height:36px; padding:2px; border-radius:6px; cursor:pointer;" data-onchange="updateLiveEmbedPreview()">
+                                                        <button type="button" class="btn btn-ghost btn-sm" data-onclick="setEmbedColorPreset('#ff5252')" title="Rojo Langosta" style="padding:4px 8px; color:#ff5252;">🦞</button>
+                                                        <button type="button" class="btn btn-ghost btn-sm" data-onclick="setEmbedColorPreset('#00ff88')" title="Verde Neón" style="padding:4px 8px; color:#00ff88;">⚡</button>
+                                                        <button type="button" class="btn btn-ghost btn-sm" data-onclick="setEmbedColorPreset('#5865f2')" title="Discord Blurple" style="padding:4px 8px; color:#5865f2;">🔷</button>
+                                                        <button type="button" class="btn btn-ghost btn-sm" data-onclick="setEmbedColorPreset('#fbbf24')" title="Dorado" style="padding:4px 8px; color:#fbbf24;">👑</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="field" style="margin-bottom:10px;">
+                                                <label>URL del Título (opcional)</label>
+                                                <input id="d-em-title-url" placeholder="https://ejemplo.com" data-oninput="updateLiveEmbedPreview()">
+                                            </div>
+                                            <div class="field" style="margin-bottom:10px;">
+                                                <label>Descripción / Contenido principal</label>
+                                                <textarea id="d-em-desc" rows="4" placeholder="Escribe aquí el cuerpo del mensaje..." data-oninput="updateLiveEmbedPreview()"></textarea>
+                                            </div>
+                                            <div class="row" style="margin-bottom:10px;">
+                                                <div class="field">
+                                                    <label>Nombre del Autor</label>
+                                                    <input id="d-em-author-name" placeholder="Ej: Anuncios Oficiales" data-oninput="updateLiveEmbedPreview()">
+                                                </div>
+                                                <div class="field">
+                                                    <label>Avatar del Autor (URL)</label>
+                                                    <input id="d-em-author-icon" placeholder="https://.../icon.png" data-oninput="updateLiveEmbedPreview()">
+                                                </div>
+                                            </div>
+                                            <div class="row" style="margin-bottom:10px;">
+                                                <div class="field">
+                                                    <label>Miniatura (Thumbnail URL)</label>
+                                                    <input id="d-em-thumb" placeholder="https://.../thumbnail.png" data-oninput="updateLiveEmbedPreview()">
+                                                </div>
+                                                <div class="field">
+                                                    <label>Imagen Grande (Banner URL)</label>
+                                                    <input id="d-em-image" placeholder="https://.../banner.png" data-oninput="updateLiveEmbedPreview()">
+                                                </div>
+                                            </div>
+                                            <div class="row" style="margin-bottom:10px;">
+                                                <div class="field">
+                                                    <label>Texto del Pie (Footer)</label>
+                                                    <input id="d-em-footer" placeholder="Ej: Dabot · dabot.davito.es" data-oninput="updateLiveEmbedPreview()">
+                                                </div>
+                                                <div class="field">
+                                                    <label>Icono del Pie (URL)</label>
+                                                    <input id="d-em-footer-icon" placeholder="https://.../footer.png" data-oninput="updateLiveEmbedPreview()">
+                                                </div>
+                                            </div>
+                                            <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:14px; cursor:pointer;">
+                                                <input type="checkbox" id="d-em-timestamp" data-onchange="updateLiveEmbedPreview()" checked>
+                                                <span>Incluir fecha y hora actual en el footer</span>
+                                            </label>
+
+                                            <!-- Dynamic Fields section -->
+                                            <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; margin-bottom:14px;">
+                                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                                    <label style="font-weight:700; color:#cbd5e1; margin:0;">Campos Adicionales (Fields)</label>
+                                                    <button type="button" class="btn btn-ghost btn-sm" data-onclick="addEmbedFieldRow()" style="font-size:0.75rem;"><i class="fas fa-plus"></i> Añadir Campo</button>
+                                                </div>
+                                                <div id="embed-fields-container" class="stack" style="gap:8px;"></div>
+                                            </div>
+
+                                            <div style="display:flex; gap:10px; margin-top:14px;">
+                                                <button type="button" class="btn btn-primary" data-onclick="submitSendEmbed()"><i class="fas fa-paper-plane"></i> Enviar Embed a Discord</button>
+                                                <button type="button" class="btn btn-ghost btn-sm" data-onclick="resetEmbedBuilder()">Limpiar</button>
+                                            </div>
+                                        </div>
+
+                                        <!-- Right: Discord Live Preview -->
+                                        <div class="panel" style="padding:16px; background:#2b2d31; border-radius:12px; border:1px solid rgba(255,255,255,0.1); color:#dbdee1; height:fit-content; position:sticky; top:20px;">
+                                            <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; font-size:0.75rem; color:#949ba4; text-transform:uppercase; font-weight:700; letter-spacing:0.04em;">
+                                                <i class="fab fa-discord" style="color:#5865F2;"></i> Vista Previa en Vivo (Discord)
+                                            </div>
+                                            <div class="discord-msg-preview" style="display:flex; gap:12px; font-family:'gg sans','Noto Sans','Helvetica Neue',sans-serif; font-size:0.95rem;">
+                                                <img src="/static/img/dabot.png" style="width:40px; height:40px; border-radius:50%; flex-shrink:0;" alt="Bot">
+                                                <div style="flex:1; min-width:0;">
+                                                    <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
+                                                        <span style="font-weight:600; color:#f2f3f5;">Dabot</span>
+                                                        <span style="background:#5865f2; color:#fff; font-size:10px; font-weight:700; padding:1px 4px; border-radius:3px;">BOT</span>
+                                                        <span style="font-size:12px; color:#949ba4;" id="prev-discord-timestamp">Hoy a las 12:00</span>
+                                                    </div>
+                                                    <div id="prev-content" style="color:#dbdee1; margin-bottom:8px; word-break:break-word; white-space:pre-wrap; display:none;"></div>
+                                                    <!-- The Embed Card -->
+                                                    <div id="prev-embed-card" style="background:#1e1f22; border-left:4px solid #5865f2; border-radius:4px; padding:12px 16px; max-width:520px; box-sizing:border-box;">
+                                                        <div id="prev-author-wrap" style="display:none; align-items:center; gap:8px; margin-bottom:8px;">
+                                                            <img id="prev-author-icon" src="" style="width:20px; height:20px; border-radius:50%; object-fit:cover; display:none;">
+                                                            <span id="prev-author-name" style="font-size:13px; font-weight:600; color:#f2f3f5;"></span>
+                                                        </div>
+                                                        <div style="display:flex; justify-content:space-between; gap:12px;">
+                                                            <div style="flex:1; min-width:0;">
+                                                                <h4 id="prev-title" style="margin:0 0 6px 0; font-size:16px; font-weight:700; color:#f2f3f5; display:none;"></h4>
+                                                                <div id="prev-desc" style="font-size:14px; line-height:1.4; color:#dbdee1; word-break:break-word; white-space:pre-wrap;">(Escribe en el formulario para previsualizar el Embed...)</div>
+                                                                <div id="prev-fields-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; margin-top:10px; display:none;"></div>
+                                                            </div>
+                                                            <img id="prev-thumb" src="" style="width:70px; height:70px; border-radius:4px; object-fit:cover; flex-shrink:0; display:none;">
+                                                        </div>
+                                                        <img id="prev-image" src="" style="max-width:100%; border-radius:4px; margin-top:10px; display:none;">
+                                                        <div id="prev-footer-wrap" style="display:none; align-items:center; gap:8px; margin-top:10px; font-size:12px; color:#949ba4;">
+                                                            <img id="prev-footer-icon" src="" style="width:16px; height:16px; border-radius:50%; display:none;">
+                                                            <span id="prev-footer-text"></span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -939,11 +1324,63 @@
                             <span class="pill" id="verify-stats-pill">—</span>
                         </div>
                         <p class="sub" data-i18n="dash.verify.sub">Registro de miembros verificados en este servidor. Los identificadores técnicos se muestran de forma seudonimizada para proteger la privacidad.</p>
+
+                        <div class="panel glass stack" style="margin-bottom:16px" id="verify-settings-card">
+                            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+                                <div>
+                                    <h3 style="margin:0">🛡️ Política de Seguridad & Verificación</h3>
+                                    <p class="sub" style="margin:4px 0 0">Configura el rigor de acceso, reglas de antigüedad y filtros de reputación para este servidor.</p>
+                                </div>
+                                <button class="btn btn-primary btn-sm" id="btn-save-verify-settings" data-onclick="saveVerificationSettings()">Guardar política</button>
+                            </div>
+                            <div class="row" style="margin-top:12px">
+                                <div class="field">
+                                    <label>Nivel de Seguridad</label>
+                                    <select id="vcfg-security-level">
+                                        <option value="low">Bajo (Permisivo · Solo VPNs obvias)</option>
+                                        <option value="normal" selected>Normal (Recomendado · Detección balanceada)</option>
+                                        <option value="high">Alto (Rigor aumentado · Retención por sospecha)</option>
+                                        <option value="strict">Estricto (Zero-trust · Cuarentena en score &ge; 40)</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label>Antigüedad mínima de la cuenta</label>
+                                    <select id="vcfg-min-age">
+                                        <option value="0">Sin restricción (0 días)</option>
+                                        <option value="1">Al menos 24 horas</option>
+                                        <option value="3">Al menos 3 días</option>
+                                        <option value="7">Al menos 7 días (1 semana)</option>
+                                        <option value="14">Al menos 14 días (2 semanas)</option>
+                                        <option value="30">Al menos 30 días (1 mes)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row" style="margin-top:8px">
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                                    <input type="checkbox" id="vcfg-block-avatar">
+                                    <span>Bloquear avatares por defecto (Requiere foto de perfil de Discord)</span>
+                                </label>
+                            </div>
+                            <div class="row" style="margin-top:6px">
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                                    <input type="checkbox" id="vcfg-quarantine-alts" checked>
+                                    <span>Poner multicuentas detectadas en cuarentena (Retener rol hasta aprobación staff)</span>
+                                </label>
+                            </div>
+                            <div class="row" style="margin-top:6px">
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                                    <input type="checkbox" id="vcfg-cross-check" checked>
+                                    <span>Comprobar base de datos de amenazas y baneos globales de Dabot (Cross-server)</span>
+                                </label>
+                            </div>
+                            <div id="vcfg-status-msg" class="sub" style="margin-top:8px;display:none"></div>
+                        </div>
+
                         <div class="panel glass stack">
                             <div class="row">
-                                <div class="field"><label>Buscar</label><input id="verify-query" placeholder="ID o nombre" onkeydown="if(event.key==='Enter')loadVerifications()"></div>
+                                <div class="field"><label>Buscar</label><input id="verify-query" placeholder="ID o nombre" data-onkeydown="if(event.key==='Enter')loadVerifications()"></div>
                                 <div class="field"><label data-i18n="dash.table.method">Método</label>
-                                    <select id="verify-method" onchange="loadVerifications()">
+                                    <select id="verify-method" data-onchange="loadVerifications()">
                                         <option value="">Todos</option>
                                         <option value="web">Navegador</option>
                                         <option value="emoji">Emoji</option>
@@ -953,7 +1390,7 @@
                                     </select>
                                 </div>
                                 <div class="field"><label>Estado</label>
-                                    <select id="verify-status" onchange="loadVerifications()">
+                                    <select id="verify-status" data-onchange="loadVerifications()">
                                         <option value="">Todos</option>
                                         <option value="ok">Verificado</option>
                                         <option value="already">Ya estaba</option>
@@ -963,7 +1400,7 @@
                                         <option value="vpn">VPN / proxy</option>
                                     </select>
                                 </div>
-                                <div style="display:flex;align-items:end"><button class="btn btn-primary btn-block" onclick="loadVerifications()">Actualizar</button></div>
+                                <div style="display:flex;align-items:end"><button class="btn btn-primary btn-block" data-onclick="loadVerifications()">Actualizar</button></div>
                             </div>
                         </div>
                         <div class="panel glass" style="margin-top:16px;overflow:auto">
@@ -993,7 +1430,7 @@
                         <div class="panel glass stack">
                             <div class="row">
                                 <div class="field"><label>ID de Discord</label><input id="alts-query" placeholder="ID numérico de Discord"></div>
-                                <div style="display:flex;align-items:end"><button class="btn btn-primary btn-block" onclick="searchAlts()">Investigar</button></div>
+                                <div style="display:flex;align-items:end"><button class="btn btn-primary btn-block" data-onclick="searchAlts()">Investigar</button></div>
                             </div>
                             <div id="alts-dossier" class="stack"></div>
                         </div>
@@ -1018,9 +1455,31 @@
                         <div class="toolbar">
                             <h2 class="h-title">Mesa staff</h2>
                             <div style="display:flex;gap:8px;flex-wrap:wrap">
-                                <a class="btn btn-ghost btn-sm" id="btn-export-infra" href="#">Exportar CSV</a>
-                                <button class="btn btn-danger" onclick="openApplySanctionModal()" data-i18n="dash.raw.apply_sanction">Aplicar sanción</button>
+                                <a class="btn btn-ghost btn-sm" id="btn-export-infra" href="#" title="Descargar registro de sanciones en formato CSV">Sanciones (CSV)</a>
+                                <a class="btn btn-ghost btn-sm" id="btn-export-infra-json" href="#" title="Descargar registro de sanciones en formato JSON">Sanciones (JSON)</a>
+                                <a class="btn btn-ghost btn-sm" id="btn-export-audit" href="#" title="Descargar registro de auditoría en formato CSV">Auditoría (CSV)</a>
+                                <button class="btn btn-danger" data-onclick="openApplySanctionModal()" data-i18n="dash.raw.apply_sanction">Aplicar sanción</button>
                             </div>
+                        </div>
+
+                        <!-- Security Health Audit Panel -->
+                        <div class="panel glass" style="margin-bottom:16px;border-left:4px solid #38bdf8;padding:20px 24px;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
+                                <div style="display:flex;align-items:center;gap:16px;">
+                                    <div id="security-score-circle" style="width:58px;height:58px;border-radius:50%;background:rgba(56,189,248,0.15);border:2px solid #38bdf8;display:flex;align-items:center;justify-content:center;font-size:1.2rem;font-weight:800;color:#38bdf8;">—</div>
+                                    <div>
+                                        <h3 style="margin:0;font-size:1.1rem;display:flex;align-items:center;gap:8px;">
+                                            <i class="fas fa-shield-virus" style="color:#38bdf8;"></i> Auditoría de Salud de Seguridad
+                                        </h3>
+                                        <p class="sub" style="margin:2px 0 0;font-size:0.8rem;" id="security-audit-subtitle">Audita permisos críticos en @everyone, roles con administrador y estado de módulos protectores.</p>
+                                    </div>
+                                </div>
+                                <div style="display:flex;gap:8px;align-items:center;">
+                                    <button class="btn btn-ghost btn-sm" data-onclick="runSecurityAudit()"><i class="fas fa-arrows-rotate"></i> Analizar Servidor</button>
+                                    <button id="btn-security-autofix" class="btn btn-primary btn-sm hidden" data-onclick="triggerSecurityAutoFix()" style="background:#22c55e;color:#000;font-weight:700;"><i class="fas fa-wrench"></i> Auto-Fix (⭐ Premium)</button>
+                                </div>
+                            </div>
+                            <div id="security-audit-findings" class="stack hidden" style="margin-top:14px;gap:8px;"></div>
                         </div>
                         <div class="panel glass" style="margin-bottom:16px">
                             <h3>Cola</h3>
@@ -1066,7 +1525,7 @@
                                 <label><input type="checkbox" class="staff-perm-checkbox" value="resolve_appeals"> Apelaciones</label>
                                 <label><input type="checkbox" class="staff-perm-checkbox" value="manage_config"> Config</label>
                             </div>
-                            <button class="btn btn-primary" onclick="saveStaffPermissions()">Guardar rol</button>
+                            <button class="btn btn-primary" data-onclick="saveStaffPermissions()">Guardar rol</button>
                         </div>
                     </div>
 
@@ -1081,7 +1540,7 @@
                     <div id="tab-invites" class="tab-content hidden">
                         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
                             <h2 class="h-title">Invitaciones</h2>
-                            <button id="btn-admin-create-invite" class="btn btn-primary btn-sm hidden" onclick="createRemoteInvite(currentGuildId, currentGuildData ? currentGuildData.name : currentGuildId)"><i class="fas fa-user-plus"></i> Crear invitación remota</button>
+                            <button id="btn-admin-create-invite" class="btn btn-primary btn-sm hidden" data-onclick="createRemoteInviteForCurrentGuild()"><i class="fas fa-user-plus"></i> Crear invitación remota</button>
                         </div>
                         <div class="panel glass" style="margin-top:16px;overflow:auto">
                             <table><thead><tr><th>Invitador</th><th>Total</th></tr></thead>
@@ -1090,16 +1549,182 @@
                     </div>
 
                     <div id="tab-economy" class="tab-content hidden">
-                        <h2 class="h-title" data-i18n="dash.economy">Economía del servidor</h2>
-                        <div class="panel glass" style="margin-top:16px;overflow:auto">
-                            <h3>Top de riqueza</h3>
-                            <table><thead><tr><th>#</th><th>Usuario</th><th>Cartera</th><th>Banco</th><th>Total</th></tr></thead>
-                            <tbody id="economy-table-body"></tbody></table>
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+                            <h2 class="h-title" style="margin:0;"><i class="fas fa-coins" style="color:#ef4444"></i> Sistema Económico Langosta <span id="economy-currency-badge" class="badge" style="background:rgba(239,68,68,0.2);color:#ef4444;font-size:0.9rem;margin-left:6px;">🦞</span></h2>
+                            <div style="display:flex;gap:8px;">
+                                <button type="button" class="btn btn-secondary btn-sm" data-onclick="refreshCurrentEcoSection()"><i class="fas fa-sync-alt"></i> Actualizar</button>
+                            </div>
                         </div>
-                        <div class="panel glass" style="margin-top:16px;overflow:auto">
-                            <h3>Tienda</h3>
-                            <table><thead><tr><th>Objeto</th><th>Precio</th><th data-i18n="dash.table.description">Descripción</th></tr></thead>
-                            <tbody id="economy-shop-body"></tbody></table>
+
+                        <!-- Sub-navigation tabs for Economy -->
+                        <div class="sub-config-nav" id="eco-sub-nav" style="margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px;">
+                            <button type="button" class="btn btn-sm btn-secondary active" id="eco-btn-top" data-onclick="switchEcoSection('top')"><i class="fas fa-trophy" style="color:#fbbf24"></i> Riqueza y Tienda</button>
+                            <button type="button" class="btn btn-sm btn-secondary" id="eco-btn-ledger" data-onclick="switchEcoSection('ledger')"><i class="fas fa-book" style="color:#60a5fa"></i> Libro Mayor</button>
+                            <button type="button" class="btn btn-sm btn-secondary" id="eco-btn-market" data-onclick="switchEcoSection('market')"><i class="fas fa-store" style="color:#34d399"></i> Mercado P2P</button>
+                            <button type="button" class="btn btn-sm btn-secondary" id="eco-btn-gangs" data-onclick="switchEcoSection('gangs')"><i class="fas fa-skull" style="color:#f87171"></i> Bandas</button>
+                            <button type="button" class="btn btn-sm btn-secondary" id="eco-btn-props" data-onclick="switchEcoSection('props')"><i class="fas fa-building" style="color:#c084fc"></i> Bienes Raíces</button>
+                            <button type="button" class="btn btn-sm btn-secondary" id="eco-btn-loans" data-onclick="switchEcoSection('loans')"><i class="fas fa-hand-holding-usd" style="color:#fb923c"></i> Préstamos y Ahorro</button>
+                            <button type="button" class="btn btn-sm btn-secondary" id="eco-btn-trading" data-onclick="switchEcoSection('trading')"><i class="fas fa-chart-line" style="color:#22d3ee"></i> Trading y Minería</button>
+                            <button type="button" class="btn btn-sm btn-secondary" id="eco-btn-casino" data-onclick="switchEcoSection('casino')"><i class="fas fa-dice" style="color:#eab308"></i> Casino</button>
+                            <button type="button" class="btn btn-sm btn-secondary" id="eco-btn-pets" data-onclick="switchEcoSection('pets')"><i class="fas fa-paw" style="color:#a78bfa"></i> Mascotas y Misiones</button>
+                            <button type="button" class="btn btn-sm btn-secondary" id="eco-btn-lottery" data-onclick="switchEcoSection('lottery')"><i class="fas fa-ticket-alt" style="color:#f59e0b"></i> Lotería Semanal</button>
+                        </div>
+
+                        <!-- 1. Top de Riqueza, Tienda y Ajuste de Staff -->
+                        <div id="eco-section-top" class="eco-sub-section">
+                            <div class="panel glass" style="overflow:auto">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                    <h3 style="margin:0;"><i class="fas fa-trophy" style="color:#fbbf24"></i> Clasificación de Riqueza</h3>
+                                    <span id="eco-total-circulation" class="sub" style="font-size:0.85rem;"></span>
+                                </div>
+                                <table><thead><tr><th>#</th><th>Usuario</th><th>Cartera</th><th>Banco</th><th>Total</th></tr></thead>
+                                <tbody id="economy-table-body"></tbody></table>
+                            </div>
+                            <div class="panel glass" style="margin-top:16px;overflow:auto">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                    <h3 style="margin:0;"><i class="fas fa-store" style="color:#34d399"></i> Tienda Oficial del Servidor</h3>
+                                    <button type="button" class="btn btn-primary btn-sm" data-onclick="openAddShopItemModal()"><i class="fas fa-plus"></i> Añadir Artículo</button>
+                                </div>
+                                <table><thead><tr><th>Objeto</th><th>Precio</th><th data-i18n="dash.table.description">Descripción</th><th style="text-align:right;">Acciones</th></tr></thead>
+                                <tbody id="economy-shop-body"></tbody></table>
+                            </div>
+
+                            <!-- Staff Balance Adjustment Panel -->
+                            <div id="economy-staff-adjust-panel" class="panel glass hidden" style="margin-top:16px;border-left:3px solid #ef4444;">
+                                <h3><i class="fas fa-balance-scale" style="color:#ef4444"></i> Ajuste Administrativo de Saldo</h3>
+                                <p class="sub">Modifica el saldo de un usuario con trazabilidad auditable y registro en el Libro Mayor oficial.</p>
+                                <div class="row" style="margin-top:10px;">
+                                    <div class="field"><label>ID de Usuario (Discord)</label><input type="text" id="eco-adjust-user-id" placeholder="ej: 123456789012345678"></div>
+                                    <div class="field"><label>Variación Cartera (Cash Δ)</label><input type="number" id="eco-adjust-cash" value="0"></div>
+                                    <div class="field"><label>Variación Banco (Bank Δ)</label><input type="number" id="eco-adjust-bank" value="0"></div>
+                                </div>
+                                <div class="field" style="margin-top:8px;">
+                                    <label>Motivo / Razón de auditoría</label>
+                                    <input type="text" id="eco-adjust-reason" placeholder="ej: Reembolso por evento / corrección administrativa">
+                                </div>
+                                <div style="margin-top:12px;">
+                                    <button type="button" class="btn btn-danger btn-sm" data-onclick="submitStaffBalanceAdjust()"><i class="fas fa-check"></i> Aplicar Ajuste en el Libro Mayor</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2. Libro Mayor (Transacciones) -->
+                        <div id="eco-section-ledger" class="eco-sub-section hidden">
+                            <div class="panel glass" style="overflow:auto">
+                                <h3><i class="fas fa-book" style="color:#60a5fa"></i> Libro Mayor de Transacciones</h3>
+                                <p class="sub">Historial inmutable y auditable de operaciones económicas.</p>
+                                <table><thead><tr><th>Fecha / Hora</th><th>Usuario</th><th>Operación</th><th>Cartera Δ</th><th>Banco Δ</th><th>Cartera Resultante</th><th>Detalle / Razón</th></tr></thead>
+                                <tbody id="economy-ledger-body"></tbody></table>
+                            </div>
+                        </div>
+
+                        <!-- 3. Mercado P2P -->
+                        <div id="eco-section-market" class="eco-sub-section hidden">
+                            <div class="panel glass" style="overflow:auto">
+                                <h3><i class="fas fa-store" style="color:#34d399"></i> Mercado P2P (Ofertas entre Usuarios)</h3>
+                                <p class="sub">Objetos en venta publicados por miembros de la comunidad.</p>
+                                <table><thead><tr><th>ID</th><th>Vendedor</th><th>Objeto</th><th>Cantidad</th><th>Precio Unitario</th><th>Total</th><th>Publicado</th></tr></thead>
+                                <tbody id="economy-market-body"></tbody></table>
+                            </div>
+                        </div>
+
+                        <!-- 4. Bandas y Organizaciones -->
+                        <div id="eco-section-gangs" class="eco-sub-section hidden">
+                            <div class="panel glass" style="overflow:auto">
+                                <h3><i class="fas fa-skull" style="color:#f87171"></i> Bandas y Organizaciones</h3>
+                                <p class="sub">Organizaciones criminales y clanes registrados en el servidor.</p>
+                                <table><thead><tr><th>Banda</th><th>Tag</th><th>Líder</th><th>Nivel</th><th>Caja Fuerte</th><th>Miembros</th></tr></thead>
+                                <tbody id="economy-gangs-body"></tbody></table>
+                            </div>
+                        </div>
+
+                        <!-- 5. Propiedades y Bienes Raíces -->
+                        <div id="eco-section-props" class="eco-sub-section hidden">
+                            <div class="panel glass" style="overflow:auto">
+                                <h3><i class="fas fa-building" style="color:#c084fc"></i> Bienes Raíces y Propiedades</h3>
+                                <p class="sub">Inmuebles que generan rendimientos pasivos para sus propietarios.</p>
+                                <table><thead><tr><th>Propiedad</th><th>Tipo</th><th>Precio</th><th>Ingreso Pasivo</th><th>Propietario</th></tr></thead>
+                                <tbody id="economy-props-body"></tbody></table>
+                            </div>
+                        </div>
+
+                        <!-- 6. Préstamos y Depósitos a Plazo -->
+                        <div id="eco-section-loans" class="eco-sub-section hidden">
+                            <div class="panel glass" style="overflow:auto">
+                                <h3><i class="fas fa-hand-holding-usd" style="color:#fb923c"></i> Préstamos Activos</h3>
+                                <table><thead><tr><th>Usuario</th><th>Principal</th><th>Pendiente</th><th>Interés</th><th>Vencimiento</th></tr></thead>
+                                <tbody id="economy-loans-body"></tbody></table>
+                            </div>
+                            <div class="panel glass" style="margin-top:16px;overflow:auto">
+                                <h3><i class="fas fa-piggy-bank" style="color:#34d399"></i> Depósitos a Plazo Fijo</h3>
+                                <table><thead><tr><th>Usuario</th><th>Depósito</th><th>Interés</th><th>Plazo</th><th>Desbloqueo</th></tr></thead>
+                                <tbody id="economy-deposits-body"></tbody></table>
+                            </div>
+                        </div>
+
+                        <!-- 7. Trading y Minería -->
+                        <div id="eco-section-trading" class="eco-sub-section hidden">
+                            <div class="panel glass" style="overflow:auto">
+                                <h3><i class="fas fa-chart-line" style="color:#22d3ee"></i> Mercado de Valores y Criptoactivos</h3>
+                                <table><thead><tr><th>Símbolo</th><th>Nombre</th><th>Precio Actual</th><th>Volatilidad</th></tr></thead>
+                                <tbody id="economy-trading-body"></tbody></table>
+                            </div>
+                            <div class="panel glass" style="margin-top:16px;overflow:auto">
+                                <h3><i class="fas fa-microchip" style="color:#a855f7"></i> Plataformas de Minería Cripto</h3>
+                                <table><thead><tr><th>Usuario</th><th>Modelo Minero</th><th>Hashrate</th><th>Eficiencia</th><th>Última Recompensa</th></tr></thead>
+                                <tbody id="economy-miners-body"></tbody></table>
+                            </div>
+                        </div>
+
+                        <!-- 8. Casino y Jackpot -->
+                        <div id="eco-section-casino" class="eco-sub-section hidden">
+                            <div class="panel glass" style="padding:16px;background:rgba(234,179,8,0.06);border:1px solid rgba(234,179,8,0.25);border-radius:8px;margin-bottom:16px;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+                                    <div>
+                                        <div style="font-size:0.85rem;color:#eab308;text-transform:uppercase;letter-spacing:1px;font-weight:600;"><i class="fas fa-crown"></i> Bote Progresivo (Jackpot)</div>
+                                        <div id="casino-jackpot-amount" style="font-size:2.2rem;font-weight:bold;color:#fbbf24;margin-top:4px;">0 🦞</div>
+                                    </div>
+                                    <div class="sub" style="font-size:0.85rem;max-width:300px;">El bote crece automáticamente con cada apuesta realizada en la ruleta, tragaperras y dados.</div>
+                                </div>
+                            </div>
+                            <div class="panel glass" style="overflow:auto">
+                                <h3><i class="fas fa-dice" style="color:#eab308"></i> Mesas de Juego Activas</h3>
+                                <table><thead><tr><th>ID Mesa</th><th>Juego</th><th>Apuesta</th><th>Jugadores</th><th>Estado</th></tr></thead>
+                                <tbody id="economy-casino-tables-body"></tbody></table>
+                            </div>
+                        </div>
+
+                        <!-- 9. Mascotas y Misiones -->
+                        <div id="eco-section-pets" class="eco-sub-section hidden">
+                            <div class="panel glass" style="overflow:auto">
+                                <h3><i class="fas fa-paw" style="color:#a78bfa"></i> Mascotas Registradas</h3>
+                                <table><thead><tr><th>Dueño</th><th>Nombre</th><th>Especie</th><th>Nivel</th><th>Estado</th></tr></thead>
+                                <tbody id="economy-pets-body"></tbody></table>
+                            </div>
+                            <div class="panel glass" style="margin-top:16px;overflow:auto">
+                                <h3><i class="fas fa-tasks" style="color:#38bdf8"></i> Misiones Diarias y Logros</h3>
+                                <table><thead><tr><th>Misión / Logro</th><th>Tipo</th><th>Descripción</th><th>Recompensa</th></tr></thead>
+                                <tbody id="economy-missions-body"></tbody></table>
+                            </div>
+                        </div>
+
+                        <!-- 10. Lotería Semanal y Bote -->
+                        <div id="eco-section-lottery" class="eco-sub-section hidden">
+                            <div class="panel glass" style="border:1px solid rgba(245,158,11,0.25);background:linear-gradient(135deg, rgba(20,24,33,0.9), rgba(245,158,11,0.06));border-radius:16px;padding:24px;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
+                                    <div>
+                                        <span class="badge" style="background:#f59e0b;color:#000;font-weight:700;margin-bottom:8px;">BOTE ACUMULATIVO</span>
+                                        <h2 style="margin:4px 0;font-size:2rem;color:#facc15;" id="lottery-pot-display">0 🪙</h2>
+                                        <p class="sub" style="margin:0;">Sorteo automático todos los domingos a las 20:00 CEST. ¡El ganador se lleva el 100% del bote acumulado!</p>
+                                    </div>
+                                    <div style="background:rgba(0,0,0,0.3);padding:16px 20px;border-radius:12px;border:1px solid rgba(255,255,255,0.08);text-align:center;min-width:200px;">
+                                        <div style="font-size:0.8rem;color:var(--muted);text-transform:uppercase;font-weight:600;">Tus Boletos</div>
+                                        <div style="font-size:1.6rem;font-weight:800;color:#fff;" id="lottery-user-tickets">0 / 10</div>
+                                        <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Precio: 200 🪙 / boleto</div>
+                                        <button class="btn btn-primary btn-sm" data-onclick="promptBuyLotteryTicket()" style="margin-top:10px;background:#f59e0b;color:#000;font-weight:700;width:100%;"><i class="fas fa-ticket"></i> Comprar Boletos</button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -1109,6 +1734,21 @@
     <div id="loading-overlay" class="overlay hidden"><div class="spinner"></div></div>
     <script src="/static/js/i18n.js?v=5.7"></script>
     <script src="/static/js/cookies.js?v=2"></script>
-    <script src="/static/js/dashboard.js?v=7.4"></script>
+    <script src="/static/js/dashboard/core.js?v=9.1"></script>
+    <script src="/static/js/dashboard/moderation.js?v=9.0"></script>
+    <script src="/static/js/dashboard/tickets.js?v=9.0"></script>
+    <script src="/static/js/dashboard/discord.js?v=9.0"></script>
+    <script src="/static/js/dashboard/admin.js?v=9.0"></script>
+    <script src="/static/js/dashboard/music.js?v=9.3"></script>
+    <script src="/static/js/dashboard/economy.js?v=9.0"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').then(reg => {
+                    reg.update();
+                }).catch(err => console.warn('PWA register err', err));
+            });
+        }
+    </script>
 </body>
 </html>

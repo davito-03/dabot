@@ -252,16 +252,16 @@
     "ko": "`/giveaway start <time> <winners> <prize>` — 기브어웨이 시작\n`/giveaway end <msg_id>` — 일찍 종료\n`/giveaway reroll <msg_id>` — 당첨자 다시 뽑기\n`/giveaway list` — 진행 중 목록\n`/giveaway info <msg_id>` — 상세 정보",
     "zh": "`/giveaway start <time> <winners> <prize>` — 开始抽奖\n`/giveaway end <msg_id>` — 提前结束\n`/giveaway reroll <msg_id>` — 重抽获奖者\n`/giveaway list` — 列出进行中的抽奖\n`/giveaway info <msg_id>` — 详细信息"
   },
-  "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nMencióname para hablar con la IA.": {
-    "es": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nMencióname para hablar con la IA.",
-    "en": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nMention me to talk to the AI.",
-    "fr": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nMentionne-moi pour parler à l'IA.",
-    "de": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nErwähne mich, um mit der KI zu reden.",
-    "pt": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nMenciona-me para falar com a IA.",
-    "it": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nMenzionami per parlare con l'IA.",
-    "ja": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nメンションするとAIと話せます。",
-    "ko": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\n멘션하면 AI와 대화합니다.",
-    "zh": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\n提及我即可与 AI 对话。"
+  "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nMencióname para hablar con la IA.": {
+    "es": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nMencióname para hablar con la IA.",
+    "en": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nMention me to talk to the AI.",
+    "fr": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nMentionne-moi pour parler à l'IA.",
+    "de": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nErwähne mich, um mit der KI zu reden.",
+    "pt": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nMenciona-me para falar com a IA.",
+    "it": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nMenzionami per parlare con l'IA.",
+    "ja": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nメンションするとAIと話せます。",
+    "ko": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\n멘션하면 AI와 대화합니다.",
+    "zh": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\n提及我即可与 AI 对话。"
   },
   "`/level rank [user]` — Rank de este servidor\n`/level leaderboard` — Ranking del servidor\n`/level global` — Ranking global del bot\n`/level set <user> <level>` — Set level (Admin)\n`/level setxp <user> <xp>` — Set XP (Admin)\n`/level channel [channel]` — Set level-up channel\n`/level addrole <level> <role>` — Add role reward\n`/level roles` — View role rewards\n`/level removerole <level>` — Remove role reward\n`/level background <image>` — Set background (Premium)\n`/level botname <name>` — Set bot name (Premium)\n`/level botavatar <image>` — Set bot avatar (Premium)\n`/level toggle <on/off>` — Enable/disable leveling\n`/level botrank [user]` — Global bot rank": {
     "es": "`/level rank [user]` — Rank de este servidor\n`/level leaderboard` — Ranking del servidor\n`/level global` — Ranking global del bot\n`/level set <user> <level>` — Fijar nivel (Admin)\n`/level setxp <user> <xp>` — Fijar XP (Admin)\n`/level channel [channel]` — Canal de subida de nivel\n`/level addrole <level> <role>` — Recompensa de rol\n`/level roles` — Ver recompensas\n`/level removerole <level>` — Quitar recompensa\n`/level background <image>` — Fondo (Premium)\n`/level botname <name>` — Nombre del bot (Premium)\n`/level botavatar <image>` — Avatar del bot (Premium)\n`/level toggle <on/off>` — Activar/desactivar niveles\n`/level botrank [user]` — Rank global",

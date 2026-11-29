@@ -7,7 +7,11 @@ import discord
 from discord.ext import commands
 from discord import app_commands
 
-from utils.helpers import guild_lang
+
+
+def _write_text(path: str, text: str) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
 
 log = logging.getLogger("Dabot.ServerBackup")
 SUPER_OWNER_ID = int(os.getenv("SUPER_OWNER_ID") or "0")
@@ -174,8 +178,7 @@ class ServerBackup(commands.GroupCog, group_name="serverbackup", group_descripti
         # Save JSON file on disk
         file_path = os.path.join(self.backup_dir, f"{guild.id}_{backup_id}.json")
         try:
-            with open(file_path, "w", encoding="utf-8") as f:
-                f.write(backup_json)
+            await asyncio.to_thread(_write_text, file_path, backup_json)
         except Exception as e:
             log.warning(f"Could not write backup to disk file: {e}")
 
@@ -191,9 +194,30 @@ class ServerBackup(commands.GroupCog, group_name="serverbackup", group_descripti
         embed.add_field(name="🎭 Roles guardados", value=str(len(roles_data)), inline=True)
         embed.add_field(name="📁 Categorías", value=str(len(categories_data)), inline=True)
         embed.add_field(name="💬 Canales", value=str(len(channels_data)), inline=True)
-        embed.set_footer(text="Usa /serverbackup list para ver backups o el panel web para restaurar.")
+        embed.set_footer(text="💡 Puedes descargar el archivo adjunto para guardarlo en tu cuenta de Google Drive personal.")
 
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(
+            label="Subir a tu Google Drive",
+            url="https://drive.google.com/drive/my-drive",
+            style=discord.ButtonStyle.link,
+            emoji="☁️"
+        ))
+        view.add_item(discord.ui.Button(
+            label="Panel Web",
+            url=f"https://dabot.davito.es/dashboard?guild={guild.id}",
+            style=discord.ButtonStyle.link,
+            emoji="🌐"
+        ))
+
+        file = None
+        if os.path.exists(file_path):
+            file = discord.File(file_path, filename=f"dabot_backup_{guild.id}_{backup_id}.json")
+
+        if file:
+            await interaction.followup.send(embed=embed, file=file, view=view, ephemeral=True)
+        else:
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
     @app_commands.command(name="list", description="📋 Lista las copias de seguridad disponibles para este servidor.")
     @app_commands.default_permissions(administrator=True)
@@ -299,6 +323,67 @@ class ServerBackup(commands.GroupCog, group_name="serverbackup", group_descripti
             embed.add_field(name="Muestra de Canales", value=sample_ch, inline=False)
 
         await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    @app_commands.command(name="download", description="📥 Descarga el archivo de copia de seguridad para guardarlo en tu Google Drive personal.")
+    @app_commands.describe(backup_id="ID numérico del backup")
+    @app_commands.default_permissions(administrator=True)
+    async def download(self, interaction: discord.Interaction, backup_id: int):
+        guild = interaction.guild
+        if not guild:
+            await interaction.response.send_message("❌ Solo en un servidor.", ephemeral=True)
+            return
+
+        row = await self.bot.db.fetch_one(
+            "SELECT id, created_at, backup_data FROM server_backups WHERE id = ? AND guild_id = ?",
+            backup_id, guild.id
+        )
+        if not row:
+            await interaction.response.send_message(f"❌ No se encontró ninguna copia con ID `#{backup_id}` en este servidor.", ephemeral=True)
+            return
+
+        raw_data = row["backup_data"] if isinstance(row, dict) else row[2]
+        file_path = os.path.join(self.backup_dir, f"{guild.id}_{backup_id}.json")
+        if not os.path.exists(file_path):
+            await asyncio.to_thread(_write_text, file_path, raw_data)
+
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(
+            label="Abrir tu Google Drive",
+            url="https://drive.google.com/drive/my-drive",
+            style=discord.ButtonStyle.link,
+            emoji="☁️"
+        ))
+
+        file = discord.File(file_path, filename=f"dabot_backup_{guild.id}_{backup_id}.json")
+        await interaction.response.send_message(
+            content=f"📦 **Copia de seguridad `#{backup_id}` de {guild.name}**\n*Descarga el archivo adjunto y guárdalo en tu cuenta de Google Drive para mantener tu copia segura y privada.*",
+            file=file,
+            view=view,
+            ephemeral=True
+        )
+
+    @app_commands.command(name="gdrive", description="☁️ Cómo guardar copias de seguridad en tu cuenta de Google Drive.")
+    async def gdrive(self, interaction: discord.Interaction):
+        embed = discord.Embed(
+            title="☁️ Copias de Seguridad en Google Drive (Dueños del Servidor)",
+            description=(
+                "Para garantizar la **máxima privacidad y soberanía de datos**, Dabot no almacena tus datos en el Google Drive de terceros.\n\n"
+                "**Tú, como dueño o administrador, tienes el control total:**\n"
+                "1. **Crea o descarga una copia:** Usa `/serverbackup create` o `/serverbackup download`.\n"
+                "2. **Descarga el archivo:** Dabot te proporciona el archivo `.json` íntegro de la estructura de tu servidor.\n"
+                "3. **Guárdalo en tu Google Drive:** Arrastra el archivo a [tu Google Drive](https://drive.google.com/) en tu propia cuenta.\n"
+                "4. **Restauración:** Puedes restaurarlo cuando quieras con `/serverbackup restore <id>` o desde el [Panel Web](https://dabot.davito.es)."
+            ),
+            color=discord.Color.blue()
+        )
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(
+            label="Ir a mi Google Drive",
+            url="https://drive.google.com/drive/my-drive",
+            style=discord.ButtonStyle.link,
+            emoji="📁"
+        ))
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
     @app_commands.command(name="restore", description="⚠️ Restaura la estructura de canales y roles desde una copia de seguridad.")
     @app_commands.describe(backup_id="ID numérico del backup a restaurar")

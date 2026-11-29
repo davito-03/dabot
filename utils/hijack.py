@@ -14,26 +14,205 @@ from urllib.parse import urlparse
 
 from PIL import Image
 
-SAFE_HOSTS = {
-    "discord.com", "discordapp.com", "discord.gg", "discordapp.net",
-    "cdn.discordapp.com", "media.discordapp.net",
-    "youtube.com", "youtu.be", "m.youtube.com", "www.youtube.com",
-    "twitter.com", "x.com", "instagram.com", "tiktok.com", "spotify.com",
-    "twitch.tv", "github.com", "davito.es", "dabot.davito.es",
-    "google.com", "wikipedia.org", "reddit.com", "tenor.com", "giphy.com",
-    "steamcommunity.com", "store.steampowered.com",
+CUSTOM_PHISH_DOMAINS: dict[int, set[str]] = {}
+
+
+def add_custom_phish_domain(domain: str, guild_id: int = 0) -> None:
+    host = host_of(domain) or domain.strip().lower()
+    if host:
+        CUSTOM_PHISH_DOMAINS.setdefault(guild_id, set()).add(host)
+
+
+def remove_custom_phish_domain(domain: str, guild_id: int = 0) -> None:
+    host = host_of(domain) or domain.strip().lower()
+    if guild_id in CUSTOM_PHISH_DOMAINS:
+        CUSTOM_PHISH_DOMAINS[guild_id].discard(host)
+
+
+def is_custom_phish_domain(host: str, guild_id: int = 0) -> bool:
+    if not host:
+        return False
+    # 1. Global custom domains (guild_id = 0)
+    for d in CUSTOM_PHISH_DOMAINS.get(0, set()):
+        if host == d or host.endswith("." + d):
+            return True
+    # 2. Guild-specific custom domains
+    if guild_id:
+        for d in CUSTOM_PHISH_DOMAINS.get(guild_id, set()):
+            if host == d or host.endswith("." + d):
+                return True
+    return False
+
+KNOWN_PHISH_DOMAINS: set[str] = {
+    # Discord Nitro phishing & token grabbers
+    "dlscord-nitro.gift", "dlscord.gift", "dlscord-app.info", "dlscord.com", "dlscord.net", "dlscord.org",
+    "discrod.com", "discorcl.com", "discorclapp.com", "discorde.com", "discord-app.com",
+    "discord-nitro.su", "discord-nitro.com", "discordgift.site", "discordgift.net", "discordgift.com",
+    "discord.gifts", "discord-drop.net", "discord-drop.com", "discord-airdrop.com", "free-discord-nitro.ru",
+    "nitro-gift.top", "claim-discord.com", "discordc-nitro.com", "discordl-gift.com", "discorb-nitro.com",
+    "discord-halloween.com", "discord-christmas.gift", "discord-boost.me", "discord-subscription.net",
+    "discordevent.info", "discord-giftcard.com", "discord-stream.com", "discordpromo.com",
+    "discord-claim.fun", "discord-promo.xyz", "discord-free.ru", "gift-discord.org", "nitrodiscord.com",
+    "get-nitro.gift", "claimnitro.com", "giftcard-discord.com", "nitro-gen.online", "nitrogenerator.xyz",
+    "discocd.com", "discordl.com", "discordnitro.info", "discrod-app.com", "dlscord-app.com",
+    "discord-gift.me", "discord-hypesquad.com", "discord-gifts.me", "discord-promo.ru",
+    "nitro-drop.discord-nitro.com", "discorde-airdrop.com", "discort.com", "discorcl.link", "discrod.link",
+    "discordnitro.click", "discord-gift.ru", "discord-promo.site", "discord-app.su", "nitro-claim.xyz",
+
+    # Steam phishing, fake trades & inventory stealers
+    "steancommunity.com", "steamcommunitiy.com", "steamcommmunity.com", "steamcomrnunity.com",
+    "steamconmunity.com", "steamcommunitya.com", "steamcommunty.com", "steamcommuniti.com",
+    "steamcoommunity.com", "steamcomminuty.com", "steamcommunlty.com", "steamcommunitty.com",
+    "steamecommunity.com", "steam-community.link", "steamcommunity-trade.com", "steamcommunity-market.com",
+    "steam-powered.com", "steampowered-store.com", "steam-gifts.ru", "steam-promo.ru", "steam-drop.com",
+    "steam-trade.me", "steampromos.com", "steamgivenitro.com", "steam-wallet-code.com",
+    "steampowered-drop.com", "steamgift.su", "steamcommunity-id.com", "steamcommuniti-trade.com",
+    "steam-login.com", "trade-steam.com", "steamdrop.me", "steamcard.gift", "steam-trade.com",
+    "steamtrade.net", "steampowered-free.com", "steampowered-gift.com", "steamcommynity.com",
+    "steamcommuniity.com", "steamcommunity-login.com", "steamcommunity-market.ru", "steam-community.ru",
+
+    # Roblox phishing & fake Robux
+    "roblx.com", "robloox.com", "robloxx.com", "roblox-gift.com", "roblox-promo.com",
+    "roblox-trade.com", "free-robux.com", "roblox-claim.com", "roblox-drop.com",
+    "rbx-free.com", "rbxboost.com", "roblox-security.com", "roblox-login.com",
+    "rbx-claim.com", "robux-generator.com", "free-rbx.net", "get-robux.com", "roblox-gifts.me",
+    "robloxgiftcard.org", "freerobux.online", "rbx-gift.com", "roblox-promocodes.com",
+    "roblox-promos.com", "rbxrewards.com", "rbx-drop.com",
+
+    # Epic Games / Fortnite scams (free V-Bucks, fake accounts)
+    "epicganes.com", "epic-games-store.com", "fortnite-vbucks.com", "free-vbucks.net",
+    "epicgames-gift.com", "epic-games-gift.com", "epic-drop.com", "fortnite-skin.com", "epic-claim.com",
+    "freevbucks.club", "vbucks-generator.com", "fortnite-gift.com", "epic-free-games.com",
+    "fortnite-vbucks.org", "free-fortnite-skins.com", "fortnite-skins.club", "epicgames-promo.com",
+
+    # Riot Games (Valorant VP, LoL RP scams)
+    "rlotgames.com", "riotganes.com", "valorant-points.com", "free-vp.net",
+    "league-skins.com", "riot-gift.com", "riot-claim.com", "riot-drop.com",
+    "valorant-skins.me", "free-riotpoints.com", "valorant-gift.com", "riot-promo.com",
+
+    # Minecraft / Microsoft / Xbox stealers
+    "minecraff.net", "minecraft-capes.net", "free-gamepass.com", "xbox-giftcard.net",
+    "minecraft-nitro.com", "mine-craft.gift", "claim-gamepass.com", "minecraft-gift.com",
+
+    # Spotify / Streaming fake accounts
+    "spotlfy.com", "spotify-premium-free.com", "free-spotify.com", "spotify-gift.com",
+    "netflix-free.club", "free-netflix-account.com", "disneyplus-free.net", "spotify-free.org",
+
+    # Twitch / Social / Telegram phishing
+    "twltch.tv", "twtich.tv", "twitch-drop.me", "twitch-gift.com", "free-twitch-bits.com",
+    "youtube-gift.com", "youtube-premium-free.net", "telegam.org", "telegrann.org",
+    "t-me.org", "telegram-airdrop.com", "free-telegram-premium.com",
+
+    # Crypto drainers, fake wallets & airdrop phishing
+    "metamask-claim.io", "metamask-airdrop.com", "opensea-drop.com", "binance-airdrop.com",
+    "phantom-claim.com", "claim-airdrop.xyz", "crypto-drop.net", "drainer-claim.com",
+    "solana-airdrop.me", "eth-airdrop.top", "tether-claim.com", "airdrop-solana.com",
+    "claim-tokens.xyz", "airdrop-claim.net", "phantom-app.net",
+
+    # MrBeast & Celebrity lure scams
+    "mrbeast-giveaway.com", "mrbeast-promo.com", "mrbeast-nitro.com", "mrbeast-drop.com",
+    "mrbeast-crypto.com", "mrbeastcasino.com", "misterbeast-gift.com", "mrbeast-free.xyz",
+    "mrbeast-claim.club", "beast-promo.net", "mrbeastgifts.com", "mrbeast-cash.com",
 }
 
-# Hosts / paths that almost never appear in a legitimate Nitro/MrBeast post.
+SAFE_HOSTS: set[str] = {
+    # Discord ecosystem
+    "discord.com", "discordapp.com", "discord.gg", "discordapp.net",
+    "discordcdn.com", "discord.media", "discord.gift", "discordstatus.com", "discord.co",
+    "cdn.discordapp.com", "media.discordapp.net",
+    "images-ext-1.discordapp.net", "images-ext-2.discordapp.net",
+
+    # Steam & Valve ecosystem
+    "steampowered.com", "steamcommunity.com", "steamstatic.com",
+    "steamgames.com", "steamcontent.com", "valvesoftware.com",
+    "steamcdn-a.akamaihd.net", "steamuserimages-a.akamaihd.net", "steamcommunity-a.akamaihd.net",
+    "steamdb.info", "steamcardexchange.net", "steamstat.us",
+
+    # Roblox ecosystem
+    "roblox.com", "rbxcdn.com", "roblox.cn", "rbx.com", "robloxdev.com", "rolimons.com",
+
+    # Epic Games, Fortnite & Unreal
+    "epicgames.com", "unrealengine.com", "fortnite.com", "epicgames.net", "epicgames.org",
+    "fortnite-tracker.com",
+
+    # Riot Games (Valorant, LoL, TFT)
+    "riotgames.com", "leagueoflegends.com", "playvalorant.com", "valorantesports.com",
+    "riotcdn.net", "tracker.gg", "op.gg", "vlr.gg",
+
+    # Minecraft, Microsoft & Xbox
+    "minecraft.net", "xbox.com", "microsoft.com", "live.com", "office.com",
+    "xboxlive.com", "gamepass.com", "msftauth.net", "microsoftonline.com", "mojang.com",
+
+    # Sony PlayStation
+    "playstation.com", "sony.com", "playstationnetwork.com", "psncdn.com", "playstation.net",
+
+    # Nintendo
+    "nintendo.com", "nintendo.es", "nintendo.co.uk", "nintendo.co.jp", "nintendo.net",
+
+    # Blizzard / Battle.net
+    "battle.net", "blizzard.com", "blz-contentstack.com",
+
+    # EA & Ubisoft
+    "ea.com", "origin.com", "electronicarts.com", "ubisoft.com", "ubi.com",
+
+    # Spotify
+    "spotify.com", "scdn.co", "spotifycdn.com", "spoti.fi",
+
+    # Video, streaming & Live
+    "youtube.com", "youtu.be", "m.youtube.com", "www.youtube.com", "ytimg.com",
+    "googlevideo.com", "ggpht.com", "googleusercontent.com",
+    "twitch.tv", "ttvnw.net", "jtvnw.net", "twitchcdn.net", "kick.com",
+    "netflix.com", "nflxext.com", "nflximg.net", "disneyplus.com", "primevideo.com",
+
+    # Social media
+    "twitter.com", "x.com", "twimg.com", "instagram.com", "cdninstagram.com",
+    "tiktok.com", "tiktokcdn.com", "facebook.com", "fbcdn.net",
+    "reddit.com", "redd.it", "redditmedia.com",
+    "t.me", "telegram.org", "telegram.me", "telesco.pe", "telegra.ph",
+
+    # Crypto (official)
+    "binance.com", "coinbase.com", "metamask.io", "opensea.io", "kraken.com", "solana.com", "ethereum.org",
+
+    # Dev, Storefronts & Media
+    "github.com", "githubassets.com", "githubusercontent.com", "gitlab.com",
+    "gog.com", "itch.io",
+    "google.com", "wikipedia.org", "tenor.com", "giphy.com",
+    "davito.es", "dabot.davito.es",
+}
+
+# Hosts / patterns that almost never appear in a legitimate post.
 PHISH_HOST_RE = re.compile(
     r"("
-    r"disc[o0]rd[\-.]?(nitro|gift|nltro|premium)|"
-    r"dlscord|discrod|discorcl|discorclapp|"
-    r"stea[mn]community|steamcommmunity|steamcomrnunity|steancommunity|"
-    r"nitro[\-.]?(gift|free|discord)|"
-    r"free[\-.]?nitro|gift[\-.]?nitro|"
-    r"mr[\-.]?bea?st[\-.]?(gift|nitro|give)|"
-    r"claim[\-.]?(nitro|prize|gift)"
+    # Discord variants & lures
+    r"disc[o0]rd[\-.]?(nitro|gift|nltro|premium|giftcard|promo|drop|claim|airdrop|event|gifts|boost|rewards|free)|"
+    r"dlscord|discrod|discorcl|discorclapp|discorde|discord\-app|discord\-nitro|discordgift|discorb|discocd|discordl|discrodapp|dlscordapp|"
+    # Steam variants & lures
+    r"stea[mn](community|powered|trade|gift|promo|drop|community[a-z0-9]+)|"
+    r"steamcommmunity|steamcomrnunity|steancommunity|steamconmunity|steam-community|steam-powered|steam-trade|steam-drop|"
+    # Roblox & Robux lures
+    r"robl[o0]x[\-.]?(gift|robux|free|promo|drop|claim|trade|login|security|rewards)|"
+    r"roblx|robloox|robloxx|rbx[\-.]?(free|claim|boost|rewards|drop|gift)|"
+    # Epic Games & Fortnite lures
+    r"epic[\-.]?games[\-.]?(gift|free|promo|drop|claim|store)|"
+    r"fortnite[\-.]?(vbucks|free|skin|gift|claim|drop)|epicganes|"
+    # Riot Games & Valorant lures
+    r"riot[\-.]?games[\-.]?(gift|free|vp|points|claim|drop)|"
+    r"valorant[\-.]?(points|free|vp|skin|gift|claim)|rlotgames|riotganes|"
+    # Minecraft & Xbox lures
+    r"minecra[tf]t[\-.]?(free|cape|nitro|gift|claim)|"
+    r"xbox[\-.]?(gift|gamepass|free|claim)|free[\-.]?gamepass|"
+    # Spotify, Twitch & Telegram lures
+    r"spot[li]fy[\-.]?(premium|gift|free)|"
+    r"tw[li]tch[\-.]?(drop|gift|bits|subs)|"
+    r"telegr[an]m[\-.]?(airdrop|gift|premium|free)|t\-me[\-.]?(gift|airdrop)|"
+    # Crypto drainer & wallet lures
+    r"(binance|metamask|opensea|solana|phantom)[\-.]?(airdrop|claim|drop|gift|rewards)|"
+    # Generic giveaway lure bait
+    r"nitro[\-.]?(gift|free|discord|airdrop|promo|boost)|"
+    r"free[\-.]?(nitro|discord|steam|robux|skin|vbucks|vp|gamepass)|"
+    r"gift[\-.]?(nitro|steam|skin|robux|vbucks|spotify)|"
+    r"mr[\-.]?bea?st[\-.]?(gift|nitro|give|promo|free|crypto|drop|claim)|"
+    r"claim[\-.]?(nitro|prize|gift|steam|discord|robux|vbucks|airdrop|reward)"
     r")",
     re.I,
 )
@@ -123,29 +302,56 @@ def is_safe_url(url: str) -> bool:
     return any(host.endswith("." + s) for s in SAFE_HOSTS)
 
 
-def url_is_phishy(url: str) -> tuple[int, str | None]:
+def url_is_phishy(url: str, guild_id: int = 0) -> tuple[int, str | None]:
+    if is_safe_url(url):
+        return 0, None
     host = host_of(url)
+    if not host:
+        return 0, None
+
+    # 1. Immediate match in global immutable known scam catalog
+    if host in KNOWN_PHISH_DOMAINS or any(host.endswith("." + d) for d in KNOWN_PHISH_DOMAINS):
+        return 100, "url_known_scam"
+
+    # 2. Custom blocked domains (global or specific to this guild)
+    if is_custom_phish_domain(host, guild_id):
+        return 100, "url_known_scam"
+
     path = ""
     try:
         path = (urlparse(url).path or "") + "?" + (urlparse(url).query or "")
     except Exception:
         pass
     blob = f"{host}{path}"
-    if CYRILLIC_RE.search(url) and ("discord" in normalize(url) or "nitro" in normalize(url)):
-        return 50, "url_homoglyph"
+    norm = normalize(url)
+
+    # 3. Cyrillic / homoglyph impersonations of top brands
+    brand_keywords = (
+        "discord", "nitro", "steam", "roblox", "epicgames", "fortnite",
+        "spotify", "riot", "valorant", "twitch", "telegram", "minecraft", "xbox"
+    )
+    if CYRILLIC_RE.search(url) and any(b in norm for b in brand_keywords):
+        return 85, "url_homoglyph"
+
+    # 4. Phishing and domain typosquats
     if PHISH_HOST_RE.search(blob):
-        return 55, "url_phishing"
+        return 80, "url_phishing"
+
+    # 5. URL shorteners
     if host in SHORTENER_HOSTS:
         return 22, "url_shortener"
-    if host and not is_safe_url(url) and any(k in blob.lower() for k in ("nitro", "gift", "steam", "mrbeast", "claim")):
-        return 40, "url_bait_host"
+
+    # 6. Suspicious host containing scam bait words
+    bait_keywords = ("nitro", "gift", "steam", "mrbeast", "claim", "robux", "vbucks", "airdrop")
+    if any(k in host for k in bait_keywords):
+        return 50, "url_bait_host"
     return 0, None
 
 
 def dhash(image: Image.Image, size: int = 16) -> str:
     """Difference hash; stable across Discord recompression of the same PNG."""
     gray = image.convert("L").resize((size + 1, size), Image.Resampling.LANCZOS)
-    pixels = list(gray.getdata())
+    pixels = list(gray.get_flattened_data()) if hasattr(gray, "get_flattened_data") else list(gray.getdata())
     bits = []
     width = size + 1
     for y in range(size):
@@ -194,19 +400,19 @@ def score_text(text: str) -> tuple[int, list[str]]:
     return score, reasons
 
 
-def score_urls(urls: list[str]) -> tuple[int, list[str]]:
+def score_urls(urls: list[str], guild_id: int = 0) -> tuple[int, list[str]]:
     score = 0
     reasons: list[str] = []
     risky = 0
     for url in urls:
-        pts, why = url_is_phishy(url)
+        pts, why = url_is_phishy(url, guild_id=guild_id)
         if pts:
             score += pts
             risky += 1
             if why and why not in reasons:
                 reasons.append(why)
         elif is_safe_url(url):
-            # Official YouTube/Twitter links are usually *not* the malware kit.
+            # Official YouTube/Twitter/Steam/Roblox links are not the malware kit.
             score -= 8
             reasons.append("url_legitima")
     if risky >= 2:
@@ -218,7 +424,8 @@ def score_urls(urls: list[str]) -> tuple[int, list[str]]:
 
 
 def combine_score(*, text_score: int, url_score: int, image: bool, known_hash: bool,
-                  silent_member: bool, everyone: bool, staff: bool) -> tuple[int, list[str]]:
+                  silent_member: bool, everyone: bool, staff: bool,
+                  all_urls_safe: bool = False) -> tuple[int, list[str]]:
     """Final 0–100 score. Need bait + delivery so talking about MrBeast is safe."""
     extra: list[str] = []
     score = text_score + url_score
@@ -239,8 +446,14 @@ def combine_score(*, text_score: int, url_score: int, image: bool, known_hash: b
     if staff and score >= 40:
         score += 8
         extra.append("cuenta_staff")  # stolen admin tokens are the worst case
+    # If direct phishing link was confirmed, ensure it meets high/critical threshold even without an image
+    if url_score >= 70:
+        score = max(score, url_score)
+    # If all links are verified safe platforms and no phishing host → clamp hard to prevent false alarms
+    elif all_urls_safe and url_score == 0 and not known_hash:
+        score = min(score, 25)
     # Talking about MrBeast with a YouTube link and no phishing host → clamp
-    if url_score == 0 and not known_hash and not delivery:
+    elif url_score == 0 and not known_hash and not delivery:
         score = min(score, 35)
     return min(100, max(0, score)), extra
 

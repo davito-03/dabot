@@ -8,21 +8,21 @@ import logging
 from typing import Optional
 from utils.helpers import DASHBOARD_URL, DABOT_GREEN
 
-logger = logging.getLogger("Dabot.Bump")
-COOLDOWN_SECONDS = 7200  # 2 hours (Disboard standard)
+logger = logging.getLogger("Dabot.Promo")
+COOLDOWN_SECONDS = 7200  # 2 hours
 REWARD_XP = 50
 REWARD_COINS = 100
 
 
-class Bump(commands.Cog):
-    """Disboard-like server discovery, bump rewards, and automated 2h reminder system."""
+class Promo(commands.Cog):
+    """Server discovery, promotion rewards, and automated 2h reminder system."""
 
     def __init__(self, bot):
         self.bot = bot
         self._active_reminders = {}
 
-    async def _schedule_bump_reminder(self, guild_id: int, channel_id: int):
-        """Wait 2 hours and notify the guild that /bump is ready again."""
+    async def _schedule_promo_reminder(self, guild_id: int, channel_id: int):
+        """Wait 2 hours and notify the guild that /promo is ready again."""
         try:
             await asyncio.sleep(COOLDOWN_SECONDS)
             row = await self.bot.db.fetch(
@@ -32,16 +32,16 @@ class Bump(commands.Cog):
             if not row:
                 return
 
-            last_bump_str = row[0] if isinstance(row, (list, tuple)) else row.get("last_bump_at")
+            last_promo_str = row[0] if isinstance(row, (list, tuple)) else row.get("last_bump_at")
             reminder_role_id = row[1] if isinstance(row, (list, tuple)) and len(row) > 1 else row.get("bump_reminder_role_id")
 
-            if last_bump_str:
+            if last_promo_str:
                 try:
-                    lb = datetime.datetime.fromisoformat(last_bump_str)
+                    lb = datetime.datetime.fromisoformat(last_promo_str)
                     if lb.tzinfo is None:
                         lb = lb.replace(tzinfo=timezone.utc)
                     now = datetime.datetime.now(timezone.utc)
-                    # If already bumped again, exit
+                    # If already promoted again, exit
                     if (now - lb).total_seconds() < COOLDOWN_SECONDS - 10:
                         return
                 except Exception:
@@ -72,8 +72,8 @@ class Bump(commands.Cog):
             embed = discord.Embed(
                 title="⏰ ¡El servidor ya se puede volver a promocionar!",
                 description=(
-                    f"{role_ping}Han pasado 2 horas desde el último bump.\n\n"
-                    f"Escribe **/bump** para volver a posicionar a **{guild.name}** en lo más alto de la lista pública.\n\n"
+                    f"{role_ping}Han pasado 2 horas desde la última promoción.\n\n"
+                    f"Escribe **/promo** para volver a posicionar a **{guild.name}** en lo más alto de la lista pública.\n\n"
                     f"🎁 *¡Recibirás `+{REWARD_XP} XP` y `+{REWARD_COINS} 🦞` al promocionar!*"
                 ),
                 color=DABOT_GREEN
@@ -84,9 +84,9 @@ class Bump(commands.Cog):
 
             await channel.send(content=role_ping if role_ping else None, embed=embed, view=view)
         except Exception as e:
-            logger.debug(f"Error in bump reminder for guild {guild_id}: {e}")
+            logger.debug(f"Error in promo reminder for guild {guild_id}: {e}")
 
-    async def _award_bump_rewards(self, guild_id: int, user_id: int) -> bool:
+    async def _award_promo_rewards(self, guild_id: int, user_id: int) -> bool:
         """Award XP and coins for boosting the server."""
         try:
             # Economy: +100 coins
@@ -107,7 +107,7 @@ class Bump(commands.Cog):
             )
             return True
         except Exception as e:
-            logger.warning(f"Failed to award bump rewards to {user_id}: {e}")
+            logger.warning(f"Failed to award promo rewards to {user_id}: {e}")
             return False
 
     async def _get_or_create_invite(self, guild: discord.Guild, channel: Optional[discord.TextChannel] = None) -> Optional[str]:
@@ -132,7 +132,7 @@ class Bump(commands.Cog):
                         max_age=0,
                         max_uses=0,
                         temporary=False,
-                        reason="Dabot Servidores / Disboard Bump Discovery"
+                        reason="Dabot Servidores / Promo Discovery"
                     )
                     return new_inv.url
             except Exception as e:
@@ -147,13 +147,13 @@ class Bump(commands.Cog):
 
         return None
 
-    bump_group = app_commands.Group(name="bump", description="Promociona este servidor en dabot.davito.es/servers")
+    promo_group = app_commands.Group(name="promo", description="Promociona este servidor en dabot.davito.es/servers")
 
-    @bump_group.command(
+    @promo_group.command(
         name="now",
         description="🚀 Promociona este servidor (cooldown de 2 horas)"
     )
-    async def slash_bump(self, interaction: discord.Interaction):
+    async def slash_promo(self, interaction: discord.Interaction):
         if not interaction.guild:
             await interaction.response.send_message("❌ Este comando solo se puede usar en un servidor.", ephemeral=True)
             return
@@ -166,24 +166,24 @@ class Bump(commands.Cog):
             guild.id
         )
 
-        last_bump_at = None
-        bump_count = 0
+        last_promo_at = None
+        promo_count = 0
         existing_invite = None
         is_public = 0
 
         if row:
-            bump_count = row[0] if isinstance(row, (list, tuple)) else row.get("bump_count", 0)
-            last_bump_str = row[1] if isinstance(row, (list, tuple)) else row.get("last_bump_at")
+            promo_count = row[0] if isinstance(row, (list, tuple)) else row.get("bump_count", 0)
+            last_promo_str = row[1] if isinstance(row, (list, tuple)) else row.get("last_bump_at")
             existing_invite = row[2] if isinstance(row, (list, tuple)) else row.get("invite_url")
             is_public = int(row[3]) if isinstance(row, (list, tuple)) and row[3] is not None else int(row.get("is_public", 0) if isinstance(row, dict) else 0)
 
-            if last_bump_str:
+            if last_promo_str:
                 try:
-                    last_bump_at = datetime.datetime.fromisoformat(last_bump_str)
-                    if last_bump_at.tzinfo is None:
-                        last_bump_at = last_bump_at.replace(tzinfo=timezone.utc)
+                    last_promo_at = datetime.datetime.fromisoformat(last_promo_str)
+                    if last_promo_at.tzinfo is None:
+                        last_promo_at = last_promo_at.replace(tzinfo=timezone.utc)
                 except Exception:
-                    last_bump_at = None
+                    last_promo_at = None
 
         if not is_public:
             embed = discord.Embed(
@@ -191,7 +191,7 @@ class Bump(commands.Cog):
                 description=(
                     f"La visibilidad pública de **{guild.name}** en **dabot.davito.es/servers** está **desactivada por defecto** para proteger la privacidad de tu comunidad.\n\n"
                     "Un administrador del servidor puede activar la visibilidad y configurar la descripción y etiquetas con:\n"
-                    "👉 **/bump_setup visible:True**"
+                    "👉 **/promo_setup visible:True**"
                 ),
                 color=discord.Color.from_rgb(245, 158, 11)
             )
@@ -199,15 +199,15 @@ class Bump(commands.Cog):
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
 
-        if last_bump_at:
-            diff = (now - last_bump_at).total_seconds()
+        if last_promo_at:
+            diff = (now - last_promo_at).total_seconds()
             if diff < COOLDOWN_SECONDS:
-                next_bump_ts = int(last_bump_at.timestamp() + COOLDOWN_SECONDS)
+                next_promo_ts = int(last_promo_at.timestamp() + COOLDOWN_SECONDS)
                 embed = discord.Embed(
-                    title="⏳ Espera para volver a hacer bump",
+                    title="⏳ Espera para volver a promocionar",
                     description=(
                         f"Este servidor ya fue promocionado recientemente.\n\n"
-                        f"⏰ **Podrás volver a usar `/bump`:** <t:{next_bump_ts}:R> (<t:{next_bump_ts}:t>)\n"
+                        f"⏰ **Podrás volver a usar `/promo`:** <t:{next_promo_ts}:R> (<t:{next_promo_ts}:t>)\n"
                         f"🌐 **Lista pública:** [{DASHBOARD_URL}/servers]({DASHBOARD_URL}/servers)"
                     ),
                     color=discord.Color.from_rgb(245, 158, 11)
@@ -227,7 +227,7 @@ class Bump(commands.Cog):
             invite_url = new_invite
 
         icon_hash = guild.icon.key if guild.icon else None
-        new_bump_count = (bump_count or 0) + 1
+        new_promo_count = (promo_count or 0) + 1
         now_str = now.isoformat()
 
         await self.bot.db.execute(
@@ -251,7 +251,7 @@ class Bump(commands.Cog):
             invite_url,
             interaction.channel_id,
             guild.member_count or 0,
-            new_bump_count,
+            new_promo_count,
             now_str,
             interaction.user.id,
             is_public,
@@ -260,8 +260,8 @@ class Bump(commands.Cog):
         )
 
         # Rewards & 2h Reminder
-        await self._award_bump_rewards(guild.id, interaction.user.id)
-        asyncio.create_task(self._schedule_bump_reminder(guild.id, interaction.channel_id))
+        await self._award_promo_rewards(guild.id, interaction.user.id)
+        asyncio.create_task(self._schedule_promo_reminder(guild.id, interaction.channel_id))
 
         next_ts = int(now.timestamp() + COOLDOWN_SECONDS)
 
@@ -270,7 +270,7 @@ class Bump(commands.Cog):
             description=(
                 f"**{guild.name}** ha subido a la primera posición de la lista de servidores de Dabot.\n\n"
                 f"🌐 **Descubrimiento:** [{DASHBOARD_URL.replace('https://', '')}/servers]({DASHBOARD_URL}/servers)\n"
-                f"⏰ **Próximo bump disponible:** <t:{next_ts}:R> (<t:{next_ts}:t>)\n"
+                f"⏰ **Próxima promoción disponible:** <t:{next_ts}:R> (<t:{next_ts}:t>)\n"
                 f"👥 **Miembros actuales:** `{guild.member_count:,}`\n\n"
                 f"🎁 **¡Recompensa ganada!** Recibes `+{REWARD_XP} XP` y `+{REWARD_COINS} 🦞` por apoyar al servidor."
             ),
@@ -279,7 +279,7 @@ class Bump(commands.Cog):
         if guild.icon:
             embed.set_thumbnail(url=guild.icon.url)
         embed.set_footer(
-            text=f"Promocionado por {interaction.user.display_name} • Bumps totales: {new_bump_count}",
+            text=f"Promocionado por {interaction.user.display_name} • Promociones totales: {new_promo_count}",
             icon_url=interaction.user.display_avatar.url
         )
 
@@ -290,10 +290,11 @@ class Bump(commands.Cog):
 
         await interaction.followup.send(embed=embed, view=view)
 
-    @commands.command(name="bump")
+
+    @commands.command(name="promo", aliases=["bump"])
     @commands.guild_only()
-    async def prefix_bump(self, ctx):
-        """Prefix fallback for users typing !bump instead of /bump."""
+    async def prefix_promo(self, ctx):
+        """Prefix fallback for users typing !promo or !bump."""
         guild = ctx.guild
         now = datetime.datetime.now(timezone.utc)
 
@@ -302,24 +303,24 @@ class Bump(commands.Cog):
             guild.id
         )
 
-        last_bump_at = None
-        bump_count = 0
+        last_promo_at = None
+        promo_count = 0
         existing_invite = None
         is_public = 0
 
         if row:
-            bump_count = row[0] if isinstance(row, (list, tuple)) else row.get("bump_count", 0)
-            last_bump_str = row[1] if isinstance(row, (list, tuple)) else row.get("last_bump_at")
+            promo_count = row[0] if isinstance(row, (list, tuple)) else row.get("bump_count", 0)
+            last_promo_str = row[1] if isinstance(row, (list, tuple)) else row.get("last_bump_at")
             existing_invite = row[2] if isinstance(row, (list, tuple)) else row.get("invite_url")
             is_public = int(row[3]) if isinstance(row, (list, tuple)) and row[3] is not None else int(row.get("is_public", 0) if isinstance(row, dict) else 0)
 
-            if last_bump_str:
+            if last_promo_str:
                 try:
-                    last_bump_at = datetime.datetime.fromisoformat(last_bump_str)
-                    if last_bump_at.tzinfo is None:
-                        last_bump_at = last_bump_at.replace(tzinfo=timezone.utc)
+                    last_promo_at = datetime.datetime.fromisoformat(last_promo_str)
+                    if last_promo_at.tzinfo is None:
+                        last_promo_at = last_promo_at.replace(tzinfo=timezone.utc)
                 except Exception:
-                    last_bump_at = None
+                    last_promo_at = None
 
         if not is_public:
             embed = discord.Embed(
@@ -327,7 +328,7 @@ class Bump(commands.Cog):
                 description=(
                     f"La visibilidad pública de **{guild.name}** en **dabot.davito.es/servers** está **desactivada por defecto** para proteger la privacidad de tu comunidad.\n\n"
                     "Un administrador del servidor puede activarla con el comando:\n"
-                    "👉 `/bump_setup visible:True`"
+                    "👉 `/promo_setup visible:True`"
                 ),
                 color=discord.Color.from_rgb(245, 158, 11)
             )
@@ -335,15 +336,15 @@ class Bump(commands.Cog):
             await ctx.send(embed=embed)
             return
 
-        if last_bump_at:
-            diff = (now - last_bump_at).total_seconds()
+        if last_promo_at:
+            diff = (now - last_promo_at).total_seconds()
             if diff < COOLDOWN_SECONDS:
-                next_bump_ts = int(last_bump_at.timestamp() + COOLDOWN_SECONDS)
+                next_promo_ts = int(last_promo_at.timestamp() + COOLDOWN_SECONDS)
                 embed = discord.Embed(
-                    title="⏳ Espera para volver a hacer bump",
+                    title="⏳ Espera para volver a promocionar",
                     description=(
                         f"Este servidor ya fue promocionado recientemente.\n\n"
-                        f"⏰ **Podrás volver a promocionar:** <t:{next_bump_ts}:R> (<t:{next_bump_ts}:t>)\n"
+                        f"⏰ **Podrás volver a promocionar:** <t:{next_promo_ts}:R> (<t:{next_promo_ts}:t>)\n"
                         f"🌐 **Lista pública:** [{DASHBOARD_URL}/servers]({DASHBOARD_URL}/servers)"
                     ),
                     color=discord.Color.from_rgb(245, 158, 11)
@@ -355,7 +356,7 @@ class Bump(commands.Cog):
 
         invite_url = existing_invite or await self._get_or_create_invite(guild, ctx.channel)
         icon_hash = guild.icon.key if guild.icon else None
-        new_bump_count = (bump_count or 0) + 1
+        new_promo_count = (promo_count or 0) + 1
         now_str = now.isoformat()
 
         await self.bot.db.execute(
@@ -379,7 +380,7 @@ class Bump(commands.Cog):
             invite_url,
             ctx.channel.id,
             guild.member_count or 0,
-            new_bump_count,
+            new_promo_count,
             now_str,
             ctx.author.id,
             is_public,
@@ -387,8 +388,8 @@ class Bump(commands.Cog):
             now_str
         )
 
-        await self._award_bump_rewards(guild.id, ctx.author.id)
-        asyncio.create_task(self._schedule_bump_reminder(guild.id, ctx.channel.id))
+        await self._award_promo_rewards(guild.id, ctx.author.id)
+        asyncio.create_task(self._schedule_promo_reminder(guild.id, ctx.channel.id))
 
         next_ts = int(now.timestamp() + COOLDOWN_SECONDS)
 
@@ -397,7 +398,7 @@ class Bump(commands.Cog):
             description=(
                 f"**{guild.name}** ha subido a la primera posición de la lista de servidores de Dabot.\n\n"
                 f"🌐 **Descubrimiento:** [{DASHBOARD_URL.replace('https://', '')}/servers]({DASHBOARD_URL}/servers)\n"
-                f"⏰ **Próximo bump disponible:** <t:{next_ts}:R> (<t:{next_ts}:t>)\n"
+                f"⏰ **Próxima promoción disponible:** <t:{next_ts}:R> (<t:{next_ts}:t>)\n"
                 f"👥 **Miembros actuales:** `{guild.member_count:,}`\n\n"
                 f"🎁 **¡Recompensa ganada!** Recibes `+{REWARD_XP} XP` y `+{REWARD_COINS} 🦞` por apoyar al servidor."
             ),
@@ -406,7 +407,7 @@ class Bump(commands.Cog):
         if guild.icon:
             embed.set_thumbnail(url=guild.icon.url)
         embed.set_footer(
-            text=f"Promocionado por {ctx.author.display_name} • Bumps totales: {new_bump_count}",
+            text=f"Promocionado por {ctx.author.display_name} • Promociones totales: {new_promo_count}",
             icon_url=ctx.author.display_avatar.url
         )
 
@@ -417,7 +418,7 @@ class Bump(commands.Cog):
 
         await ctx.send(embed=embed, view=view)
 
-    @bump_group.command(
+    @promo_group.command(
         name="setup",
         description="⚙️ Configura la descripción, etiquetas y visibilidad en /servers"
     )
@@ -427,7 +428,7 @@ class Bump(commands.Cog):
         etiquetas="Etiquetas separadas por coma (ej: gaming, amigos, minecraft)",
         categoria="Categoría principal del servidor",
         visible="¿Mostrar en la lista pública de dabot.davito.es/servers? (Desactivado por defecto)",
-        rol_recordatorio="Rol al que avisar cuando pasen las 2 horas de bump"
+        rol_recordatorio="Rol al que avisar cuando pasen las 2 horas de promoción"
     )
     @app_commands.choices(categoria=[
         app_commands.Choice(name="🎮 Gaming / Videojuegos", value="Gaming"),
@@ -439,7 +440,7 @@ class Bump(commands.Cog):
         app_commands.Choice(name="🎲 Rol / RPG", value="Rol"),
         app_commands.Choice(name="🌐 Otros", value="Otros"),
     ])
-    async def slash_bump_setup(
+    async def slash_promo_setup(
         self,
         interaction: discord.Interaction,
         descripcion: Optional[str] = None,
@@ -513,7 +514,7 @@ class Bump(commands.Cog):
                 f"**Etiquetas:** `{new_tags or 'Ninguna'}`\n"
                 f"**Visibilidad:** {'Visible en /servers' if new_public else 'Oculto'}\n"
                 f"**Rol de recordatorio:** {role_text}\n\n"
-                f"Usa **/bump** para promocionar el servidor y ganar `+{REWARD_XP} XP` y `+{REWARD_COINS} 🦞`."
+                f"Usa **/promo** para promocionar el servidor y ganar `+{REWARD_XP} XP` y `+{REWARD_COINS} 🦞`."
             ),
             color=DABOT_GREEN
         )
@@ -521,4 +522,4 @@ class Bump(commands.Cog):
 
 
 async def setup(bot):
-    await bot.add_cog(Bump(bot))
+    await bot.add_cog(Promo(bot))

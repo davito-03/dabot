@@ -3,7 +3,6 @@ from discord.ext import commands
 import datetime
 from collections import defaultdict, deque
 import re
-import unicodedata
 
 from utils import hijack as hijack_lib
 from utils import antilinks as AL
@@ -109,7 +108,6 @@ class AutoMod(commands.Cog):
                 # Auto-warn if enabled
                 if config.get('auto_warn', False):
                     # Create infraction
-                    from cogs.moderation import Moderation
                     mod_cog = self.bot.get_cog('Moderation')
                     if mod_cog:
                         await mod_cog.create_infraction(
@@ -217,7 +215,6 @@ class AutoMod(commands.Cog):
                 
                 # Auto-warn if enabled and not a bot
                 if not message.author.bot and config.get('auto_warn', False):
-                    from cogs.moderation import Moderation
                     mod_cog = self.bot.get_cog('Moderation')
                     if mod_cog:
                         await mod_cog.create_infraction(
@@ -261,6 +258,16 @@ class AutoMod(commands.Cog):
                 return False
 
         blob = self._blob(message)
+
+        # Si el enlace es phishing / secuestro confirmado (Nitro/Steam/Roblox falso),
+        # dejamos que actúe HijackGuard para aislar al usuario como víctima (DM + timeout suave)
+        # y evitar avisos/baneos contradictorios del filtro de enlaces general.
+        gid = message.guild.id if message.guild else 0
+        for u in AL.extract_urls(blob):
+            pts, _ = hijack_lib.url_is_phishy(u, gid)
+            if pts >= 75:
+                return False
+
         premium = False
         try:
             premium = await self.bot.db.is_guild_premium(message.guild, self.bot)

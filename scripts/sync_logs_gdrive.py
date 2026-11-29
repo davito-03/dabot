@@ -45,6 +45,13 @@ def main():
     print(f"[{now.strftime('%Y-%m-%d %H:%M:%S')}] Checking Dabot logs older than {args.days} days (cutoff: {cutoff_dt.strftime('%Y-%m-%d %H:%M:%S')})")
 
     candidates = []
+    staging_dir = os.path.join(logs_dir, "staging_gdrive")
+    if os.path.isdir(staging_dir):
+        for fname in os.listdir(staging_dir):
+            fpath = os.path.join(staging_dir, fname)
+            if os.path.isfile(fpath):
+                candidates.append((fpath, fname, datetime.datetime.fromtimestamp(os.path.getmtime(fpath))))
+
     for fname in os.listdir(logs_dir):
         if fname.startswith("staging_"):
             continue
@@ -82,13 +89,15 @@ def main():
             print(f"  ... and {len(candidates) - 10} more files.")
         return
 
-    # Create local staging directory
-    staging_dir = os.path.join(logs_dir, "staging_gdrive")
+    # Create local staging directory. Existing staged files are retried first.
     os.makedirs(staging_dir, exist_ok=True)
 
     try:
         staged_count = 0
         for src_path, dest_name, _ in candidates:
+            if os.path.dirname(src_path) == staging_dir:
+                staged_count += 1
+                continue
             staged_path = os.path.join(staging_dir, dest_name)
             try:
                 shutil.move(src_path, staged_path)

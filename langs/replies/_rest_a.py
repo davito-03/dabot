@@ -1,4 +1,4 @@
-from _rest import add, fill_remaining
+from _rest import add
 
 add("{prior} sanción(es) en este servidor", "{prior} sanción(es) en este servidor", "{prior} sanction(s) in this server", "{prior} sanction(s) sur ce serveur", "{prior} Sanktion(en) auf diesem Server", "{prior} sanção(ões) neste servidor", "{prior} sanzione/i in questo server", "このサーバーの制裁 {prior} 件", "이 서버 제재 {prior}건", "此服务器 {prior} 项处罚")
 add("{severity} Toxicity Detected", "Toxicidad {severity} detectada", "{severity} Toxicity Detected", "Toxicité {severity} détectée", "{severity} Toxizität erkannt", "Toxicidade {severity} detetada", "Tossicità {severity} rilevata", "{severity} の有害発言を検出", "{severity} 유해성 감지", "检测到 {severity} 毒性")

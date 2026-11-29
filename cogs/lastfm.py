@@ -1,12 +1,10 @@
 import asyncio
-import io
 import logging
-import os
 import discord
 from discord.ext import commands
 from discord import app_commands
 
-from utils.lastfm import LastFMClient, get_spotify_search_url
+from utils.lastfm import LastFMClient
 
 log = logging.getLogger("Dabot.LastFM")
 

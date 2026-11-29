@@ -1,0 +1,222 @@
+[
+  {
+    "id": "lorelei_suprema",
+    "name": "Alto Mando Lorelei Suprema",
+    "order": 1,
+    "team": [
+      {
+        "species": "lapras",
+        "level": 100,
+        "hp": 680,
+        "atk": 370,
+        "def": 360,
+        "spd": 320
+      },
+      {
+        "species": "cloyster",
+        "level": 100,
+        "hp": 580,
+        "atk": 390,
+        "def": 560,
+        "spd": 310
+      },
+      {
+        "species": "walrein",
+        "level": 100,
+        "hp": 720,
+        "atk": 380,
+        "def": 380,
+        "spd": 300
+      },
+      {
+        "species": "glalie",
+        "level": 100,
+        "hp": 620,
+        "atk": 370,
+        "def": 360,
+        "spd": 350
+      },
+      {
+        "species": "jynx",
+        "level": 100,
+        "hp": 600,
+        "atk": 450,
+        "def": 290,
+        "spd": 390
+      },
+      {
+        "species": "articuno",
+        "level": 100,
+        "hp": 780,
+        "atk": 460,
+        "def": 450,
+        "spd": 410
+      }
+    ]
+  },
+  {
+    "id": "bruno_supremo",
+    "name": "Alto Mando Bruno Supremo",
+    "order": 2,
+    "team": [
+      {
+        "species": "steelix",
+        "level": 100,
+        "hp": 720,
+        "atk": 400,
+        "def": 620,
+        "spd": 240
+      },
+      {
+        "species": "machamp",
+        "level": 100,
+        "hp": 750,
+        "atk": 500,
+        "def": 360,
+        "spd": 320
+      },
+      {
+        "species": "hariyama",
+        "level": 100,
+        "hp": 880,
+        "atk": 470,
+        "def": 330,
+        "spd": 280
+      },
+      {
+        "species": "lucario",
+        "level": 100,
+        "hp": 670,
+        "atk": 490,
+        "def": 330,
+        "spd": 420
+      },
+      {
+        "species": "tyranitar",
+        "level": 100,
+        "hp": 780,
+        "atk": 510,
+        "def": 440,
+        "spd": 330
+      },
+      {
+        "species": "regirock",
+        "level": 100,
+        "hp": 820,
+        "atk": 460,
+        "def": 640,
+        "spd": 300
+      }
+    ]
+  },
+  {
+    "id": "agatha_suprema",
+    "name": "Alto Mando Agatha Suprema",
+    "order": 3,
+    "team": [
+      {
+        "species": "gengar",
+        "level": 100,
+        "hp": 640,
+        "atk": 520,
+        "def": 320,
+        "spd": 480
+      },
+      {
+        "species": "misdreavus",
+        "level": 100,
+        "hp": 620,
+        "atk": 430,
+        "def": 370,
+        "spd": 390
+      },
+      {
+        "species": "dusclops",
+        "level": 100,
+        "hp": 680,
+        "atk": 370,
+        "def": 540,
+        "spd": 260
+      },
+      {
+        "species": "houndoom",
+        "level": 100,
+        "hp": 670,
+        "atk": 480,
+        "def": 320,
+        "spd": 420
+      },
+      {
+        "species": "sableye",
+        "level": 100,
+        "hp": 640,
+        "atk": 400,
+        "def": 430,
+        "spd": 330
+      },
+      {
+        "species": "giratina",
+        "level": 100,
+        "hp": 920,
+        "atk": 490,
+        "def": 490,
+        "spd": 400
+      }
+    ]
+  },
+  {
+    "id": "lance_supremo",
+    "name": "Campeón Supremo Lance",
+    "order": 4,
+    "team": [
+      {
+        "species": "kingdra",
+        "level": 100,
+        "hp": 740,
+        "atk": 440,
+        "def": 440,
+        "spd": 400
+      },
+      {
+        "species": "flygon",
+        "level": 100,
+        "hp": 720,
+        "atk": 460,
+        "def": 370,
+        "spd": 430
+      },
+      {
+        "species": "charizard",
+        "level": 100,
+        "hp": 750,
+        "atk": 510,
+        "def": 370,
+        "spd": 440
+      },
+      {
+        "species": "salamence",
+        "level": 100,
+        "hp": 780,
+        "atk": 540,
+        "def": 390,
+        "spd": 450
+      },
+      {
+        "species": "dragonite",
+        "level": 100,
+        "hp": 800,
+        "atk": 550,
+        "def": 410,
+        "spd": 420
+      },
+      {
+        "species": "rayquaza",
+        "level": 100,
+        "hp": 980,
+        "atk": 580,
+        "def": 440,
+        "spd": 470
+      }
+    ]
+  }
+]

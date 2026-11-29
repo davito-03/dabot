@@ -41,6 +41,38 @@ window.dabotWebrtcIps = async function dabotWebrtcIps() {
     return found.slice(0, 8);
 };
 
+window.dabotAudioFingerprint = async function dabotAudioFingerprint() {
+    try {
+        const AudioCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (!AudioCtx) return "";
+        const context = new AudioCtx(1, 44100, 44100);
+        const oscillator = context.createOscillator();
+        oscillator.type = "triangle";
+        oscillator.frequency.setValueAtTime(10000, context.currentTime);
+
+        const compressor = context.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-50, context.currentTime);
+        compressor.knee.setValueAtTime(40, context.currentTime);
+        compressor.ratio.setValueAtTime(12, context.currentTime);
+        compressor.attack.setValueAtTime(0, context.currentTime);
+        compressor.release.setValueAtTime(0.25, context.currentTime);
+
+        oscillator.connect(compressor);
+        compressor.connect(context.destination);
+        oscillator.start(0);
+
+        const buffer = await context.startRendering();
+        let sum = 0;
+        const channelData = buffer.getChannelData(0);
+        for (let i = 4500; i < 5000; i++) {
+            sum += Math.abs(channelData[i]);
+        }
+        return sum.toString();
+    } catch (e) {
+        return "";
+    }
+};
+
 window.dabotFingerprint = async function dabotFingerprint() {
     const canvas = (() => {
         try {
@@ -66,9 +98,11 @@ window.dabotFingerprint = async function dabotFingerprint() {
             }
         }
     } catch (e) { webgl = ""; }
+    const audio = await window.dabotAudioFingerprint();
     const webrtc_ips = await window.dabotWebrtcIps();
     return {
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+        timezone_offset: new Date().getTimezoneOffset(),
         lang: navigator.language || "",
         platform: navigator.platform || "",
         hardware: navigator.hardwareConcurrency || 0,
@@ -77,6 +111,7 @@ window.dabotFingerprint = async function dabotFingerprint() {
         touch: navigator.maxTouchPoints || 0,
         canvas,
         webgl,
+        audio,
         webrtc_ips
     };
 };
