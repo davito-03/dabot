@@ -20,6 +20,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/davito-03/dabot/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davito-03/dabot/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white">
   <img alt="discord.py" src="https://img.shields.io/badge/discord.py-2-5865F2?logo=discord&logoColor=white">
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.x-009688?logo=fastapi&logoColor=white">
@@ -144,7 +145,7 @@ Obligatorios: `DISCORD_TOKEN`, `SUPER_OWNER_ID`. La API también exige `DISCORD_
 ## Tests
 
 ```bash
-pip install pytest ruff
+pip install pytest pytest-asyncio ruff
 pytest
 ruff check .
 ```
