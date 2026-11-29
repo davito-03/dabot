@@ -153,16 +153,16 @@
     "ko": "무기를 고르세요. Sheldon Cooper 규칙이 적용됩니다.",
     "zh": "选择你的武器。适用 Sheldon Cooper 的规则。"
   },
-  "Elige una categoría abajo. Los **nombres slash van en inglés** (Discord no acepta tildes en el nombre).\n`/start` configura el servidor · `/dashboard` abre el panel.": {
-    "es": "Elige una categoría abajo. Los **nombres slash van en inglés** (Discord no acepta tildes en el nombre).\n`/start` configura el servidor · `/dashboard` abre el panel.",
-    "en": "Pick a category below. **Slash names stay in English** (Discord doesn't allow accents in names).\n`/start` sets up the server · `/dashboard` opens the panel.",
-    "fr": "Choisis une catégorie ci-dessous. Les **noms slash restent en anglais** (Discord n'accepte pas les accents dans le nom).\n`/start` configure le serveur · `/dashboard` ouvre le panel.",
-    "de": "Wähle unten eine Kategorie. Die **Slash-Namen bleiben auf Englisch** (Discord erlaubt keine Akzente im Namen).\n`/start` richtet den Server ein · `/dashboard` öffnet das Panel.",
-    "pt": "Escolhe uma categoria abaixo. Os **nomes slash ficam em inglês** (o Discord não aceita acentos no nome).\n`/start` configura o servidor · `/dashboard` abre o painel.",
-    "it": "Scegli una categoria qui sotto. I **nomi slash restano in inglese** (Discord non accetta accenti nel nome).\n`/start` configura il server · `/dashboard` apre il pannello.",
-    "ja": "下からカテゴリを選んでください。**スラッシュ名は英語のまま**です（Discord は名前にアクセントを使えません）。\n`/start` でサーバーを設定 · `/dashboard` でパネルを開きます。",
-    "ko": "아래에서 카테고리를 고르세요. **슬래시 이름은 영어 그대로**입니다(Discord는 이름에 악센트를 허용하지 않음).\n`/start`로 서버를 설정 · `/dashboard`로 패널을 엽니다.",
-    "zh": "在下方选择一个分类。**斜杠命令名保持英文**（Discord 不允许名称带音调符号）。\n`/start` 配置服务器 · `/dashboard` 打开面板。"
+  "Elige una categoría abajo. Los **nombres slash van en inglés** (Discord no acepta tildes en el nombre).\n`/start` configura el servidor · `/util panel` abre el panel.": {
+    "es": "Elige una categoría abajo. Los **nombres slash van en inglés** (Discord no acepta tildes en el nombre).\n`/start` configura el servidor · `/util panel` abre el panel.",
+    "en": "Pick a category below. **Slash names stay in English** (Discord doesn't allow accents in names).\n`/start` sets up the server · `/util panel` opens the panel.",
+    "fr": "Choisis une catégorie ci-dessous. Les **noms slash restent en anglais** (Discord n'accepte pas les accents dans le nom).\n`/start` configure le serveur · `/util panel` ouvre le panel.",
+    "de": "Wähle unten eine Kategorie. Die **Slash-Namen bleiben auf Englisch** (Discord erlaubt keine Akzente im Namen).\n`/start` richtet den Server ein · `/util panel` öffnet das Panel.",
+    "pt": "Escolhe uma categoria abaixo. Os **nomes slash ficam em inglês** (o Discord não aceita acentos no nome).\n`/start` configura o servidor · `/util panel` abre o painel.",
+    "it": "Scegli una categoria qui sotto. I **nomi slash restano in inglese** (Discord non accetta accenti nel nome).\n`/start` configura il server · `/util panel` apre il pannello.",
+    "ja": "下からカテゴリを選んでください。**スラッシュ名は英語のまま**です（Discord は名前にアクセントを使えません）。\n`/start` でサーバーを設定 · `/util panel` でパネルを開きます。",
+    "ko": "아래에서 카테고리를 고르세요. **슬래시 이름은 영어 그대로**입니다(Discord는 이름에 악센트를 허용하지 않음).\n`/start`로 서버를 설정 · `/util panel`로 패널을 엽니다.",
+    "zh": "在下方选择一个分类。**斜杠命令名保持英文**（Discord 不允许名称带音调符号）。\n`/start` 配置服务器 · `/util panel` 打开面板。"
   },
   "Elimina tu color personalizado actual de forma gratuita.": {
     "es": "Elimina tu color personalizado actual de forma gratuita.",

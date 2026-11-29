@@ -37,7 +37,10 @@ class Chat(commands.Cog):
     async def snipe(self, ctx):
         data = self.snipe_cache.get(ctx.channel.id)
         if not data:
-            await ctx.send("❌ There's nothing to snipe!")
+            if getattr(ctx, "interaction", None):
+                await ctx.interaction.response.send_message("❌ No hay ningún mensaje reciente para recuperar en este canal.", ephemeral=True)
+            else:
+                await ctx.send("❌ No hay ningún mensaje reciente para recuperar en este canal.")
             return
 
         kind = data.get("kind") or "deleted"

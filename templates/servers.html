@@ -2,9 +2,15 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <script src="/static/js/error-reporter.js?v=1"></script>
+    <script src="/static/js/actions.js?v=1"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Servidores de Discord — Dabot Discovery</title>
     <link rel="icon" href="https://davito.es/media/dabot.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#00ff88">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="/static/css/style.css?v=6.0">
@@ -219,6 +225,19 @@
             font-size: 13px;
             line-height: 1.45;
         }
+
+        @media (max-width: 640px) {
+            .servers-grid {
+                grid-template-columns: 1fr;
+            }
+            .how-box {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .hero-search {
+                padding: 10px 14px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -228,9 +247,8 @@
             <a class="brand" href="/"><img src="/static/img/dabot.png" alt=""> Dabot</a>
             <nav class="topnav-links">
                 <a href="/servers" class="text-neon" style="font-weight:700"><i class="fas fa-compass"></i> Servidores</a>
-                <a href="/comunidad" data-i18n="nav.community">Comunidad</a>
-                <a href="/niveles" data-i18n="nav.levels">Niveles</a>
-                <a href="/normas" data-i18n="nav.rules">Normas</a>
+                <a href="/cuenta"><i class="fas fa-scale-balanced" style="color:#ff5252;"></i> Sanciones & Cuenta</a>
+                <a href="/help"><i class="fas fa-terminal" style="color:#00ff88;"></i> Comandos</a>
                 <a class="btn btn-ghost btn-sm" href="/invite"><i class="fas fa-plus"></i> Invitar Bot</a>
                 <a class="btn btn-primary btn-sm" href="/login" data-i18n="nav.enter">Entrar</a>
                 <div class="lang-switch" role="group" aria-label="Language">
@@ -246,29 +264,29 @@
 
         <main class="section">
             <div class="servers-hero">
-                <div class="badge"><i class="fas fa-rocket"></i> Discovery · Estilo Disboard</div>
+                <div class="badge"><i class="fas fa-rocket"></i> Discovery · Servidores Dabot</div>
                 <h1 class="h-title" style="font-size:2.8rem;margin:16px 0 10px">Encuentra y promociona servidores</h1>
-                <p class="sub" style="font-size:1.1rem;margin:0 auto">Lista pública de servidores en Dabot. Usa <code>/bump</code> en tu servidor cada 2 horas para impulsarlo a las primeras posiciones.</p>
+                <p class="sub" style="font-size:1.1rem;margin:0 auto">Lista pública de servidores en Dabot. Usa <code>/promo</code> en tu servidor cada 2 horas para impulsarlo a las primeras posiciones.</p>
             </div>
 
             <div class="filter-wrap">
                 <div class="search-row">
                     <div class="search-box">
                         <i class="fas fa-search"></i>
-                        <input type="text" id="servers-search" placeholder="Buscar servidores por nombre, temática o etiquetas..." oninput="debounceSearch()">
+                        <input type="text" id="servers-search" placeholder="Buscar servidores por nombre, temática o etiquetas..." data-oninput="debounceSearch()">
                     </div>
                 </div>
 
                 <div class="category-pills">
-                    <button class="cat-pill active" onclick="setCategory('all', this)"><i class="fas fa-border-all"></i> Todos</button>
-                    <button class="cat-pill" onclick="setCategory('Gaming', this)"><i class="fas fa-gamepad"></i> Gaming</button>
-                    <button class="cat-pill" onclick="setCategory('Comunidad', this)"><i class="fas fa-comments"></i> Comunidad</button>
-                    <button class="cat-pill" onclick="setCategory('Anime', this)"><i class="fas fa-tv"></i> Anime</button>
-                    <button class="cat-pill" onclick="setCategory('Música', this)"><i class="fas fa-music"></i> Música</button>
-                    <button class="cat-pill" onclick="setCategory('Tecnología', this)"><i class="fas fa-laptop-code"></i> Tecnología</button>
-                    <button class="cat-pill" onclick="setCategory('Arte', this)"><i class="fas fa-palette"></i> Arte</button>
-                    <button class="cat-pill" onclick="setCategory('Rol', this)"><i class="fas fa-dice-d20"></i> Rol / RPG</button>
-                    <button class="cat-pill" onclick="setCategory('Otros', this)"><i class="fas fa-globe"></i> Otros</button>
+                    <button class="cat-pill active" data-onclick="setCategory('all', this)"><i class="fas fa-border-all"></i> Todos</button>
+                    <button class="cat-pill" data-onclick="setCategory('Gaming', this)"><i class="fas fa-gamepad"></i> Gaming</button>
+                    <button class="cat-pill" data-onclick="setCategory('Comunidad', this)"><i class="fas fa-comments"></i> Comunidad</button>
+                    <button class="cat-pill" data-onclick="setCategory('Anime', this)"><i class="fas fa-tv"></i> Anime</button>
+                    <button class="cat-pill" data-onclick="setCategory('Música', this)"><i class="fas fa-music"></i> Música</button>
+                    <button class="cat-pill" data-onclick="setCategory('Tecnología', this)"><i class="fas fa-laptop-code"></i> Tecnología</button>
+                    <button class="cat-pill" data-onclick="setCategory('Arte', this)"><i class="fas fa-palette"></i> Arte</button>
+                    <button class="cat-pill" data-onclick="setCategory('Rol', this)"><i class="fas fa-dice-d20"></i> Rol / RPG</button>
+                    <button class="cat-pill" data-onclick="setCategory('Otros', this)"><i class="fas fa-globe"></i> Otros</button>
                 </div>
             </div>
 
@@ -285,8 +303,8 @@
                     <p>Añade Dabot a tu servidor con permisos para crear invitaciones instantáneas.</p>
                 </div>
                 <div class="how-item">
-                    <h4><i class="fas fa-bolt"></i> 2. Escribe /bump</h4>
-                    <p>Cualquier miembro puede usar <code>/bump</code> cada 2 horas para subir el servidor arriba.</p>
+                    <h4><i class="fas fa-bolt"></i> 2. Escribe /promo</h4>
+                    <p>Cualquier miembro puede usar <code>/promo</code> cada 2 horas para subir el servidor arriba.</p>
                 </div>
                 <div class="how-item">
                     <h4><i class="fas fa-users-viewfinder"></i> 3. Nuevos miembros</h4>
@@ -297,6 +315,13 @@
     </div>
 
     <script>
+        function escapeHtml(v) {
+            return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+        }
+        function safeUrl(u, fallback = "#") {
+            const s = String(u || "").trim();
+            return /^https?:\/\//i.test(s) ? escapeHtml(s) : fallback;
+        }
         let currentCategory = "all";
         let searchTimeout = null;
 
@@ -336,39 +361,39 @@
                         <div class="empty glass" style="grid-column:1/-1;text-align:center;padding:60px 20px;border-radius:20px;">
                             <i class="fas fa-ghost" style="font-size:2.4rem;color:var(--faint);margin-bottom:12px;"></i>
                             <h3 style="margin:0 0 6px">No se encontraron servidores públicos</h3>
-                            <p style="color:var(--muted);margin:0">La visibilidad es opcional y privada por defecto. Activa el descubrimiento de tu comunidad con <code>/bump_setup visible:True</code> y usa <code>/bump</code> para aparecer aquí.</p>
+                            <p style="color:var(--muted);margin:0">La visibilidad es opcional y privada por defecto. Activa el descubrimiento de tu comunidad con <code>/promo_setup visible:True</code> y usa <code>/promo</code> para aparecer aquí.</p>
                         </div>
                     `;
                     return;
                 }
 
                 container.innerHTML = servers.map(s => {
-                    const tagsHtml = (s.tags || []).map(t => `<span class="tag-pill">#${t}</span>`).join('');
+                    const tagsHtml = (s.tags || []).map(t => `<span class="tag-pill">#${escapeHtml(t)}</span>`).join('');
                     const memberCount = (s.member_count || 0).toLocaleString();
-                    const bumpText = s.time_ago ? `🔥 ${s.time_ago}` : `🔥 Reciente`;
+                    const promoText = s.time_ago ? `🔥 ${escapeHtml(s.time_ago)}` : `🔥 Reciente`;
 
                     return `
                         <div class="server-card glass">
                             <div>
                                 <div class="card-top">
-                                    <span class="cat-tag"><i class="fas fa-folder"></i> ${s.category || 'Comunidad'}</span>
-                                    <span class="bump-badge">${bumpText}</span>
+                                    <span class="cat-tag"><i class="fas fa-folder"></i> ${escapeHtml(s.category || 'Comunidad')}</span>
+                                    <span class="bump-badge">${promoText}</span>
                                 </div>
                                 <div class="server-header">
-                                    <img src="${s.icon_url}" class="server-icon" alt="${s.name}" onerror="this.src='https://davito.es/media/dabot.png'">
+                                    <img src="${safeUrl(s.icon_url, 'https://davito.es/media/dabot.png')}" class="server-icon" alt="${escapeHtml(s.name)}" data-onerror="this.src='https://davito.es/media/dabot.png'">
                                     <div style="min-width:0;flex:1">
-                                        <h3 class="server-name" title="${s.name}">${s.name}</h3>
+                                        <h3 class="server-name" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</h3>
                                         <div class="server-stats">
                                             <span><i class="fas fa-users"></i> ${memberCount}</span>
-                                            <span><i class="fas fa-rocket"></i> ${s.bump_count || 1} bumps</span>
+                                            <span><i class="fas fa-rocket"></i> ${Number(s.bump_count) || 1} promos</span>
                                         </div>
                                     </div>
                                 </div>
-                                <p class="server-desc">${s.description || 'Comunidad en Discord gestionada con Dabot.'}</p>
+                                <p class="server-desc">${escapeHtml(s.description || 'Comunidad en Discord gestionada con Dabot.')}</p>
                                 ${tagsHtml ? `<div class="tags-wrap">${tagsHtml}</div>` : ''}
                             </div>
                             <div>
-                                <a href="${s.invite_url}" target="_blank" rel="noopener" class="btn btn-discord btn-block">
+                                <a href="${safeUrl(s.invite_url)}" target="_blank" rel="noopener" class="btn btn-discord btn-block">
                                     <i class="fab fa-discord"></i> Unirse al servidor
                                 </a>
                             </div>
@@ -385,6 +410,15 @@
         }
 
         document.addEventListener("DOMContentLoaded", loadServers);
+    </script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').then(reg => {
+                    reg.update();
+                }).catch(err => console.log('SW reg error:', err));
+            });
+        }
     </script>
     <script src="/static/js/i18n.js?v=5.7"></script>
     <script src="/static/js/cookies.js?v=2"></script>

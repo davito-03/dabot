@@ -1,3 +1,4 @@
+from typing import Optional
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageFilter
 import io
 import aiohttp
@@ -673,3 +674,85 @@ def _create_activity_chart_sync(data_points, title):
 
 async def create_activity_chart(data_points, title):
     return await asyncio.to_thread(_create_activity_chart_sync, data_points, title)
+
+
+def _create_birthday_card_sync(avatar_bytes: Optional[bytes], display_name: str, age: Optional[int] = None) -> io.BytesIO:
+    target_size = (900, 380)
+    img = Image.new("RGBA", target_size, (25, 20, 45, 255))
+    draw = ImageDraw.Draw(img)
+
+    for x in range(target_size[0]):
+        ratio = x / (target_size[0] - 1)
+        r = int(35 + (130 - 35) * ratio)
+        g = int(20 + (35 - 20) * ratio)
+        b = int(60 + (95 - 60) * (1 - ratio))
+        draw.line([(x, 0), (x, target_size[1])], fill=(r, g, b, 255))
+
+    import random
+    rng = random.Random(42)
+    confetti_colors = [(255, 215, 0, 180), (255, 105, 180, 180), (0, 230, 255, 180), (144, 238, 144, 180), (255, 255, 255, 160)]
+    for _ in range(50):
+        cx = rng.randint(20, target_size[0] - 20)
+        cy = rng.randint(20, target_size[1] - 20)
+        c_rad = rng.randint(3, 8)
+        c_col = rng.choice(confetti_colors)
+        draw.ellipse([cx - c_rad, cy - c_rad, cx + c_rad, cy + c_rad], fill=c_col)
+
+    glass = Image.new("RGBA", target_size, (0, 0, 0, 0))
+    g_draw = ImageDraw.Draw(glass)
+    margin = 25
+    draw_rounded_rect(g_draw, (margin, margin, target_size[0] - margin, target_size[1] - margin), radius=25, fill=(15, 12, 28, 150), outline=(255, 215, 0, 100), width=2)
+    img = Image.alpha_composite(img, glass)
+    draw = ImageDraw.Draw(img)
+
+    av_size = 190
+    av_x = 65
+    av_y = (target_size[1] - av_size) // 2
+    if avatar_bytes:
+        try:
+            av_img = Image.open(io.BytesIO(avatar_bytes)).convert("RGBA")
+            av_circ = circular_avatar(av_img, (av_size, av_size))
+            ring = Image.new("RGBA", (av_size + 16, av_size + 16), (0, 0, 0, 0))
+            r_draw = ImageDraw.Draw(ring)
+            r_draw.ellipse((0, 0, av_size + 15, av_size + 15), outline=(255, 215, 0, 240), width=5)
+            r_draw.ellipse((3, 3, av_size + 12, av_size + 12), outline=(255, 255, 255, 120), width=2)
+            img.paste(ring, (av_x - 8, av_y - 8), ring)
+            img.paste(av_circ, (av_x, av_y), av_circ)
+        except Exception:
+            pass
+
+    text_x = av_x + av_size + 50
+    heading_font = get_font(38)
+    name_font = get_font(34)
+    sub_font = get_font(22)
+    sub2_font = get_font(18)
+
+    draw.text((text_x, 75), "¡FELIZ CUMPLEAÑOS!", fill=(255, 215, 0, 255), font=heading_font)
+    clean_name = display_name[:24]
+    draw.text((text_x, 130), clean_name, fill=(255, 255, 255, 255), font=name_font)
+
+    if age:
+        age_text = f"🎉 ¡Celebrando sus {age} años a lo grande!"
+    else:
+        age_text = "🎉 ¡Que pases un día extraordinario!"
+    draw.text((text_x, 195), age_text, fill=(240, 240, 250, 240), font=sub_font)
+    draw.text((text_x, 240), "✨ Toda la comunidad te desea lo mejor hoy y siempre ✨", fill=(190, 190, 215, 200), font=sub2_font)
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+
+async def create_birthday_card(avatar_url: Optional[str], display_name: str, age: Optional[int] = None) -> io.BytesIO:
+    avatar_bytes = None
+    if avatar_url and _safe_remote_url(avatar_url):
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(avatar_url, timeout=aiohttp.ClientTimeout(total=5)) as resp:
+                    if resp.status == 200:
+                        avatar_bytes = await _read_limited(resp, 3 * 1024 * 1024)
+        except Exception:
+            avatar_bytes = None
+    return await asyncio.to_thread(_create_birthday_card_sync, avatar_bytes, display_name, age)
+

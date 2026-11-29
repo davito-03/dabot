@@ -193,8 +193,27 @@ class BotFeedback(commands.Cog):
                 pass
         return True, ""
 
-    @commands.hybrid_command(name="sugerir", description="Envía una sugerencia o mejora para Dabot (owners y admins).")
+    # /sugerencia dabot (ideas para Dabot) y /sugerencia servidor (canal de sugerencias
+    # del servidor). Antes /sugerir y /suggest; los prefijos !sugerir y !suggest siguen.
+    sugerencia = app_commands.Group(name="sugerencia", description="Envía sugerencias al servidor o al creador de Dabot.")
+
+    @sugerencia.command(name="dabot", description="Envía una idea o mejora para Dabot (owners y admins).")
     @app_commands.describe(texto="Tu idea o mejora para Dabot")
+    async def slash_sugerencia_dabot(self, interaction: discord.Interaction, texto: str):
+        ctx = await commands.Context.from_interaction(interaction)
+        await self.sugerir(ctx, texto=texto)
+
+    @sugerencia.command(name="servidor", description="Envía una sugerencia al canal de sugerencias de este servidor.")
+    @app_commands.describe(texto="Tu sugerencia para el servidor")
+    async def slash_sugerencia_servidor(self, interaction: discord.Interaction, texto: str):
+        cog = self.bot.get_cog("Suggestions")
+        if cog is None:
+            await interaction.response.send_message("❌ Las sugerencias del servidor no están disponibles ahora mismo.", ephemeral=True)
+            return
+        ctx = await commands.Context.from_interaction(interaction)
+        await cog.suggest(ctx, suggestion=texto)
+
+    @commands.command(name="sugerir", description="Envía una sugerencia o mejora para Dabot (owners y admins).")
     async def sugerir(self, ctx: commands.Context, *, texto: str):
         if not ctx.guild:
             await ctx.send("Usa este comando dentro de un servidor donde seas owner o administrador.")

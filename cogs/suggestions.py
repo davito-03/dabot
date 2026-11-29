@@ -6,7 +6,8 @@ class Suggestions(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
     
-    @commands.hybrid_command(name="suggest", description="Submit a suggestion.")
+    # Prefijo: !suggest. Slash: /sugerencia servidor (cogs/bot_feedback.py).
+    @commands.command(name="suggest", description="Submit a suggestion.")
     async def suggest(self, ctx, *, suggestion: str):
         """
         Submit a suggestion to the configured suggestions channel.

@@ -2,7 +2,6 @@ import discord
 from discord.ext import commands, tasks
 from discord import app_commands
 import logging
-import asyncio
 from datetime import datetime, timedelta
 import re
 from deep_translator import GoogleTranslator

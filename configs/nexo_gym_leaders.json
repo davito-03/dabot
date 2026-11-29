@@ -1,0 +1,1610 @@
+[
+  {
+    "id": "brock",
+    "name": "Brock",
+    "region": "kanto",
+    "order": 1,
+    "badgeId": "kanto_roca",
+    "rewardCoins": 2500,
+    "rewardExp": 300,
+    "team": [
+      {
+        "species": "geodude",
+        "level": 13
+      },
+      {
+        "species": "graveler",
+        "level": 14
+      },
+      {
+        "species": "rhyhorn",
+        "level": 14
+      },
+      {
+        "species": "kabuto",
+        "level": 15
+      },
+      {
+        "species": "omanyte",
+        "level": 15
+      },
+      {
+        "species": "onix",
+        "level": 16
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Pedro",
+        "team": [
+          {
+            "species": "geodude",
+            "level": 11
+          },
+          {
+            "species": "onix",
+            "level": 12
+          }
+        ]
+      },
+      {
+        "name": "Marcos",
+        "team": [
+          {
+            "species": "geodude",
+            "level": 12
+          },
+          {
+            "species": "graveler",
+            "level": 13
+          },
+          {
+            "species": "rhyhorn",
+            "level": 13
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "misty",
+    "name": "Misty",
+    "region": "kanto",
+    "order": 2,
+    "badgeId": "kanto_cascada",
+    "rewardCoins": 3500,
+    "rewardExp": 400,
+    "team": [
+      {
+        "species": "psyduck",
+        "level": 18
+      },
+      {
+        "species": "golduck",
+        "level": 19
+      },
+      {
+        "species": "corsola",
+        "level": 19
+      },
+      {
+        "species": "vaporeon",
+        "level": 20
+      },
+      {
+        "species": "lapras",
+        "level": 20
+      },
+      {
+        "species": "starmie",
+        "level": 21
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Clara",
+        "team": [
+          {
+            "species": "psyduck",
+            "level": 16
+          },
+          {
+            "species": "golduck",
+            "level": 17
+          }
+        ]
+      },
+      {
+        "name": "Bruno",
+        "team": [
+          {
+            "species": "psyduck",
+            "level": 17
+          },
+          {
+            "species": "corsola",
+            "level": 18
+          },
+          {
+            "species": "starmie",
+            "level": 18
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lt_surge",
+    "name": "Lt. Surge",
+    "region": "kanto",
+    "order": 3,
+    "badgeId": "kanto_trueno",
+    "rewardCoins": 4500,
+    "rewardExp": 500,
+    "team": [
+      {
+        "species": "voltorb",
+        "level": 23
+      },
+      {
+        "species": "electrode",
+        "level": 24
+      },
+      {
+        "species": "magnemite",
+        "level": 24
+      },
+      {
+        "species": "magneton",
+        "level": 25
+      },
+      {
+        "species": "electabuzz",
+        "level": 25
+      },
+      {
+        "species": "raichu",
+        "level": 26
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Lucas",
+        "team": [
+          {
+            "species": "magnemite",
+            "level": 21
+          },
+          {
+            "species": "voltorb",
+            "level": 22
+          }
+        ]
+      },
+      {
+        "name": "Jackson",
+        "team": [
+          {
+            "species": "voltorb",
+            "level": 22
+          },
+          {
+            "species": "magneton",
+            "level": 23
+          },
+          {
+            "species": "raichu",
+            "level": 23
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "erika",
+    "name": "Erika",
+    "region": "kanto",
+    "order": 4,
+    "badgeId": "kanto_arcoiris",
+    "rewardCoins": 5500,
+    "rewardExp": 600,
+    "team": [
+      {
+        "species": "tangela",
+        "level": 28
+      },
+      {
+        "species": "weepinbell",
+        "level": 29
+      },
+      {
+        "species": "victreebel",
+        "level": 30
+      },
+      {
+        "species": "gloom",
+        "level": 30
+      },
+      {
+        "species": "bellossom",
+        "level": 31
+      },
+      {
+        "species": "vileplume",
+        "level": 32
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Flora",
+        "team": [
+          {
+            "species": "tangela",
+            "level": 26
+          },
+          {
+            "species": "gloom",
+            "level": 27
+          }
+        ]
+      },
+      {
+        "name": "Tamara",
+        "team": [
+          {
+            "species": "weepinbell",
+            "level": 27
+          },
+          {
+            "species": "gloom",
+            "level": 28
+          },
+          {
+            "species": "bellossom",
+            "level": 29
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "koga",
+    "name": "Koga",
+    "region": "kanto",
+    "order": 5,
+    "badgeId": "kanto_alma",
+    "rewardCoins": 7000,
+    "rewardExp": 750,
+    "team": [
+      {
+        "species": "koffing",
+        "level": 34
+      },
+      {
+        "species": "muk",
+        "level": 35
+      },
+      {
+        "species": "venomoth",
+        "level": 36
+      },
+      {
+        "species": "ariados",
+        "level": 36
+      },
+      {
+        "species": "crobat",
+        "level": 37
+      },
+      {
+        "species": "weezing",
+        "level": 38
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Nate",
+        "team": [
+          {
+            "species": "koffing",
+            "level": 32
+          },
+          {
+            "species": "muk",
+            "level": 33
+          }
+        ]
+      },
+      {
+        "name": "Kenshin",
+        "team": [
+          {
+            "species": "koffing",
+            "level": 33
+          },
+          {
+            "species": "venomoth",
+            "level": 34
+          },
+          {
+            "species": "crobat",
+            "level": 35
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sabrina",
+    "name": "Sabrina",
+    "region": "kanto",
+    "order": 6,
+    "badgeId": "kanto_pantano",
+    "rewardCoins": 8500,
+    "rewardExp": 900,
+    "team": [
+      {
+        "species": "abra",
+        "level": 40
+      },
+      {
+        "species": "kadabra",
+        "level": 41
+      },
+      {
+        "species": "mr_mime",
+        "level": 41
+      },
+      {
+        "species": "hypno",
+        "level": 42
+      },
+      {
+        "species": "espeon",
+        "level": 43
+      },
+      {
+        "species": "alakazam",
+        "level": 44
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Johan",
+        "team": [
+          {
+            "species": "abra",
+            "level": 38
+          },
+          {
+            "species": "kadabra",
+            "level": 39
+          }
+        ]
+      },
+      {
+        "name": "Diana",
+        "team": [
+          {
+            "species": "kadabra",
+            "level": 39
+          },
+          {
+            "species": "mr_mime",
+            "level": 40
+          },
+          {
+            "species": "hypno",
+            "level": 41
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "blaine",
+    "name": "Blaine",
+    "region": "kanto",
+    "order": 7,
+    "badgeId": "kanto_volcan",
+    "rewardCoins": 10500,
+    "rewardExp": 1100,
+    "team": [
+      {
+        "species": "growlithe",
+        "level": 46
+      },
+      {
+        "species": "ponyta",
+        "level": 46
+      },
+      {
+        "species": "rapidash",
+        "level": 47
+      },
+      {
+        "species": "magmar",
+        "level": 48
+      },
+      {
+        "species": "ninetales",
+        "level": 49
+      },
+      {
+        "species": "arcanine",
+        "level": 50
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Leo",
+        "team": [
+          {
+            "species": "growlithe",
+            "level": 43
+          },
+          {
+            "species": "ponyta",
+            "level": 44
+          }
+        ]
+      },
+      {
+        "name": "Flynn",
+        "team": [
+          {
+            "species": "ponyta",
+            "level": 44
+          },
+          {
+            "species": "rapidash",
+            "level": 45
+          },
+          {
+            "species": "magmar",
+            "level": 46
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "giovanni",
+    "name": "Giovanni",
+    "region": "kanto",
+    "order": 8,
+    "badgeId": "kanto_tierra",
+    "rewardCoins": 14000,
+    "rewardExp": 1400,
+    "team": [
+      {
+        "species": "dugtrio",
+        "level": 52
+      },
+      {
+        "species": "nidoqueen",
+        "level": 53
+      },
+      {
+        "species": "nidoking",
+        "level": 54
+      },
+      {
+        "species": "rhyhorn",
+        "level": 54
+      },
+      {
+        "species": "persian",
+        "level": 55
+      },
+      {
+        "species": "rhydon",
+        "level": 56
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Grunt",
+        "team": [
+          {
+            "species": "dugtrio",
+            "level": 49
+          },
+          {
+            "species": "rhyhorn",
+            "level": 50
+          }
+        ]
+      },
+      {
+        "name": "Petrel",
+        "team": [
+          {
+            "species": "rhyhorn",
+            "level": 50
+          },
+          {
+            "species": "nidoqueen",
+            "level": 51
+          },
+          {
+            "species": "persian",
+            "level": 52
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "falkner",
+    "name": "Pegaso",
+    "region": "johto",
+    "order": 1,
+    "badgeId": "johto_cefiros",
+    "rewardCoins": 2500,
+    "rewardExp": 300,
+    "team": [
+      {
+        "species": "pidgey",
+        "level": 13
+      },
+      {
+        "species": "pidgeotto",
+        "level": 14
+      },
+      {
+        "species": "hoothoot",
+        "level": 15
+      },
+      {
+        "species": "noctowl",
+        "level": 15
+      },
+      {
+        "species": "dodrio",
+        "level": 16
+      },
+      {
+        "species": "pidgeot",
+        "level": 17
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Tony",
+        "team": [
+          {
+            "species": "pidgey",
+            "level": 11
+          },
+          {
+            "species": "hoothoot",
+            "level": 12
+          }
+        ]
+      },
+      {
+        "name": "Elías",
+        "team": [
+          {
+            "species": "pidgey",
+            "level": 12
+          },
+          {
+            "species": "pidgeotto",
+            "level": 13
+          },
+          {
+            "species": "dodrio",
+            "level": 14
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bugsy",
+    "name": "Antón",
+    "region": "johto",
+    "order": 2,
+    "badgeId": "johto_colmena",
+    "rewardCoins": 3500,
+    "rewardExp": 400,
+    "team": [
+      {
+        "species": "spinarak",
+        "level": 18
+      },
+      {
+        "species": "metapod",
+        "level": 19
+      },
+      {
+        "species": "kakuna",
+        "level": 19
+      },
+      {
+        "species": "butterfree",
+        "level": 20
+      },
+      {
+        "species": "beedrill",
+        "level": 20
+      },
+      {
+        "species": "scyther",
+        "level": 22
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Benny",
+        "team": [
+          {
+            "species": "spinarak",
+            "level": 16
+          },
+          {
+            "species": "metapod",
+            "level": 17
+          }
+        ]
+      },
+      {
+        "name": "Sam",
+        "team": [
+          {
+            "species": "kakuna",
+            "level": 17
+          },
+          {
+            "species": "butterfree",
+            "level": 18
+          },
+          {
+            "species": "beedrill",
+            "level": 19
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "whitney",
+    "name": "Blanca",
+    "region": "johto",
+    "order": 3,
+    "badgeId": "johto_planicie",
+    "rewardCoins": 4500,
+    "rewardExp": 500,
+    "team": [
+      {
+        "species": "clefairy",
+        "level": 23
+      },
+      {
+        "species": "jigglypuff",
+        "level": 24
+      },
+      {
+        "species": "wigglytuff",
+        "level": 24
+      },
+      {
+        "species": "snubbull",
+        "level": 25
+      },
+      {
+        "species": "granbull",
+        "level": 26
+      },
+      {
+        "species": "miltank",
+        "level": 27
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Cathy",
+        "team": [
+          {
+            "species": "clefairy",
+            "level": 21
+          },
+          {
+            "species": "snubbull",
+            "level": 22
+          }
+        ]
+      },
+      {
+        "name": "Maya",
+        "team": [
+          {
+            "species": "jigglypuff",
+            "level": 22
+          },
+          {
+            "species": "wigglytuff",
+            "level": 23
+          },
+          {
+            "species": "granbull",
+            "level": 24
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "morty",
+    "name": "Morti",
+    "region": "johto",
+    "order": 4,
+    "badgeId": "johto_niebla",
+    "rewardCoins": 5500,
+    "rewardExp": 600,
+    "team": [
+      {
+        "species": "gastly",
+        "level": 29
+      },
+      {
+        "species": "haunter",
+        "level": 30
+      },
+      {
+        "species": "misdreavus",
+        "level": 31
+      },
+      {
+        "species": "dusclops",
+        "level": 31
+      },
+      {
+        "species": "sableye",
+        "level": 32
+      },
+      {
+        "species": "gengar",
+        "level": 33
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Martha",
+        "team": [
+          {
+            "species": "gastly",
+            "level": 27
+          },
+          {
+            "species": "haunter",
+            "level": 28
+          }
+        ]
+      },
+      {
+        "name": "Damian",
+        "team": [
+          {
+            "species": "haunter",
+            "level": 28
+          },
+          {
+            "species": "misdreavus",
+            "level": 29
+          },
+          {
+            "species": "dusclops",
+            "level": 30
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chuck",
+    "name": "Aníbal",
+    "region": "johto",
+    "order": 5,
+    "badgeId": "johto_tormenta",
+    "rewardCoins": 7000,
+    "rewardExp": 750,
+    "team": [
+      {
+        "species": "primeape",
+        "level": 35
+      },
+      {
+        "species": "hitmonlee",
+        "level": 36
+      },
+      {
+        "species": "hitmonchan",
+        "level": 36
+      },
+      {
+        "species": "heracross",
+        "level": 37
+      },
+      {
+        "species": "machoke",
+        "level": 38
+      },
+      {
+        "species": "poliwrath",
+        "level": 39
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Chen",
+        "team": [
+          {
+            "species": "primeape",
+            "level": 33
+          },
+          {
+            "species": "hitmonlee",
+            "level": 34
+          }
+        ]
+      },
+      {
+        "name": "Ryu",
+        "team": [
+          {
+            "species": "hitmonchan",
+            "level": 34
+          },
+          {
+            "species": "heracross",
+            "level": 35
+          },
+          {
+            "species": "machoke",
+            "level": 36
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "jasmine",
+    "name": "Yasmina",
+    "region": "johto",
+    "order": 6,
+    "badgeId": "johto_mineral",
+    "rewardCoins": 8500,
+    "rewardExp": 900,
+    "team": [
+      {
+        "species": "magnemite",
+        "level": 41
+      },
+      {
+        "species": "magneton",
+        "level": 42
+      },
+      {
+        "species": "skarmory",
+        "level": 42
+      },
+      {
+        "species": "forretress",
+        "level": 43
+      },
+      {
+        "species": "mawile",
+        "level": 44
+      },
+      {
+        "species": "steelix",
+        "level": 45
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Eric",
+        "team": [
+          {
+            "species": "magnemite",
+            "level": 39
+          },
+          {
+            "species": "magneton",
+            "level": 40
+          }
+        ]
+      },
+      {
+        "name": "Axel",
+        "team": [
+          {
+            "species": "skarmory",
+            "level": 40
+          },
+          {
+            "species": "forretress",
+            "level": 41
+          },
+          {
+            "species": "mawile",
+            "level": 42
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pryce",
+    "name": "Fredo",
+    "region": "johto",
+    "order": 7,
+    "badgeId": "johto_glaciar",
+    "rewardCoins": 10500,
+    "rewardExp": 1100,
+    "team": [
+      {
+        "species": "seel",
+        "level": 47
+      },
+      {
+        "species": "dewgong",
+        "level": 48
+      },
+      {
+        "species": "cloyster",
+        "level": 48
+      },
+      {
+        "species": "jynx",
+        "level": 49
+      },
+      {
+        "species": "lapras",
+        "level": 50
+      },
+      {
+        "species": "piloswine",
+        "level": 51
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Douglas",
+        "team": [
+          {
+            "species": "seel",
+            "level": 44
+          },
+          {
+            "species": "dewgong",
+            "level": 45
+          }
+        ]
+      },
+      {
+        "name": "Kurt",
+        "team": [
+          {
+            "species": "cloyster",
+            "level": 45
+          },
+          {
+            "species": "jynx",
+            "level": 46
+          },
+          {
+            "species": "lapras",
+            "level": 47
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clair",
+    "name": "Débora",
+    "region": "johto",
+    "order": 8,
+    "badgeId": "johto_dragon",
+    "rewardCoins": 14000,
+    "rewardExp": 1400,
+    "team": [
+      {
+        "species": "dratini",
+        "level": 53
+      },
+      {
+        "species": "dragonair",
+        "level": 54
+      },
+      {
+        "species": "gyarados",
+        "level": 55
+      },
+      {
+        "species": "altaria",
+        "level": 55
+      },
+      {
+        "species": "ampharos",
+        "level": 56
+      },
+      {
+        "species": "kingdra",
+        "level": 57
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Drake",
+        "team": [
+          {
+            "species": "dratini",
+            "level": 50
+          },
+          {
+            "species": "dragonair",
+            "level": 51
+          }
+        ]
+      },
+      {
+        "name": "Lance Jr.",
+        "team": [
+          {
+            "species": "dragonair",
+            "level": 51
+          },
+          {
+            "species": "gyarados",
+            "level": 52
+          },
+          {
+            "species": "altaria",
+            "level": 53
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "roxanne",
+    "name": "Petra",
+    "region": "hoenn",
+    "order": 1,
+    "badgeId": "hoenn_piedra",
+    "rewardCoins": 2500,
+    "rewardExp": 300,
+    "team": [
+      {
+        "species": "geodude",
+        "level": 14
+      },
+      {
+        "species": "graveler",
+        "level": 15
+      },
+      {
+        "species": "corsola",
+        "level": 15
+      },
+      {
+        "species": "lileep",
+        "level": 16
+      },
+      {
+        "species": "anorith",
+        "level": 16
+      },
+      {
+        "species": "nosepass",
+        "level": 18
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Tommy",
+        "team": [
+          {
+            "species": "geodude",
+            "level": 12
+          },
+          {
+            "species": "corsola",
+            "level": 13
+          }
+        ]
+      },
+      {
+        "name": "Clark",
+        "team": [
+          {
+            "species": "graveler",
+            "level": 13
+          },
+          {
+            "species": "lileep",
+            "level": 14
+          },
+          {
+            "species": "anorith",
+            "level": 14
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "brawly",
+    "name": "Marcial",
+    "region": "hoenn",
+    "order": 2,
+    "badgeId": "hoenn_puno",
+    "rewardCoins": 3500,
+    "rewardExp": 400,
+    "team": [
+      {
+        "species": "machop",
+        "level": 19
+      },
+      {
+        "species": "meditite",
+        "level": 20
+      },
+      {
+        "species": "heracross",
+        "level": 20
+      },
+      {
+        "species": "hitmontop",
+        "level": 21
+      },
+      {
+        "species": "breloom",
+        "level": 22
+      },
+      {
+        "species": "hariyama",
+        "level": 23
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Kai",
+        "team": [
+          {
+            "species": "machop",
+            "level": 17
+          },
+          {
+            "species": "meditite",
+            "level": 18
+          }
+        ]
+      },
+      {
+        "name": "Laura",
+        "team": [
+          {
+            "species": "heracross",
+            "level": 18
+          },
+          {
+            "species": "hitmontop",
+            "level": 19
+          },
+          {
+            "species": "breloom",
+            "level": 20
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wattson",
+    "name": "Erico",
+    "region": "hoenn",
+    "order": 3,
+    "badgeId": "hoenn_dinamo",
+    "rewardCoins": 4500,
+    "rewardExp": 500,
+    "team": [
+      {
+        "species": "voltorb",
+        "level": 24
+      },
+      {
+        "species": "electrike",
+        "level": 25
+      },
+      {
+        "species": "magneton",
+        "level": 26
+      },
+      {
+        "species": "raichu",
+        "level": 26
+      },
+      {
+        "species": "ampharos",
+        "level": 27
+      },
+      {
+        "species": "manectric",
+        "level": 28
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Bob",
+        "team": [
+          {
+            "species": "voltorb",
+            "level": 22
+          },
+          {
+            "species": "electrike",
+            "level": 23
+          }
+        ]
+      },
+      {
+        "name": "Rick",
+        "team": [
+          {
+            "species": "electrike",
+            "level": 23
+          },
+          {
+            "species": "magneton",
+            "level": 24
+          },
+          {
+            "species": "raichu",
+            "level": 25
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "flannery",
+    "name": "Candela",
+    "region": "hoenn",
+    "order": 4,
+    "badgeId": "hoenn_calor",
+    "rewardCoins": 5500,
+    "rewardExp": 600,
+    "team": [
+      {
+        "species": "magcargo",
+        "level": 30
+      },
+      {
+        "species": "slugma",
+        "level": 31
+      },
+      {
+        "species": "numel",
+        "level": 31
+      },
+      {
+        "species": "camerupt",
+        "level": 32
+      },
+      {
+        "species": "houndoom",
+        "level": 33
+      },
+      {
+        "species": "torkoal",
+        "level": 34
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Cole",
+        "team": [
+          {
+            "species": "slugma",
+            "level": 28
+          },
+          {
+            "species": "numel",
+            "level": 29
+          }
+        ]
+      },
+      {
+        "name": "Gloria",
+        "team": [
+          {
+            "species": "magcargo",
+            "level": 29
+          },
+          {
+            "species": "camerupt",
+            "level": 30
+          },
+          {
+            "species": "houndoom",
+            "level": 31
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "norman",
+    "name": "Norman",
+    "region": "hoenn",
+    "order": 5,
+    "badgeId": "hoenn_equilibrio",
+    "rewardCoins": 7000,
+    "rewardExp": 750,
+    "team": [
+      {
+        "species": "spinda",
+        "level": 36
+      },
+      {
+        "species": "vigoroth",
+        "level": 37
+      },
+      {
+        "species": "kecleon",
+        "level": 37
+      },
+      {
+        "species": "linoone",
+        "level": 38
+      },
+      {
+        "species": "kangaskhan",
+        "level": 39
+      },
+      {
+        "species": "slaking",
+        "level": 40
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Ken",
+        "team": [
+          {
+            "species": "spinda",
+            "level": 34
+          },
+          {
+            "species": "vigoroth",
+            "level": 35
+          }
+        ]
+      },
+      {
+        "name": "Luke",
+        "team": [
+          {
+            "species": "kecleon",
+            "level": 35
+          },
+          {
+            "species": "linoone",
+            "level": 36
+          },
+          {
+            "species": "kangaskhan",
+            "level": 37
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "winona",
+    "name": "Alana",
+    "region": "hoenn",
+    "order": 6,
+    "badgeId": "hoenn_pluma",
+    "rewardCoins": 8500,
+    "rewardExp": 900,
+    "team": [
+      {
+        "species": "swablu",
+        "level": 42
+      },
+      {
+        "species": "tropius",
+        "level": 43
+      },
+      {
+        "species": "pelipper",
+        "level": 43
+      },
+      {
+        "species": "skarmory",
+        "level": 44
+      },
+      {
+        "species": "dodrio",
+        "level": 45
+      },
+      {
+        "species": "altaria",
+        "level": 46
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Félix",
+        "team": [
+          {
+            "species": "swablu",
+            "level": 40
+          },
+          {
+            "species": "pelipper",
+            "level": 41
+          }
+        ]
+      },
+      {
+        "name": "Gale",
+        "team": [
+          {
+            "species": "tropius",
+            "level": 41
+          },
+          {
+            "species": "skarmory",
+            "level": 42
+          },
+          {
+            "species": "dodrio",
+            "level": 43
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tate_liza",
+    "name": "Vito y Leti",
+    "region": "hoenn",
+    "order": 7,
+    "badgeId": "hoenn_mente",
+    "rewardCoins": 10500,
+    "rewardExp": 1100,
+    "team": [
+      {
+        "species": "xatu",
+        "level": 48
+      },
+      {
+        "species": "claydol",
+        "level": 49
+      },
+      {
+        "species": "chimecho",
+        "level": 49
+      },
+      {
+        "species": "grumpig",
+        "level": 50
+      },
+      {
+        "species": "lunatone",
+        "level": 51
+      },
+      {
+        "species": "solrock",
+        "level": 52
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Cosmo",
+        "team": [
+          {
+            "species": "xatu",
+            "level": 46
+          },
+          {
+            "species": "chimecho",
+            "level": 47
+          }
+        ]
+      },
+      {
+        "name": "Stella",
+        "team": [
+          {
+            "species": "claydol",
+            "level": 47
+          },
+          {
+            "species": "grumpig",
+            "level": 48
+          },
+          {
+            "species": "lunatone",
+            "level": 49
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wallace",
+    "name": "Plubio",
+    "region": "hoenn",
+    "order": 8,
+    "badgeId": "hoenn_lluvia",
+    "rewardCoins": 15000,
+    "rewardExp": 1500,
+    "team": [
+      {
+        "species": "luvdisc",
+        "level": 56
+      },
+      {
+        "species": "whiscash",
+        "level": 57
+      },
+      {
+        "species": "sealeo",
+        "level": 57
+      },
+      {
+        "species": "walrein",
+        "level": 58
+      },
+      {
+        "species": "tentacruel",
+        "level": 59
+      },
+      {
+        "species": "milotic",
+        "level": 60
+      }
+    ],
+    "trainers": [
+      {
+        "name": "Dorian",
+        "team": [
+          {
+            "species": "luvdisc",
+            "level": 54
+          },
+          {
+            "species": "whiscash",
+            "level": 55
+          }
+        ]
+      },
+      {
+        "name": "Marina",
+        "team": [
+          {
+            "species": "sealeo",
+            "level": 55
+          },
+          {
+            "species": "walrein",
+            "level": 56
+          },
+          {
+            "species": "tentacruel",
+            "level": 57
+          }
+        ]
+      }
+    ]
+  }
+]

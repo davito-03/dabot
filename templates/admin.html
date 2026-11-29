@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <script src="/static/js/error-reporter.js?v=1"></script>
+    <script src="/static/js/actions.js?v=1"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administración Global — Dabot</title>
+    <link rel="icon" href="https://davito.es/media/dabot.png">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <meta http-equiv="Cache-Control" content="no-store">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="/static/css/style.css?v=8.0">
+    <style>
+        .admin-stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .admin-nav-header {
+            padding: 12px 14px;
+            margin-bottom: 12px;
+            border-radius: 12px;
+            background: rgba(251, 191, 36, 0.08);
+            border: 1px solid rgba(251, 191, 36, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="ambient"></div>
+    <div class="app" id="app">
+        <!-- ADMIN SIDEBAR -->
+        <aside class="sidebar glass" id="sidebar">
+            <a class="brand" href="/dashboard" style="margin: 4px 8px 18px;">
+                <img src="/static/img/dabot.png" alt=""> Dabot
+            </a>
+
+            <div class="admin-nav-header">
+                <i class="fas fa-crown" style="color:var(--gold,#fbbf24);font-size:1.1rem;"></i>
+                <div style="min-width:0;">
+                    <div style="font-weight:700;font-size:0.88rem;color:var(--gold,#fbbf24);">Super Owner</div>
+                    <div style="font-size:0.75rem;color:var(--muted);">Control Central</div>
+                </div>
+            </div>
+
+            <div class="nav-section-title">NAVEGACIÓN</div>
+            <a class="nav-btn" href="/dashboard"><i class="fas fa-arrow-left"></i> <span>Volver a Dashboard</span></a>
+            <a class="nav-btn" href="/cuenta"><i class="fas fa-user-gear"></i> <span>Mi Cuenta</span></a>
+
+            <div class="nav-section-title">ADMINISTRACIÓN</div>
+            <a class="nav-btn active" href="#section-diagnostics"><i class="fas fa-gauge-high" style="color:#38bdf8"></i> <span>Diagnósticos & CPU</span></a>
+            <a class="nav-btn" href="#section-logs"><i class="fas fa-terminal" style="color:#4ade80"></i> <span>Logs en Vivo</span></a>
+            <a class="nav-btn" href="#section-console"><i class="fas fa-comments" style="color:#a855f7"></i> <span>Consola en Vivo</span></a>
+            <a class="nav-btn" href="#section-announcements"><i class="fas fa-bullhorn" style="color:#f59e0b"></i> <span>Anuncios Globales</span></a>
+            <a class="nav-btn" href="#section-alts"><i class="fas fa-fingerprint" style="color:#ec4899"></i> <span>Multicuentas Global</span></a>
+            <a class="nav-btn" href="#section-verifications"><i class="fas fa-user-shield" style="color:#34d399"></i> <span>Verificaciones</span></a>
+            <a class="nav-btn" href="#section-privacy"><i class="fas fa-shield-halved" style="color:#60a5fa"></i> <span>RGPD & Privacidad</span></a>
+            <a class="nav-btn" href="#section-licenses"><i class="fas fa-key" style="color:#fbbf24"></i> <span>Licencias & Servidores</span></a>
+
+            <div class="sidebar-foot">
+                <a class="nav-btn" href="/logout"><i class="fas fa-right-from-bracket"></i> <span>Cerrar sesión</span></a>
+            </div>
+        </aside>
+
+        <!-- MAIN ADMIN CONTENT -->
+        <div class="content">
+            <header class="topbar">
+                <div style="display:flex;align-items:center;gap:10px">
+                    <button class="btn btn-ghost btn-sm hamburger" data-onclick="document.getElementById('sidebar').classList.toggle('open')"><i class="fas fa-bars"></i></button>
+                    <div>
+                        <div class="h-title" id="top-title" style="font-size:1.15rem;display:flex;align-items:center;gap:8px;">
+                            <i class="fas fa-shield-cat" style="color:var(--gold,#fbbf24);"></i>
+                            <span>Consola de Administración Global</span>
+                        </div>
+                        <div style="font-size:12px;color:var(--muted)">dabot.davito.es • Modo Superusuario</div>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px">
+                    <button class="btn btn-primary btn-sm" data-onclick="downloadDbBackup()"><i class="fas fa-download"></i> Backup DB</button>
+                    <div class="live-sync-badge" title="Conexión en directo"><span class="pulse-ring"></span> <span class="sync-text">ONLINE</span></div>
+                    <div class="userchip">
+                        <img id="me-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="">
+                        <div>
+                            <div class="name" id="me-name">Super Owner</div>
+                            <div class="role" style="color:var(--gold);font-weight:700;">Owner</div>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="page" style="padding:24px;max-width:1440px;margin:0 auto;">
+                <!-- SECTION: STATS & DIAGNOSTICS -->
+                <section id="section-diagnostics" style="margin-bottom:28px;">
+                    <div class="toolbar" style="margin-bottom:14px;">
+                        <h2 class="h-title" style="font-size:1.2rem;"><i class="fas fa-microchip" style="color:#38bdf8;"></i> Estado del Sistema y Métricas</h2>
+                        <button class="btn btn-secondary btn-sm" data-onclick="loadAdminDiagnostics()"><i class="fas fa-sync-alt"></i> Actualizar</button>
+                    </div>
+                    <div class="admin-stat-grid">
+                        <div class="stat glass"><i class="fas fa-server" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--green)"></i><b id="diag-bot-guilds">—</b><span>Servidores Activos</span></div>
+                        <div class="stat glass" style="position:relative;overflow:hidden">
+                            <i class="fas fa-microchip" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--cyan)"></i>
+                            <b id="diag-sys-cpu">—</b><span>Uso de CPU</span>
+                            <div style="position:absolute;bottom:0;left:0;height:4px;background:rgba(255,255,255,0.1);width:100%"><div id="diag-cpu-bar" style="height:100%;width:0%;background:var(--cyan);transition:width 0.3s"></div></div>
+                        </div>
+                        <div class="stat glass" style="position:relative;overflow:hidden">
+                            <i class="fas fa-memory" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--purple)"></i>
+                            <b id="diag-sys-ram">—</b><span>Uso de RAM</span>
+                            <div style="position:absolute;bottom:0;left:0;height:4px;background:rgba(255,255,255,0.1);width:100%"><div id="diag-ram-bar" style="height:100%;width:0%;background:var(--purple);transition:width 0.3s"></div></div>
+                        </div>
+                        <div class="stat glass"><i class="fas fa-clock" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--warn)"></i><b id="diag-alt-pending">—</b><span>Casos Pendientes</span></div>
+                        <div class="stat glass"><i class="fas fa-fingerprint" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--pink)"></i><b id="diag-alt-sights">—</b><span>Huellas Digitales</span></div>
+                        <div class="stat glass"><i class="fas fa-user-check" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--ok)"></i><b id="diag-verify-people">—</b><span>Verificados Web</span></div>
+                        <div class="stat glass"><i class="fas fa-gem" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--gold)"></i><b id="diag-g-count">—</b><span>Servidores Premium ⭐</span></div>
+                        <div class="stat glass"><i class="fas fa-bolt" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--green)"></i><b id="diag-lvl-count">—</b><span>Registros XP</span></div>
+                    </div>
+                </section>
+
+                <!-- SECTION: LIVE LOGS -->
+                <section id="section-logs" style="margin-bottom:28px;">
+                    <div class="panel glass stack" style="margin-bottom:0">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+                            <div>
+                                <h3 style="margin:0;display:flex;align-items:center;gap:8px">
+                                    <i class="fas fa-terminal" style="color:var(--green)"></i>
+                                    <span>Logs del Sistema en Vivo</span>
+                                    <span id="live-logs-badge" class="badge" style="background:rgba(0,255,136,0.15);color:var(--green);font-size:0.75rem;padding:2px 8px;border-radius:10px">En vivo</span>
+                                </h3>
+                                <p class="sub" style="margin:4px 0 0" id="live-logs-sub">Salida en tiempo real del log actual del bot (sesión activa de producción).</p>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                                <label style="display:flex;align-items:center;gap:6px;font-size:0.85rem;cursor:pointer">
+                                    <input type="checkbox" id="live-logs-auto" checked data-onchange="toggleLiveLogsAuto(this.checked)"> Auto-refresco (5s)
+                                </label>
+                                <select id="live-logs-lines" data-onchange="loadAdminLiveLogs()" style="width:auto;padding:4px 8px;font-size:0.85rem">
+                                    <option value="100">100 líneas</option>
+                                    <option value="200" selected>200 líneas</option>
+                                    <option value="500">500 líneas</option>
+                                </select>
+                                <button class="btn btn-secondary btn-sm" data-onclick="loadAdminLiveLogs()"><i class="fas fa-sync-alt"></i> Refrescar</button>
+                                <button class="btn btn-secondary btn-sm" data-onclick="downloadCurrentLog()"><i class="fas fa-file-download"></i> Descargar</button>
+                            </div>
+                        </div>
+                        <div style="background:#0d1117;border-radius:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 2px 8px rgba(0,0,0,0.5);overflow:hidden;margin-top:10px;">
+                            <div style="background:rgba(255,255,255,0.05);padding:8px 14px;display:flex;gap:6px;border-bottom:1px solid rgba(255,255,255,0.05)">
+                                <div style="width:12px;height:12px;border-radius:50%;background:#ff5f56"></div>
+                                <div style="width:12px;height:12px;border-radius:50%;background:#ffbd2e"></div>
+                                <div style="width:12px;height:12px;border-radius:50%;background:#27c93f"></div>
+                                <span style="font-size:11px;font-family:var(--mono);color:var(--muted);margin-left:8px;">dabot@production: stdout.log</span>
+                            </div>
+                            <div id="live-logs-terminal" style="color:#c9d1d9;font-family:'JetBrains Mono',Consolas,monospace;font-size:0.82rem;line-height:1.45;padding:14px;height:380px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;">Cargando logs del sistema...</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION: LIVE CONSOLE -->
+                <section id="section-console" style="margin-bottom:28px;">
+                    <div class="panel glass stack">
+                        <div>
+                            <h3 style="margin:0"><i class="fas fa-comments" style="color:#a855f7;"></i> Consola en vivo</h3>
+                            <p class="sub" style="margin:6px 0 0">Control exclusivo. Elige un servidor, inspecciona el canal en vivo e interactúa como Dabot.</p>
+                        </div>
+                        <div class="live-console">
+                            <div class="live-side">
+                                <div class="field">
+                                    <label>Servidor</label>
+                                    <select id="live-guild" data-onchange="liveSelectGuild(this.value)"></select>
+                                </div>
+                                <div id="live-channels" class="live-channels"><div class="empty">Elige un servidor arriba</div></div>
+                            </div>
+                            <div class="live-main">
+                                <div class="live-head">
+                                    <b id="live-channel-title">Ningún canal seleccionado</b>
+                                    <span class="sub" id="live-channel-sub">Los mensajes del canal aparecerán aquí en vivo</span>
+                                </div>
+                                <div id="live-messages" class="live-messages"><div class="empty">Selecciona un canal para conectar</div></div>
+                                <form class="live-composer" data-onsubmit="liveSend(event)">
+                                    <textarea id="live-input" rows="2" maxlength="2000" placeholder="Escribe un mensaje como Dabot…" disabled></textarea>
+                                    <button type="submit" class="btn btn-primary" id="live-send-btn" disabled>Enviar</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION: GLOBAL ANNOUNCEMENTS -->
+                <section id="section-announcements" style="margin-bottom:28px;">
+                    <div class="panel glass stack">
+                        <div>
+                            <h3 style="margin:0"><i class="fas fa-bullhorn" style="color:#f59e0b;"></i> Anuncios Globales</h3>
+                            <p class="sub" style="margin:6px 0 0">Transmite mensajes y novedades simultáneamente a todos los servidores donde opera Dabot.</p>
+                        </div>
+                        <textarea id="adm-announcement-content" rows="4" maxlength="2000" placeholder="Escribe el anuncio para todos los servidores…"></textarea>
+                        <div><button class="btn btn-primary" data-onclick="sendGlobalAnnouncement()"><i class="fas fa-bullhorn"></i> Transmitir a todos los servidores</button></div>
+                        <div id="adm-announcement-recent" class="stack"></div>
+                        <div style="margin-top:14px;">
+                            <h4 style="margin-bottom:6px">Canal de destino por servidor</h4>
+                            <p class="sub">Por defecto se envía al canal configurado como general o al primer canal con permisos de escritura.</p>
+                            <div id="adm-announcement-guilds" class="stack"><div class="empty">Cargando servidores...</div></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION: ALTS -->
+                <section id="section-alts" style="margin-bottom:28px;">
+                    <div class="panel glass stack">
+                        <div class="toolbar" style="margin-bottom:0">
+                            <div>
+                                <h3 style="margin:0"><i class="fas fa-fingerprint" style="color:#ec4899;"></i> Detección de Multicuentas Global</h3>
+                                <p class="sub" style="margin:6px 0 0">Historial y auditoría de huellas web detectadas en todos los servidores.</p>
+                            </div>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                                <select id="adm-alts-status" data-onchange="loadAdminAlts()">
+                                    <option value="pending">Pendientes</option>
+                                    <option value="">Todos</option>
+                                    <option value="approved">Aprobados</option>
+                                    <option value="denied">Denegados</option>
+                                    <option value="banned">Baneados</option>
+                                    <option value="allow_always">Permitir siempre</option>
+                                </select>
+                                <input class="search" id="adm-alts-query" placeholder="ID de usuario..." data-onkeydown="if(event.key==='Enter')loadAdminAlts()">
+                                <button class="btn btn-primary btn-sm" data-onclick="loadAdminAlts()">Buscar</button>
+                            </div>
+                        </div>
+                        <div style="overflow:auto">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Servidor</th>
+                                        <th>Usuario</th>
+                                        <th>Riesgo</th>
+                                        <th>IP / dispositivo</th>
+                                        <th>Estado</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adm-alts-body"><tr><td colspan="7" class="empty">Cargando registros...</td></tr></tbody>
+                            </table>
+                        </div>
+                        <div id="adm-alts-dossier" class="stack"></div>
+                    </div>
+                </section>
+
+                <!-- SECTION: VERIFICATIONS -->
+                <section id="section-verifications" style="margin-bottom:28px;">
+                    <div class="panel glass stack">
+                        <div class="toolbar" style="margin-bottom:0">
+                            <div>
+                                <h3 style="margin:0"><i class="fas fa-user-shield" style="color:#34d399;"></i> Auditoría de Verificaciones Web</h3>
+                                <p class="sub" style="margin:6px 0 0">Registro completo con detección de VPN, proxies residenciales e ISPs.</p>
+                            </div>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                                <select id="adm-verify-status" data-onchange="loadAdminVerifications()">
+                                    <option value="">Todos los estados</option>
+                                    <option value="ok">Verificado</option>
+                                    <option value="already">Ya estaba</option>
+                                    <option value="pending">Pendiente</option>
+                                    <option value="fail">Fallido</option>
+                                    <option value="denied">Denegado</option>
+                                    <option value="vpn">VPN / proxy</option>
+                                </select>
+                                <select id="adm-verify-method" data-onchange="loadAdminVerifications()">
+                                    <option value="">Todos los métodos</option>
+                                    <option value="web">Navegador</option>
+                                    <option value="emoji">Emoji</option>
+                                    <option value="math">Mates</option>
+                                    <option value="manual">Staff</option>
+                                    <option value="alt_approve">Multicuenta</option>
+                                </select>
+                                <input class="search" id="adm-verify-query" placeholder="ID o nombre..." data-onkeydown="if(event.key==='Enter')loadAdminVerifications()">
+                                <button class="btn btn-primary btn-sm" data-onclick="loadAdminVerifications()">Buscar</button>
+                            </div>
+                        </div>
+                        <div style="overflow:auto">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Servidor</th>
+                                        <th>Usuario</th>
+                                        <th>Método</th>
+                                        <th>Estado</th>
+                                        <th>Red / ISP</th>
+                                        <th>Cuándo</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adm-verify-body"><tr><td colspan="7" class="empty">Cargando verificaciones...</td></tr></tbody>
+                            </table>
+                        </div>
+                        <div id="adm-verify-detail" class="stack"></div>
+                    </div>
+                </section>
+
+                <!-- SECTION: PRIVACY / GDPR -->
+                <section id="section-privacy" style="margin-bottom:28px;">
+                    <div class="panel glass stack" id="adm-privacy-panel">
+                        <div class="toolbar" style="margin-bottom:0">
+                            <div>
+                                <h3 style="margin:0"><i class="fas fa-shield-halved" style="color:#60a5fa;"></i> Solicitudes RGPD / Privacidad (UE)</h3>
+                                <p class="sub" style="margin:6px 0 0">Tramitación de derechos de exportación (Art. 15) y derecho al olvido / supresión (Art. 17).</p>
+                            </div>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                                <select id="adm-privacy-filter" data-onchange="loadAdminPrivacyRequests()">
+                                    <option value="">Todas las solicitudes</option>
+                                    <option value="pending" selected>Pendientes de eliminación</option>
+                                    <option value="completed">Exportadas / Completadas</option>
+                                    <option value="approved">Aprobadas</option>
+                                    <option value="rejected">Rechazadas</option>
+                                </select>
+                                <button class="btn btn-primary btn-sm" data-onclick="loadAdminPrivacyRequests()"><i class="fas fa-sync"></i> Actualizar</button>
+                            </div>
+                        </div>
+
+                        <!-- Manual deletion form -->
+                        <div class="panel glass" style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.25);padding:14px 18px;border-radius:12px;margin-top:10px;">
+                            <h4 style="margin:0 0 8px;color:#ef4444"><i class="fas fa-trash-alt"></i> Tramitación Manual Directa de Eliminación</h4>
+                            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+                                <div style="flex:1;min-width:200px" class="field">
+                                    <label style="font-size:0.82rem">ID de Usuario de Discord</label>
+                                    <input id="adm-manual-privacy-uid" class="search" placeholder="Ej: 123456789012345678" style="width:100%">
+                                </div>
+                                <div style="flex:2;min-width:260px" class="field">
+                                    <label style="font-size:0.82rem">Motivo / Notas internas</label>
+                                    <input id="adm-manual-privacy-notes" class="search" placeholder="Solicitud por ticket / derecho al olvido" style="width:100%">
+                                </div>
+                                <button class="btn btn-danger btn-sm" data-onclick="executeManualPrivacyDeletion()" style="height:38px"><i class="fas fa-user-slash"></i> Ejecutar Eliminación</button>
+                            </div>
+                        </div>
+
+                        <div style="overflow:auto;margin-top:12px;">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th># Caso</th>
+                                        <th>Usuario</th>
+                                        <th>Tipo Solicitud</th>
+                                        <th>Fecha Solicitada</th>
+                                        <th>Estado</th>
+                                        <th>Backup de Seguridad</th>
+                                        <th>Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adm-privacy-body"><tr><td colspan="7" class="empty">Cargando solicitudes RGPD…</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION: LICENSES & SERVERS -->
+                <section id="section-licenses" style="margin-bottom:28px;">
+                    <div class="module-layout" style="grid-template-columns: 360px 1fr;gap:20px;">
+                        <div class="panel glass stack">
+                            <h3><i class="fas fa-key" style="color:#fbbf24;"></i> Asignar Licencias Premium</h3>
+                            <div class="field"><label>Tipo de Destinatario</label>
+                                <select id="adm-target-type"><option value="guild">Servidor de Discord</option></select>
+                            </div>
+                            <div class="field"><label>ID Snowflake</label><input id="adm-target-id" placeholder="ID del servidor..."></div>
+                            <div class="row">
+                                <div class="field"><label>Acción</label>
+                                    <select id="adm-target-action"><option value="grant">Conceder</option><option value="revoke">Revocar</option></select>
+                                </div>
+                                <div class="field"><label>Plan</label>
+                                    <select id="adm-target-plan">
+                                        <option value="monthly">Mensual (30d)</option>
+                                        <option value="yearly">Anual (365d)</option>
+                                        <option value="lifetime">Vitalicio</option>
+                                    </select>
+                                </div>
+                                <div class="field"><label>Días Custom</label><input type="number" id="adm-target-days" value="30"></div>
+                            </div>
+                            <button class="btn btn-primary" data-onclick="submitAdminGrant()" style="margin-top:8px;"><i class="fas fa-check"></i> Aplicar Licencia</button>
+                            <div id="adm-premium-list" class="stack" style="margin-top:12px"></div>
+                        </div>
+                        <div class="panel glass">
+                            <div class="toolbar" style="margin-bottom:8px">
+                                <h3 style="margin:0"><i class="fas fa-server" style="color:#38bdf8;"></i> Servidores en los que está Dabot</h3>
+                                <input class="search" id="adm-guild-search" placeholder="Filtrar servidores…" data-oninput="filterAdminGuilds(this.value)">
+                            </div>
+                            <p class="sub">Acceso directo con privilegios de superusuario para inspeccionar y gestionar cualquier servidor.</p>
+                            <div id="admin-bot-guilds-list" class="stack admin-guild-list"></div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script src="/static/js/i18n.js?v=2.0"></script>
+    <script src="/static/js/dashboard/core.js?v=9.1"></script>
+    <script src="/static/js/dashboard/moderation.js?v=9.0"></script>
+    <script src="/static/js/dashboard/tickets.js?v=9.0"></script>
+    <script src="/static/js/dashboard/discord.js?v=9.0"></script>
+    <script src="/static/js/dashboard/admin.js?v=9.0"></script>
+    <script src="/static/js/dashboard/music.js?v=9.3"></script>
+    <script src="/static/js/dashboard/economy.js?v=9.0"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", async () => {
+            if (typeof loadUser === "function") await loadUser();
+            loadAdminDiagnostics();
+            loadAdminBotGuilds();
+            loadAdminAnnouncements();
+            loadAdminAlts();
+            loadAdminVerifications();
+            loadAdminPrivacyRequests();
+            loadAdminLiveLogs();
+            toggleLiveLogsAuto(true);
+        });
+    </script>
+</body>
+</html>

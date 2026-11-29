@@ -1,7 +1,7 @@
 """Accumulate HAND rows and fill leftover chunks 12–21."""
 import json
 from pathlib import Path
-from _emit import build_chunk, mostly_template, LANGS
+from _emit import mostly_template
 
 HAND = {}
 

@@ -104,7 +104,7 @@ def commands_payload(tpl: dict, lang: str, slots: dict) -> dict:
         "fields": [
             {
                 "name": "👋  Start" if is_en else "👋  Empezar",
-                "value": "`/start` — setup\n`/help` — command list\n`/dashboard` — web panel",
+                "value": "`/start` — setup\n`/help` — command list\n`/util panel` — web panel",
                 "inline": True,
             },
             {

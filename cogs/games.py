@@ -4,8 +4,6 @@ import random
 import aiohttp
 import html
 import asyncio
-import datetime
-from deep_translator import GoogleTranslator
 from typing import Literal
 
 class Games(commands.Cog):

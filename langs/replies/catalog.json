@@ -2793,16 +2793,16 @@
     "ko": "무기를 고르세요. Sheldon Cooper 규칙이 적용됩니다.",
     "zh": "选择你的武器。适用 Sheldon Cooper 的规则。"
   },
-  "Elige una categoría abajo. Los **nombres slash van en inglés** (Discord no acepta tildes en el nombre).\n`/start` configura el servidor · `/dashboard` abre el panel.": {
-    "es": "Elige una categoría abajo. Los **nombres slash van en inglés** (Discord no acepta tildes en el nombre).\n`/start` configura el servidor · `/dashboard` abre el panel.",
-    "en": "Pick a category below. **Slash names stay in English** (Discord doesn't allow accents in names).\n`/start` sets up the server · `/dashboard` opens the panel.",
-    "fr": "Choisis une catégorie ci-dessous. Les **noms slash restent en anglais** (Discord n'accepte pas les accents dans le nom).\n`/start` configure le serveur · `/dashboard` ouvre le panel.",
-    "de": "Wähle unten eine Kategorie. Die **Slash-Namen bleiben auf Englisch** (Discord erlaubt keine Akzente im Namen).\n`/start` richtet den Server ein · `/dashboard` öffnet das Panel.",
-    "pt": "Escolhe uma categoria abaixo. Os **nomes slash ficam em inglês** (o Discord não aceita acentos no nome).\n`/start` configura o servidor · `/dashboard` abre o painel.",
-    "it": "Scegli una categoria qui sotto. I **nomi slash restano in inglese** (Discord non accetta accenti nel nome).\n`/start` configura il server · `/dashboard` apre il pannello.",
-    "ja": "下からカテゴリを選んでください。**スラッシュ名は英語のまま**です（Discord は名前にアクセントを使えません）。\n`/start` でサーバーを設定 · `/dashboard` でパネルを開きます。",
-    "ko": "아래에서 카테고리를 고르세요. **슬래시 이름은 영어 그대로**입니다(Discord는 이름에 악센트를 허용하지 않음).\n`/start`로 서버를 설정 · `/dashboard`로 패널을 엽니다.",
-    "zh": "在下方选择一个分类。**斜杠命令名保持英文**（Discord 不允许名称带音调符号）。\n`/start` 配置服务器 · `/dashboard` 打开面板。"
+  "Elige una categoría abajo. Los **nombres slash van en inglés** (Discord no acepta tildes en el nombre).\n`/start` configura el servidor · `/util panel` abre el panel.": {
+    "es": "Elige una categoría abajo. Los **nombres slash van en inglés** (Discord no acepta tildes en el nombre).\n`/start` configura el servidor · `/util panel` abre el panel.",
+    "en": "Pick a category below. **Slash names stay in English** (Discord doesn't allow accents in names).\n`/start` sets up the server · `/util panel` opens the panel.",
+    "fr": "Choisis une catégorie ci-dessous. Les **noms slash restent en anglais** (Discord n'accepte pas les accents dans le nom).\n`/start` configure le serveur · `/util panel` ouvre le panel.",
+    "de": "Wähle unten eine Kategorie. Die **Slash-Namen bleiben auf Englisch** (Discord erlaubt keine Akzente im Namen).\n`/start` richtet den Server ein · `/util panel` öffnet das Panel.",
+    "pt": "Escolhe uma categoria abaixo. Os **nomes slash ficam em inglês** (o Discord não aceita acentos no nome).\n`/start` configura o servidor · `/util panel` abre o painel.",
+    "it": "Scegli una categoria qui sotto. I **nomi slash restano in inglese** (Discord non accetta accenti nel nome).\n`/start` configura il server · `/util panel` apre il pannello.",
+    "ja": "下からカテゴリを選んでください。**スラッシュ名は英語のまま**です（Discord は名前にアクセントを使えません）。\n`/start` でサーバーを設定 · `/util panel` でパネルを開きます。",
+    "ko": "아래에서 카테고리를 고르세요. **슬래시 이름은 영어 그대로**입니다(Discord는 이름에 악센트를 허용하지 않음).\n`/start`로 서버를 설정 · `/util panel`로 패널을 엽니다.",
+    "zh": "在下方选择一个分类。**斜杠命令名保持英文**（Discord 不允许名称带音调符号）。\n`/start` 配置服务器 · `/util panel` 打开面板。"
   },
   "Elimina tu color personalizado actual de forma gratuita.": {
     "es": "Elimina tu color personalizado actual de forma gratuita.",
@@ -6016,16 +6016,16 @@
     "ko": "잠긴 채널에 사용자 입장을 허용합니다.",
     "zh": "允许用户加入你锁定的频道。"
   },
-  "Pick a category below. **Slash names stay in English** (Discord rejects accented names).\n`/start` sets the server up · `/dashboard` opens the panel.": {
-    "es": "Elige una categoría abajo. **Los nombres slash se quedan en inglés** (Discord rechaza nombres con acentos).\n`/start` deja el servidor listo · `/dashboard` abre el panel.",
-    "en": "Pick a category below. **Slash names stay in English** (Discord rejects accented names).\n`/start` sets the server up · `/dashboard` opens the panel.",
-    "fr": "Choisis une catégorie ci-dessous. **Les noms slash restent en anglais** (Discord refuse les accents).\n`/start` prépare le serveur · `/dashboard` ouvre le panel.",
-    "de": "Wähle unten eine Kategorie. **Slash-Namen bleiben auf Englisch** (Discord lehnt Namen mit Akzenten ab).\n`/start` richtet den Server ein · `/dashboard` öffnet das Panel.",
-    "pt": "Escolhe uma categoria abaixo. **Os nomes slash ficam em inglês** (o Discord rejeita nomes com acentos).\n`/start` prepara o servidor · `/dashboard` abre o painel.",
-    "it": "Scegli una categoria qui sotto. **I nomi slash restano in inglese** (Discord rifiuta i nomi con accenti).\n`/start` prepara il server · `/dashboard` apre il pannello.",
-    "ja": "下からカテゴリを選んでください。**スラッシュ名は英語のままです**（Discord はアクセント付きの名前を拒否します）。\n`/start` でサーバーをセットアップ · `/dashboard` でパネルを開きます。",
-    "ko": "아래에서 카테고리를 고르세요. **슬래시 이름은 영어로 유지됩니다** (Discord는 악센트 있는 이름을 거부합니다).\n`/start` 로 서버를 설정 · `/dashboard` 로 패널을 엽니다.",
-    "zh": "在下方选择一个分类。**斜杠命令名保持英文**（Discord 不接受带重音的名称）。\n`/start` 用于配置服务器 · `/dashboard` 打开面板。"
+  "Pick a category below. **Slash names stay in English** (Discord rejects accented names).\n`/start` sets the server up · `/util panel` opens the panel.": {
+    "es": "Elige una categoría abajo. **Los nombres slash se quedan en inglés** (Discord rechaza nombres con acentos).\n`/start` deja el servidor listo · `/util panel` abre el panel.",
+    "en": "Pick a category below. **Slash names stay in English** (Discord rejects accented names).\n`/start` sets the server up · `/util panel` opens the panel.",
+    "fr": "Choisis une catégorie ci-dessous. **Les noms slash restent en anglais** (Discord refuse les accents).\n`/start` prépare le serveur · `/util panel` ouvre le panel.",
+    "de": "Wähle unten eine Kategorie. **Slash-Namen bleiben auf Englisch** (Discord lehnt Namen mit Akzenten ab).\n`/start` richtet den Server ein · `/util panel` öffnet das Panel.",
+    "pt": "Escolhe uma categoria abaixo. **Os nomes slash ficam em inglês** (o Discord rejeita nomes com acentos).\n`/start` prepara o servidor · `/util panel` abre o painel.",
+    "it": "Scegli una categoria qui sotto. **I nomi slash restano in inglese** (Discord rifiuta i nomi con accenti).\n`/start` prepara il server · `/util panel` apre il pannello.",
+    "ja": "下からカテゴリを選んでください。**スラッシュ名は英語のままです**（Discord はアクセント付きの名前を拒否します）。\n`/start` でサーバーをセットアップ · `/util panel` でパネルを開きます。",
+    "ko": "아래에서 카테고리를 고르세요. **슬래시 이름은 영어로 유지됩니다** (Discord는 악센트 있는 이름을 거부합니다).\n`/start` 로 서버를 설정 · `/util panel` 로 패널을 엽니다.",
+    "zh": "在下方选择一个分类。**斜杠命令名保持英文**（Discord 不接受带重音的名称）。\n`/start` 用于配置服务器 · `/util panel` 打开面板。"
   },
   "Piedra · Papel · Tijeras · Lagarto · Spock": {
     "es": "Piedra · Papel · Tijeras · Lagarto · Spock",
@@ -9932,16 +9932,16 @@
     "ko": "`/giveaway start <time> <winners> <prize>` — 기브어웨이 시작\n`/giveaway end <msg_id>` — 일찍 종료\n`/giveaway reroll <msg_id>` — 당첨자 다시 뽑기\n`/giveaway list` — 진행 중 목록\n`/giveaway info <msg_id>` — 상세 정보",
     "zh": "`/giveaway start <time> <winners> <prize>` — 开始抽奖\n`/giveaway end <msg_id>` — 提前结束\n`/giveaway reroll <msg_id>` — 重抽获奖者\n`/giveaway list` — 列出进行中的抽奖\n`/giveaway info <msg_id>` — 详细信息"
   },
-  "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nMencióname para hablar con la IA.": {
-    "es": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nMencióname para hablar con la IA.",
-    "en": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nMention me to talk to the AI.",
-    "fr": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nMentionne-moi pour parler à l'IA.",
-    "de": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nErwähne mich, um mit der KI zu reden.",
-    "pt": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nMenciona-me para falar com a IA.",
-    "it": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nMenzionami per parlare con l'IA.",
-    "ja": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\nメンションするとAIと話せます。",
-    "ko": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\n멘션하면 AI와 대화합니다.",
-    "zh": "`/help` · `/ping` · `/interact` · `/eco` · `/poll`\n提及我即可与 AI 对话。"
+  "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nMencióname para hablar con la IA.": {
+    "es": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nMencióname para hablar con la IA.",
+    "en": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nMention me to talk to the AI.",
+    "fr": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nMentionne-moi pour parler à l'IA.",
+    "de": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nErwähne mich, um mit der KI zu reden.",
+    "pt": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nMenciona-me para falar com a IA.",
+    "it": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nMenzionami per parlare con l'IA.",
+    "ja": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\nメンションするとAIと話せます。",
+    "ko": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\n멘션하면 AI와 대화합니다.",
+    "zh": "`/help` · `/util ping` · `/interact` · `/eco` · `/poll`\n提及我即可与 AI 对话。"
   },
   "`/level rank [user]` — Rank de este servidor\n`/level leaderboard` — Ranking del servidor\n`/level global` — Ranking global del bot\n`/level set <user> <level>` — Set level (Admin)\n`/level setxp <user> <xp>` — Set XP (Admin)\n`/level channel [channel]` — Set level-up channel\n`/level addrole <level> <role>` — Add role reward\n`/level roles` — View role rewards\n`/level removerole <level>` — Remove role reward\n`/level background <image>` — Set background (Premium)\n`/level botname <name>` — Set bot name (Premium)\n`/level botavatar <image>` — Set bot avatar (Premium)\n`/level toggle <on/off>` — Enable/disable leveling\n`/level botrank [user]` — Global bot rank": {
     "es": "`/level rank [user]` — Rank de este servidor\n`/level leaderboard` — Ranking del servidor\n`/level global` — Ranking global del bot\n`/level set <user> <level>` — Fijar nivel (Admin)\n`/level setxp <user> <xp>` — Fijar XP (Admin)\n`/level channel [channel]` — Canal de subida de nivel\n`/level addrole <level> <role>` — Recompensa de rol\n`/level roles` — Ver recompensas\n`/level removerole <level>` — Quitar recompensa\n`/level background <image>` — Fondo (Premium)\n`/level botname <name>` — Nombre del bot (Premium)\n`/level botavatar <image>` — Avatar del bot (Premium)\n`/level toggle <on/off>` — Activar/desactivar niveles\n`/level botrank [user]` — Rank global",

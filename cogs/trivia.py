@@ -2,7 +2,6 @@ import discord
 from discord.ext import commands, tasks
 from discord import app_commands
 import logging
-import random
 import datetime
 
 class Trivia(commands.Cog):
@@ -81,7 +80,7 @@ class Trivia(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         await self.ensure_tables()
 
-        questions = await self.bot.db.fetch_all("SELECT id, question, answer FROM trivia_questions LIMIT 50")
+        questions = await self.bot.db.fetch_all("SELECT id, question, answer FROM trivia_questions LIMIT 25")
         if not questions:
             await interaction.followup.send("❌ No hay preguntas en la base de datos.", ephemeral=True)
             return
@@ -89,8 +88,10 @@ class Trivia(commands.Cog):
         embed = discord.Embed(title="📝 Preguntas de Trivia", color=discord.Color.orange())
         desc = ""
         for q_id, q_text, a_text in questions:
-            desc += f"**ID {q_id}:** {q_text} | *R: {a_text}*\n"
-        embed.description = desc
+            desc += f"**ID {q_id}:** {q_text[:70]} | *R: {a_text[:40]}*\n"
+        if len(desc) > 3900:
+            desc = desc[:3900] + "\n..."
+        embed.description = desc or "No hay preguntas disponibles."
 
         await interaction.followup.send(embed=embed, ephemeral=True)
 
@@ -228,6 +229,8 @@ class Trivia(commands.Cog):
     # Background loop for auto posting trivias
     @tasks.loop(minutes=1)
     async def auto_trivia_loop(self):
+        if self.bot.is_closed():
+            return
         await self.bot.wait_until_ready()
         try:
             await self.ensure_tables()
@@ -252,7 +255,8 @@ class Trivia(commands.Cog):
                 await self.post_auto_trivia(channel, reward)
 
         except Exception as e:
-            self.logger.error(f"Error en bucle auto_trivia_loop: {e}")
+            if not self.bot.is_closed():
+                self.logger.error(f"Error en bucle auto_trivia_loop: {e}")
 
     @auto_trivia_loop.before_loop
     async def before_trivia_loop(self):

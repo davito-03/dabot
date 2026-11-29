@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import json
 import os
 import sqlite3
 import time
@@ -58,6 +59,59 @@ async def public_bot_status(db: sqlite3.Connection = Depends(get_db)):
         "FROM bot_runtime WHERE id = 1"
     )
     row = cursor.fetchone()
+
+    fleet = None
+    try:
+        cursor.execute(
+            "SELECT bot_id, name, bot_type, latency_ms, guild_count, member_count, guilds_json, updated_at "
+            "FROM bot_fleet_runtime"
+        )
+        fleet_rows = cursor.fetchall()
+        if fleet_rows:
+            now_dt = datetime.datetime.now(datetime.timezone.utc)
+            fleet_bots = []
+            unique_guilds = {}
+            for r in fleet_rows:
+                is_online = False
+                try:
+                    upd_dt = datetime.datetime.fromisoformat(r["updated_at"])
+                    if upd_dt.tzinfo is None:
+                        upd_dt = upd_dt.replace(tzinfo=datetime.timezone.utc)
+                    is_online = (now_dt - upd_dt).total_seconds() < 300
+                except Exception:
+                    pass
+
+                fleet_bots.append({
+                    "bot_id": r["bot_id"],
+                    "name": r["name"],
+                    "bot_type": r["bot_type"],
+                    "latency_ms": r["latency_ms"],
+                    "guild_count": r["guild_count"],
+                    "member_count": r["member_count"],
+                    "online": is_online,
+                    "updated_at": r["updated_at"],
+                })
+
+                if is_online:
+                    try:
+                        g_list = json.loads(r["guilds_json"] or "[]")
+                        for g in g_list:
+                            gid = str(g.get("id") or "")
+                            mc = int(g.get("member_count") or 0)
+                            if gid:
+                                if gid not in unique_guilds or mc > unique_guilds[gid]:
+                                    unique_guilds[gid] = mc
+                    except Exception:
+                        pass
+
+            fleet = {
+                "unique_guilds": len(unique_guilds) if unique_guilds else (row["guilds"] if row else 0),
+                "unique_users": sum(unique_guilds.values()) if unique_guilds else (row["users"] if row else 0),
+                "bots": fleet_bots,
+            }
+    except Exception:
+        fleet = None
+
     now = time.monotonic()
     live = None
     if _live_status_cache["data"] and (now - _live_status_cache["ts"]) < _LIVE_STATUS_TTL:
@@ -76,4 +130,6 @@ async def public_bot_status(db: sqlite3.Connection = Depends(get_db)):
         live,
         heartbeat=heartbeat_online(row["updated_at"] if row else None),
         now_iso=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        fleet=fleet,
     )
+

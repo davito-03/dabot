@@ -2,6 +2,8 @@ import aiosqlite
 import asyncio
 import logging
 import os
+import re
+import time
 from datetime import datetime, timezone
 
 class Database:
@@ -9,6 +11,11 @@ class Database:
         self.db_name = db_name or os.environ.get("DATABASE_PATH", "dabot.db")
         self.logger = logging.getLogger('Dabot.Database')
         self._conn = None
+        # Hot per-message reads (guild config, premium) are cached briefly. Writes made
+        # through execute() invalidate the affected table at once; writes from the
+        # dashboard process show up after the TTL.
+        self._read_cache: dict[tuple, tuple[float, frozenset, object]] = {}
+        self._premium_cache: dict[int, tuple[float, bool]] = {}
 
     async def _get_conn(self):
         """Get or create the persistent database connection."""
@@ -17,7 +24,8 @@ class Database:
             await self._conn.execute("PRAGMA journal_mode=WAL")
             await self._conn.execute("PRAGMA busy_timeout=8000")
             await self._conn.execute("PRAGMA synchronous=NORMAL")
-            await self._conn.execute("PRAGMA cache_size=-32000")
+            await self._conn.execute("PRAGMA cache_size=-64000")
+            await self._conn.execute("PRAGMA foreign_keys=ON")
         return self._conn
 
     async def _reset_conn(self):
@@ -297,6 +305,52 @@ class Database:
                     PRIMARY KEY (user_id, guild_id, given_by)
                 )
             ''')
+            # Music System
+        await db.execute('''
+                CREATE TABLE IF NOT EXISTS music_player_state (
+                    guild_id INTEGER PRIMARY KEY,
+                    channel_id INTEGER,
+                    voice_channel_id INTEGER,
+                    is_playing INTEGER DEFAULT 0,
+                    is_paused INTEGER DEFAULT 0,
+                    current_track TEXT,
+                    queue TEXT,
+                    volume INTEGER DEFAULT 100,
+                    loop_mode TEXT DEFAULT 'off',
+                    autoplay INTEGER DEFAULT 1,
+                    position REAL DEFAULT 0.0,
+                    is_247 INTEGER DEFAULT 0,
+                    radio_mode TEXT DEFAULT NULL,
+                    updated_at REAL
+                )
+            ''')
+        for col_name, col_type in [("is_247", "INTEGER DEFAULT 0"), ("radio_mode", "TEXT DEFAULT NULL")]:
+            try:
+                await db.execute(f"ALTER TABLE music_player_state ADD COLUMN {col_name} {col_type}")
+            except Exception:
+                pass
+        # Estado por bot (Dabot y cada Dabot's DJ) para el reproductor de la web.
+        from utils.music_reco import BOT_STATE_DDL
+        await db.execute(BOT_STATE_DDL)
+        await db.execute('''
+                CREATE TABLE IF NOT EXISTS music_commands (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    guild_id INTEGER,
+                    command TEXT,
+                    payload TEXT,
+                    created_at REAL,
+                    status TEXT DEFAULT 'pending',
+                    result TEXT
+                )
+            ''')
+        await db.execute('''
+                CREATE TABLE IF NOT EXISTS music_autoplay_usage (
+                    guild_id INTEGER,
+                    usage_date TEXT,
+                    count INTEGER DEFAULT 0,
+                    PRIMARY KEY (guild_id, usage_date)
+                )
+            ''')
             
             # Game Statistics
         await db.execute('''
@@ -496,13 +550,25 @@ class Database:
         except Exception:
             pass
 
+        try:
+            await db.execute("ALTER TABLE ai_settings ADD COLUMN emotional_support BOOLEAN DEFAULT 0")
+        except Exception:
+            pass
+
+        try:
+            await db.execute("ALTER TABLE ai_settings ADD COLUMN voice_transcription BOOLEAN DEFAULT 0")
+        except Exception:
+            pass
+
         await db.execute('''
                 CREATE TABLE IF NOT EXISTS ai_settings (
                     guild_id INTEGER PRIMARY KEY,
                     personality_prompt TEXT,
                     moderation_channel_id INTEGER,
                     tts_enabled BOOLEAN DEFAULT 0,
-                    toxicity_threshold REAL DEFAULT 0.8
+                    toxicity_threshold REAL DEFAULT 0.8,
+                    emotional_support BOOLEAN DEFAULT 0,
+                    voice_transcription BOOLEAN DEFAULT 0
                 )
             ''')
 
@@ -574,11 +640,16 @@ class Database:
                 join_threshold INTEGER DEFAULT 10,
                 window_seconds INTEGER DEFAULT 10,
                 alert_channel_id INTEGER,
-                lockdown_minutes INTEGER DEFAULT 5
+                lockdown_minutes INTEGER DEFAULT 5,
+                dehoist_enabled INTEGER DEFAULT 0
             )
         ''')
+        try:
+            await db.execute("ALTER TABLE antiraid_config ADD COLUMN dehoist_enabled INTEGER DEFAULT 0")
+        except Exception:
+            pass
 
-        # --- SERVER DISCOVERY & BUMP (DISBOARD STYLE) ---
+        # --- SERVER DISCOVERY & PROMO (DABOT SERVIDORES) ---
         await db.execute('''
             CREATE TABLE IF NOT EXISTS server_discovery (
                 guild_id INTEGER PRIMARY KEY,
@@ -973,66 +1044,191 @@ class Database:
             )
         ''')
 
+        # --- NEXO MMO ECONOMY & REACTION ROLES SCHEMA ---
+        from utils.economy_schema import ECONOMY_STATEMENTS, MIGRATION_STATEMENTS
+        for stmt in ECONOMY_STATEMENTS:
+            await db.execute(stmt)
+        for mig in MIGRATION_STATEMENTS:
+            try:
+                await db.execute(mig)
+            except Exception:
+                pass
+
+        # --- UNIFIED LANGOSTA MULTI-COMMUNITY ECONOMY SCHEMA ---
+        from utils.economy.schema import ensure_economy_schema_async
+        await ensure_economy_schema_async(self)
+
         await db.commit()
         self.logger.info("Database setup complete.")
 
     _TRANSIENT = (
         "disk i/o error", "database is locked", "database is busy",
         "no active connection", "unable to open", "cannot start a transaction",
+        "cannot operate on a closed database",
+    )
+
+    _FATAL_CONN = (
+        "no active connection", "unable to open", "cannot operate on a closed database", "disk i/o error"
     )
 
     def _is_transient(self, err) -> bool:
         msg = str(err).lower()
         return any(token in msg for token in self._TRANSIENT)
 
+    def _should_reset(self, err) -> bool:
+        msg = str(err).lower()
+        return any(token in msg for token in self._FATAL_CONN)
+
+    def _normalize_args(self, args):
+        if len(args) == 1 and isinstance(args[0], (tuple, list)):
+            return args[0]
+        return args
+
+    _MAX_ATTEMPTS = 5
+    _BACKOFF = (0.1, 0.25, 0.5, 1.0)
+
+    async def _recover(self, err) -> None:
+        """After a failed statement, drop any half-open transaction.
+
+        A failed write can leave the shared connection inside a transaction that
+        pins an old WAL snapshot; every later write then fails at once with
+        "database is locked" until it is rolled back.
+        """
+        if self._should_reset(err):
+            await self._reset_conn()
+            return
+        conn = self._conn
+        if conn is not None:
+            try:
+                if conn.in_transaction:
+                    await conn.rollback()
+            except Exception:
+                await self._reset_conn()
+
+    _WRITE_TABLE = re.compile(r"^\s*(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+[\"`\[]?(\w+)", re.I)
+    _READ_TABLES = re.compile(r"\b(?:FROM|JOIN)\s+[\"`\[]?(\w+)", re.I)
+    PREMIUM_TTL = 60.0
+
+    def _invalidate_for_write(self, query: str) -> None:
+        m = self._WRITE_TABLE.match(query or "")
+        if not m:
+            return
+        table = m.group(1).lower()
+        if table == "premium_guilds":
+            self._premium_cache.clear()
+        if self._read_cache:
+            for key in [k for k, v in self._read_cache.items() if table in v[1]]:
+                self._read_cache.pop(key, None)
+
+    def invalidate_cache(self, table: str | None = None) -> None:
+        """Drop cached reads for one table (or everything)."""
+        if table is None:
+            self._read_cache.clear()
+            self._premium_cache.clear()
+        else:
+            self._invalidate_for_write(f"UPDATE {table}")
+
+    async def _cached(self, kind: str, query: str, args, ttl: float):
+        params = tuple(self._normalize_args(args))
+        key = (kind, query, params)
+        now = time.monotonic()
+        hit = self._read_cache.get(key)
+        if hit and now - hit[0] < ttl:
+            return hit[2]
+        result = await (self.fetch(query, *params) if kind == "one" else self.fetch_all(query, *params))
+        tables = frozenset(t.lower() for t in self._READ_TABLES.findall(query))
+        self._read_cache[key] = (now, tables, result)
+        if len(self._read_cache) > 5000:
+            cutoff = now - 600
+            for k in [k for k, v in self._read_cache.items() if v[0] < cutoff]:
+                self._read_cache.pop(k, None)
+        return result
+
+    async def fetch_cached(self, query, *args, ttl: float = 60.0):
+        """fetch() cached for ttl seconds. Only for small, read-mostly config rows."""
+        return await self._cached("one", query, args, ttl)
+
+    async def fetch_all_cached(self, query, *args, ttl: float = 60.0):
+        """fetch_all() cached for ttl seconds. Only for small, read-mostly config rows."""
+        return await self._cached("all", query, args, ttl)
+
     async def execute(self, query, *args):
+        params = self._normalize_args(args)
+        self._invalidate_for_write(query)
         last_err = None
-        for attempt in range(3):
+        for attempt in range(self._MAX_ATTEMPTS):
             try:
                 db = await self._get_conn()
-                cursor = await db.execute(query, args)
+                cursor = await db.execute(query, params)
                 last_id = cursor.lastrowid
                 await db.commit()
                 return last_id
             except Exception as e:
                 last_err = e
-                if not self._is_transient(e) or attempt == 2:
+                if not self._is_transient(e) or attempt == self._MAX_ATTEMPTS - 1:
                     raise
                 self.logger.warning("db execute retry %s: %s", attempt + 1, e)
-                await self._reset_conn()
-                await asyncio.sleep(0.05 * (attempt + 1))
+                await self._recover(e)
+                await asyncio.sleep(self._BACKOFF[min(attempt, len(self._BACKOFF) - 1)])
+        raise last_err
+
+    async def execute_returning(self, query, *args):
+        """Run a write with RETURNING, commit, and return the first row."""
+        params = self._normalize_args(args)
+        self._invalidate_for_write(query)
+        last_err = None
+        for attempt in range(self._MAX_ATTEMPTS):
+            try:
+                db = await self._get_conn()
+                async with db.execute(query, params) as cursor:
+                    row = await cursor.fetchone()
+                await db.commit()
+                return row
+            except Exception as e:
+                last_err = e
+                if not self._is_transient(e) or attempt == self._MAX_ATTEMPTS - 1:
+                    await self._recover(e)
+                    raise
+                self.logger.warning("db execute_returning retry %s: %s", attempt + 1, e)
+                await self._recover(e)
+                await asyncio.sleep(self._BACKOFF[min(attempt, len(self._BACKOFF) - 1)])
         raise last_err
 
     async def fetch(self, query, *args):
+        params = self._normalize_args(args)
         last_err = None
-        for attempt in range(3):
+        for attempt in range(self._MAX_ATTEMPTS):
             try:
                 db = await self._get_conn()
-                async with db.execute(query, args) as cursor:
+                async with db.execute(query, params) as cursor:
                     return await cursor.fetchone()
             except Exception as e:
                 last_err = e
-                if not self._is_transient(e) or attempt == 2:
+                if not self._is_transient(e) or attempt == self._MAX_ATTEMPTS - 1:
                     raise
                 self.logger.warning("db fetch retry %s: %s", attempt + 1, e)
-                await self._reset_conn()
-                await asyncio.sleep(0.05 * (attempt + 1))
+                await self._recover(e)
+                await asyncio.sleep(self._BACKOFF[min(attempt, len(self._BACKOFF) - 1)])
         raise last_err
 
+    async def fetch_one(self, query, *args):
+        return await self.fetch(query, *args)
+
     async def fetch_all(self, query, *args):
+        params = self._normalize_args(args)
         last_err = None
-        for attempt in range(3):
+        for attempt in range(self._MAX_ATTEMPTS):
             try:
                 db = await self._get_conn()
-                async with db.execute(query, args) as cursor:
+                async with db.execute(query, params) as cursor:
                     return await cursor.fetchall()
             except Exception as e:
                 last_err = e
-                if not self._is_transient(e) or attempt == 2:
+                if not self._is_transient(e) or attempt == self._MAX_ATTEMPTS - 1:
                     raise
                 self.logger.warning("db fetch_all retry %s: %s", attempt + 1, e)
-                await self._reset_conn()
-                await asyncio.sleep(0.05 * (attempt + 1))
+                await self._recover(e)
+                await asyncio.sleep(self._BACKOFF[min(attempt, len(self._BACKOFF) - 1)])
         raise last_err
 
     async def is_user_premium(self, user_id: int) -> bool:
@@ -1043,6 +1239,15 @@ class Database:
         guild_id = guild if isinstance(guild, int) else getattr(guild, "id", None)
         if guild_id is None:
             return False
+        hit = self._premium_cache.get(int(guild_id))
+        now = time.monotonic()
+        if hit and now - hit[0] < self.PREMIUM_TTL:
+            return hit[1]
+        result = await self._is_guild_premium_uncached(guild, guild_id, bot)
+        self._premium_cache[int(guild_id)] = (now, result)
+        return result
+
+    async def _is_guild_premium_uncached(self, guild, guild_id, bot) -> bool:
         guild_obj = bot.get_guild(int(guild_id)) if isinstance(guild, int) else guild
         super_owner_id = int(os.getenv("SUPER_OWNER_ID") or "0")
         if bot and getattr(bot, "super_owner_id", 0):

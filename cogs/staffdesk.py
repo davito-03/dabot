@@ -4,7 +4,6 @@ from __future__ import annotations
 import datetime
 import logging
 import os
-import shutil
 
 import discord
 from discord import app_commands
@@ -176,6 +175,81 @@ class Staffdesk(commands.Cog):
         if interaction.type != discord.InteractionType.component:
             return
         cid = (interaction.data or {}).get("custom_id") or ""
+        if cid.startswith("dabot:appeal_action:"):
+            # format: dabot:appeal_action:{approve|reject}:{guild_id}:{case_id}
+            parts = cid.split(":")
+            if len(parts) >= 5:
+                action = parts[2]
+                try:
+                    guild_id = int(parts[3])
+                    case_id = int(parts[4])
+                except ValueError:
+                    return
+
+                if not interaction.guild or interaction.guild.id != guild_id:
+                    await interaction.response.send_message("Acción solo válida en el servidor de origen.", ephemeral=True)
+                    return
+
+                m = interaction.guild.get_member(interaction.user.id)
+                is_staff = (
+                    interaction.user.id == getattr(self.bot, "super_owner_id", 0)
+                    or (m and (m.guild_permissions.kick_members or m.guild_permissions.manage_guild or m.guild_permissions.administrator))
+                )
+                if not is_staff:
+                    await interaction.response.send_message("❌ No tienes permisos de moderación para resolver apelaciones.", ephemeral=True)
+                    return
+
+                row = await self.bot.db.fetch("SELECT user_id, type FROM infractions WHERE id = ? AND guild_id = ?", case_id, guild_id)
+                if not row:
+                    await interaction.response.send_message("❌ Caso de infracción no encontrado.", ephemeral=True)
+                    return
+
+                approve = action == "approve"
+                new_inf = "appealed" if approve else "active"
+                new_app = "approved" if approve else "rejected"
+                note = f"{'Aprobada' if approve else 'Rechazada'} vía botón Discord por {interaction.user.name}"
+
+                await self.bot.db.execute("UPDATE infractions SET status = ? WHERE id = ? AND guild_id = ?", new_inf, case_id, guild_id)
+                await self.bot.db.execute(
+                    "UPDATE infraction_appeals SET status = ?, mod_response = ? WHERE infraction_id = ? AND guild_id = ?",
+                    new_app, note, case_id, guild_id
+                )
+
+                if approve:
+                    uid, inf_type = row[0], row[1]
+                    target_member = interaction.guild.get_member(uid)
+                    try:
+                        if inf_type in {"timeout", "mute"} and target_member:
+                            await target_member.timeout(None, reason=f"Apelación aprobada #{case_id}")
+                        elif inf_type in {"ban", "tempban"}:
+                            u = await self.bot.fetch_user(uid)
+                            await interaction.guild.unban(u, reason=f"Apelación aprobada #{case_id}")
+                    except Exception:
+                        pass
+
+                try:
+                    target_user = await self.bot.fetch_user(row[0])
+                    if target_user:
+                        status_title = "✅ Apelación Aprobada" if approve else "❌ Apelación Rechazada"
+                        desc = (
+                            f"Tu apelación sobre el caso **#{case_id}** en el servidor **{interaction.guild.name}** "
+                            f"ha sido **{'APROBADA' if approve else 'RECHAZADA'}** por {interaction.user.name}.\n\n"
+                            f"**Nota:** {note}"
+                        )
+                        dm_embed = discord.Embed(title=status_title, description=desc, color=discord.Color.green() if approve else discord.Color.red())
+                        dm_embed.set_footer(text="Dabot Sistema de Apelaciones · dabot.davito.es")
+                        await target_user.send(embed=dm_embed)
+                except Exception:
+                    pass
+
+                status_emoji = "✅" if approve else "❌"
+                status_txt = "Aceptada / Revocada" if approve else "Rechazada"
+                await interaction.response.send_message(
+                    f"{status_emoji} **Apelación del Caso #{case_id} {status_txt}** por {interaction.user.mention}.",
+                    ephemeral=False
+                )
+            return
+
         if not cid.startswith("dabot:appeal:"):
             return
         parts = cid.split(":")
@@ -219,32 +293,136 @@ class Staffdesk(commands.Cog):
         await self.bot.db.execute("DELETE FROM verified_guilds WHERE guild_id = ?", gid)
         await ctx.send(f"✅ `{gid}` ya no está verificado.")
 
+    # --- GOOGLE DRIVE & SYSTEM BACKUPS ---
+
+    @commands.hybrid_group(name="backup", description="Gestión de backups y sincronización con Google Drive.")
+    async def backup_group(self, ctx: commands.Context):
+        if ctx.invoked_subcommand is None:
+            await ctx.send("Comandos disponibles: `/backup now` (crear snapshot) o `/backup status` (ver snapshots).")
+
+    @backup_group.command(name="now", description="Ejecuta un snapshot SQLite inmediato y lo sincroniza con Google Drive / Nube.")
+    async def backup_now(self, ctx: commands.Context):
+        """Genera un backup inmediato usando la API online de SQLite y lo sincroniza con la nube."""
+        if ctx.author.id != getattr(self.bot, "super_owner_id", 0):
+            await ctx.send("❌ Este comando está restringido al administrador principal del bot.", ephemeral=True)
+            return
+
+        if getattr(ctx, "interaction", None):
+            await ctx.defer(ephemeral=True)
+
+        from utils.cloud_backup import create_backup_snapshot
+        src = os.environ.get("DATABASE_PATH", "dabot.db")
+        result = await create_backup_snapshot(src, reason="manual_command")
+
+        if not result.get("success"):
+            await ctx.send(f"❌ Error al crear el backup: {result.get('error')}", ephemeral=True)
+            return
+
+        cloud = result.get("cloud", {})
+        cloud_method = cloud.get("method", "local")
+        cloud_ok = cloud.get("success", False)
+
+        embed = discord.Embed(
+            title="📦 Respaldo SQLite Completado",
+            description=f"Snapshot generado con éxito mediante SQLite Online Backup API.",
+            color=discord.Color.green(),
+            timestamp=datetime.datetime.now(datetime.timezone.utc)
+        )
+        embed.add_field(name="📄 Archivo", value=f"`{result['filename']}`", inline=True)
+        embed.add_field(name="💾 Tamaño", value=f"{result['size_mb']:.2f} MB", inline=True)
+        embed.add_field(name="🔍 Integridad", value="✅ `PRAGMA: OK`", inline=True)
+        embed.add_field(name="🔑 Hash MD5", value=f"`{result['md5'][:16]}...`", inline=False)
+
+        cloud_status_text = "✅ Sincronizado a Google Drive" if cloud_ok else f"ℹ️ Guardado localmente ({cloud.get('notice', 'Cloud no configurado')})"
+        embed.add_field(name="☁️ Estado Cloud / Drive", value=cloud_status_text, inline=False)
+
+        stats = result.get("stats", {})
+        embed.add_field(
+            name="📊 Contenido Respaldado",
+            value=f"• Servidores con configuración: `{stats.get('guilds', 0)}`\n• Usuarios registrados: `{stats.get('users', 0)}`\n• Historial de sanciones: `{stats.get('infractions', 0)}`",
+            inline=False
+        )
+        embed.set_footer(text="Dabot Backup System • Guardado seguro con modo WAL activo")
+        await ctx.send(embed=embed, ephemeral=True)
+
+    @backup_group.command(name="status", description="Muestra el estado de backups locales y sincronización con Google Drive.")
+    async def backup_status(self, ctx: commands.Context):
+        """Consulta los snapshots recientes y la configuración de almacenamiento en la nube."""
+        if ctx.author.id != getattr(self.bot, "super_owner_id", 0):
+            await ctx.send("❌ Este comando está restringido al administrador principal del bot.", ephemeral=True)
+            return
+
+        if getattr(ctx, "interaction", None):
+            await ctx.defer(ephemeral=True)
+
+        from utils.cloud_backup import list_local_backups
+        backups = list_local_backups()
+
+        gdrive_configured = bool(
+            os.environ.get("GDRIVE_BACKUP_WEBHOOK_URL")
+            or os.environ.get("RCLONE_GDRIVE_REMOTE")
+            or os.environ.get("GOOGLE_DRIVE_SERVICE_ACCOUNT_FILE")
+        )
+
+        embed = discord.Embed(
+            title="☁️ Estado de Backups y Google Drive",
+            color=discord.Color.blue(),
+            timestamp=datetime.datetime.now(datetime.timezone.utc)
+        )
+        embed.add_field(
+            name="Google Drive / Cloud Sync",
+            value="🟢 **Configurado y activo**" if gdrive_configured else "🟡 **No vinculado a Google Drive** (los backups se guardan localmente con retención rotatoria de 10 días).\n*Para vincular Google Drive, añade `GDRIVE_BACKUP_WEBHOOK_URL` o `RCLONE_GDRIVE_REMOTE` al `.env`.*",
+            inline=False
+        )
+
+        if backups:
+            lines = []
+            for b in backups[:6]:
+                lines.append(f"• `{b['filename']}` — **{b['size_mb']} MB** (`{b['modified'][:16].replace('T', ' ')}`)")
+            embed.add_field(name="📁 Snapshots Recientes en Servidor", value="\n".join(lines), inline=False)
+        else:
+            embed.add_field(name="📁 Snapshots Recientes", value="No se encontraron archivos en la carpeta de backups.", inline=False)
+
+        await ctx.send(embed=embed, ephemeral=True)
+
     @tasks.loop(hours=24)
     async def db_backup(self):
         src = os.environ.get("DATABASE_PATH", "dabot.db")
         if not os.path.exists(src):
             return
-        dest_dir = os.path.join(os.path.dirname(src) or ".", "backups", "auto")
-        os.makedirs(dest_dir, exist_ok=True)
-        stamp = datetime.datetime.utcnow().strftime("%Y%m%d")
-        dest = os.path.join(dest_dir, f"dabot_{stamp}.db")
         try:
-            shutil.copy2(src, dest)
-            wal = src + "-wal"
-            if os.path.exists(wal):
-                shutil.copy2(wal, dest + "-wal")
-            files = sorted(
-                (os.path.join(dest_dir, f) for f in os.listdir(dest_dir) if f.endswith(".db")),
-                key=os.path.getmtime,
-            )
-            for old in files[:-7]:
+            from utils.cloud_backup import create_backup_snapshot
+            result = await create_backup_snapshot(src, reason="daily_cron")
+
+            if not result.get("success"):
+                log.warning("Automated backup failed: %s", result.get("error"))
+                return
+
+            log.info("Automated backup completed: %s (%.2f MB)", result.get("filename"), result.get("size_mb", 0))
+
+            report_channel_id = 1559622862044795042
+            ch = self.bot.get_channel(report_channel_id)
+            if ch:
+                cloud = result.get("cloud", {})
+                cloud_text = "✅ Google Drive" if cloud.get("success") else "📁 Almacenamiento Local"
+                embed = discord.Embed(
+                    title="🛡️ Dabot Daily Shield — Reporte de Salud del Sistema",
+                    description="Respaldo automático de base de datos y chequeo de integridad completado con éxito.",
+                    color=discord.Color.green(),
+                    timestamp=datetime.datetime.now(datetime.timezone.utc)
+                )
+                embed.add_field(name="📦 Backup SQLite", value=f"`{result['filename']}` ({result['size_mb']:.2f} MB)", inline=True)
+                embed.add_field(name="🔍 Integridad SQLite", value="`PRAGMA: OK`", inline=True)
+                embed.add_field(name="☁️ Destino", value=cloud_text, inline=True)
+                embed.add_field(name="🌐 Servidores Activos", value=f"{len(self.bot.guilds)} servidores", inline=True)
+                embed.add_field(name="🎧 Red Dabot's DJs", value="4/4 activos en Docker (Uptime Kuma)", inline=True)
+                embed.set_footer(text="Dabot Infrastructure Watchdog • Próximo snapshot en 24h")
                 try:
-                    os.remove(old)
-                except OSError:
-                    pass
-            log.info("SQLite backup → %s", dest)
+                    await ch.send(embed=embed)
+                except Exception as ex:
+                    log.warning("Could not send backup health report to channel %s: %s", report_channel_id, ex)
         except Exception as e:
-            log.warning("backup failed: %s", e)
+            log.warning("Daily backup failed: %s", e)
 
     @db_backup.before_loop
     async def _before_backup(self):

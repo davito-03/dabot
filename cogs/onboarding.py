@@ -123,15 +123,7 @@ class Onboarding(commands.Cog):
         view.add_item(discord.ui.Button(label="Abrir dashboard", url=DASHBOARD_URL, style=discord.ButtonStyle.link))
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
-    @app_commands.command(name="dashboard", description="Enlace al panel web de Dabot.")
-    async def dashboard_cmd(self, interaction: discord.Interaction):
-        view = discord.ui.View()
-        view.add_item(discord.ui.Button(label="dabot.davito.es", url=DASHBOARD_URL, style=discord.ButtonStyle.link))
-        await interaction.response.send_message(
-            f"Panel de control: **{DASHBOARD_URL}**\nInicia sesión con Discord para gestionar este servidor.",
-            view=view,
-            ephemeral=True
-        )
+    # /dashboard es ahora /util panel (cogs/utility.py), por el límite de 100 comandos slash.
 
 
 async def setup(bot):

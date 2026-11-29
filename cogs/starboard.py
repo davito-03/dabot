@@ -1,7 +1,5 @@
 import discord
 from discord.ext import commands
-import yaml
-import os
 import datetime
 
 class Starboard(commands.Cog):

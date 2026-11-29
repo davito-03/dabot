@@ -169,6 +169,38 @@ class WebhooksManager(commands.Cog):
             await interaction.followup.send(f"❌ Error al enviar mensaje mediante webhook: {e}", ephemeral=True)
             self.logger.error(f"Error sending webhook message to {webhook_url}: {e}")
 
+    @webhook_group.command(name="persona_test", description="Prueba la identidad personalizada (nombre y avatar) configurada con Dabot Premium.")
+    @app_commands.describe(mensaje="Mensaje de prueba a enviar con la identidad del bot (opcional).")
+    @app_commands.default_permissions(administrator=True)
+    async def webhook_persona_test(self, interaction: discord.Interaction, mensaje: str = "¡Hola! Esta es una prueba de mi identidad personalizada en este servidor."):
+        await interaction.response.defer(ephemeral=True)
+        guild = interaction.guild
+        if not guild:
+            await interaction.followup.send("❌ Este comando solo puede usarse en un servidor.", ephemeral=True)
+            return
+
+        is_premium = await self.bot.db.is_guild_premium(guild, self.bot)
+        if not is_premium:
+            await interaction.followup.send("⭐ La personalización de identidad (nombre y avatar) es una función exclusiva de **Dabot Premium**.", ephemeral=True)
+            return
+
+        from utils.webhooks import get_guild_persona, send_webhook
+        custom_name, custom_avatar = await get_guild_persona(self.bot, guild.id)
+        if not custom_name and not custom_avatar:
+            await interaction.followup.send("⚠️ No has configurado aún un nombre o avatar personalizado para este servidor en la Dashboard (sección General).", ephemeral=True)
+            return
+
+        try:
+            await send_webhook(self.bot, interaction.channel, content=mensaje)
+            await interaction.followup.send(
+                f"✅ Mensaje enviado exitosamente usando la identidad:\n"
+                f"• **Nombre:** `{custom_name or self.bot.user.name}`\n"
+                f"• **Avatar:** {custom_avatar or 'Predeterminado'}",
+                ephemeral=True
+            )
+        except Exception as e:
+            await interaction.followup.send(f"❌ Error al enviar mensaje con identidad personalizada: {e}", ephemeral=True)
+
     # Autocomplete handler for webhook names and IDs
     @webhook_send.autocomplete('webhook_name_or_id')
     async def webhook_autocomplete(self, interaction: discord.Interaction, current: str):

@@ -5,8 +5,8 @@ from discord.ext import commands
 from discord import app_commands
 
 from utils.gemini_client import generate_text
-from utils.premium import deny_text
 from utils.helpers import guild_lang
+from utils import ai_quota
 
 log = logging.getLogger("Dabot.Recap")
 
@@ -61,14 +61,22 @@ class Recap(commands.Cog):
                 await interaction.response.send_message("❌ Necesitas permiso para ver el historial de este canal.", ephemeral=True)
                 return
 
-        # Check premium status
-        if not await self.bot.db.is_guild_premium(guild.id, self.bot):
-            await interaction.response.send_message(deny_text(guild_lang(self.bot, guild.id)), ephemeral=True)
+        # Check premium status & AI quota
+        is_premium = await self.bot.db.is_guild_premium(guild.id, self.bot)
+        allowed, used, max_lim, info_msg = await ai_quota.check_and_consume_quota(
+            self.bot, guild.id, "recap", is_premium=is_premium, consume=True
+        )
+        if not allowed:
+            await interaction.response.send_message(
+                f"⏳ {info_msg}\n💡 *Pasa a Dabot Premium para resúmenes ilimitados de hasta 200 mensajes.*",
+                ephemeral=True
+            )
             return
 
-        mensajes = max(10, min(200, mensajes))
+        max_allowed_msgs = 200 if is_premium else 60
+        mensajes = max(10, min(max_allowed_msgs, mensajes))
         if horas is not None:
-            horas = max(1, min(48, horas))
+            horas = max(1, min(48 if is_premium else 12, horas))
 
         await interaction.response.defer(ephemeral=privado)
 
@@ -153,7 +161,7 @@ class Recap(commands.Cog):
         )
         time_info = f"{horas}h" if horas else "reciente"
         embed.set_footer(
-            text=f"Analizados {len(valid_messages)} mensajes ({time_info}) · {interaction.user.display_name}",
+            text=f"Analizados {len(valid_messages)} mensajes ({time_info}) · Cuota hoy: {used}/{max_lim} · {interaction.user.display_name}",
             icon_url=interaction.user.display_avatar.url,
         )
 
@@ -175,24 +183,7 @@ class Recap(commands.Cog):
     ):
         await self._run_summary(interaction, horas=horas, mensajes=mensajes, privado=privado)
 
-    @app_commands.command(name="recap", description="📝 Smart AI summary of recent channel conversation.")
-    @app_commands.describe(
-        horas="Horas hacia atrás a resumir (1 a 48, por defecto 2)",
-        mensajes="Número de mensajes a analizar (10 a 200, por defecto 60)",
-        privado="Si es True, el resumen solo lo verás tú"
-    )
-    @app_commands.checks.cooldown(1, 30.0, key=lambda i: i.channel_id)
-    async def recap_slash(
-        self,
-        interaction: discord.Interaction,
-        horas: int = 2,
-        mensajes: int = 60,
-        privado: bool = False
-    ):
-        await self._run_summary(interaction, horas=horas, mensajes=mensajes, privado=privado)
-
     @resumen.error
-    @recap_slash.error
     async def summary_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError):
         if isinstance(error, app_commands.CommandOnCooldown):
             sec = int(error.retry_after)

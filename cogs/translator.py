@@ -1,7 +1,6 @@
 import asyncio
 import discord
 from discord.ext import commands
-from discord import app_commands
 import logging
 
 # Flag emoji → language code mapping
@@ -28,7 +27,7 @@ FLAG_TO_LANG = {
     "🇩🇰": "da",  # Danish
     "🇫🇮": "fi",  # Finnish
     "🇬🇷": "el",  # Greek
-    "🇮🇱": "he",  # Hebrew
+    "🇮🇱": "iw",  # Hebrew (Google Translator ISO code)
     "🇮🇳": "hi",  # Hindi
     "🇹🇭": "th",  # Thai
     "🇻🇳": "vi",  # Vietnamese
@@ -43,7 +42,7 @@ LANG_NAMES = {
     "zh-CN": "Chinese", "ru": "Russian", "nl": "Dutch", "ar": "Arabic",
     "tr": "Turkish", "pl": "Polish", "uk": "Ukrainian", "sv": "Swedish",
     "no": "Norwegian", "da": "Danish", "fi": "Finnish", "el": "Greek",
-    "he": "Hebrew", "hi": "Hindi", "th": "Thai", "vi": "Vietnamese",
+    "he": "Hebrew", "iw": "Hebrew", "hi": "Hindi", "th": "Thai", "vi": "Vietnamese",
     "id": "Indonesian",
 }
 
@@ -80,6 +79,9 @@ class Translator(commands.Cog):
             )
         except asyncio.TimeoutError:
             self.logger.warning("Translation timed out")
+            return None
+        except Exception as e:
+            self.logger.warning(f"Translation failed: {e}")
             return None
 
     # Slash de traducción: /user translate (UserInstall). Aquí queda el traductor por reacción.

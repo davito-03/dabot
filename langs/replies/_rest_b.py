@@ -1,4 +1,4 @@
-from _rest import add, fill_remaining
+from _rest import add
 
 def A(src, es, en, fr, de, pt, it, ja, ko, zh):
     add(src, es, en, fr, de, pt, it, ja, ko, zh)

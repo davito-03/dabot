@@ -14,7 +14,7 @@ _MODELS = (
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
     "gemini-flash-latest",
-    "gemini-2.0-flash",
+    "gemini-flash-lite-latest",
 )
 _cool: dict[str, float] = {}
 _key_cool: dict[str, float] = {}

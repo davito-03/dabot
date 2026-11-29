@@ -2,21 +2,845 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <script src="/static/js/error-reporter.js?v=1"></script>
+    <script src="/static/js/actions.js?v=1"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title data-i18n-title="title.account">Cuenta — Dabot</title>
-    <link rel="icon" href="https://davito.es/media/dabot.png">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <title>Mi Cuenta, Sanciones & Rankings — Dabot</title>
+    <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=20261022">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png?v=20261022">
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/img/favicon-16x16.png?v=20261022">
+    <link rel="icon" href="/static/img/favicon.ico?v=20261022">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=20261022">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#00ff88">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="/static/css/style.css?v=5.7">
+    <link rel="stylesheet" href="/static/css/style.css?v=5.8">
     <style>
+        :root {
+            --accent-red: #ff5252;
+            --accent-green: #00ff88;
+            --accent-purple: #a855f7;
+            --accent-amber: #fbbf24;
+            --accent-cyan: #38bdf8;
+            --bg-glass: rgba(13, 20, 38, 0.75);
+            --border-glass: rgba(255, 255, 255, 0.08);
+            --border-glass-bright: rgba(255, 255, 255, 0.16);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #060913;
+            color: #f1f5f9;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .ambient-glow {
+            position: fixed;
+            top: -150px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 800px;
+            height: 400px;
+            background: radial-gradient(ellipse at center, rgba(255, 82, 82, 0.15) 0%, rgba(56, 189, 248, 0.08) 50%, transparent 75%);
+            pointer-events: none;
+            z-index: 0;
+            filter: blur(60px);
+        }
+
+        .cuenta-container {
+            position: relative;
+            z-index: 1;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px 20px 80px;
+        }
+
+        /* Top Nav */
+        .cuenta-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 24px;
+            border-radius: 18px;
+            background: rgba(10, 15, 30, 0.85);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-glass);
+            margin-bottom: 28px;
+        }
+
+        .cuenta-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            font-size: 1.25rem;
+            color: #fff;
+            text-decoration: none;
+        }
+
+        .cuenta-brand img {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+        }
+
+        .cuenta-links {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .cuenta-links a {
+            color: #94a3b8;
+            text-decoration: none;
+            font-size: 0.88rem;
+            font-weight: 600;
+            transition: color 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .cuenta-links a:hover {
+            color: #fff;
+        }
+
+        /* User Header Card */
+        .user-hero {
+            background: linear-gradient(135deg, rgba(17, 24, 48, 0.85) 0%, rgba(10, 15, 30, 0.95) 100%);
+            border: 1px solid var(--border-glass-bright);
+            border-radius: 24px;
+            padding: 28px 32px;
+            box-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .user-hero::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #ff5252, #a855f7, #38bdf8, #00ff88);
+        }
+
+        .user-hero-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .user-avatar-wrap {
+            position: relative;
+        }
+
+        .user-avatar-img {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.15);
+            object-fit: cover;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+        }
+
+        .user-hero-info h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #fff;
+            margin: 0 0 6px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-hero-badges {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .badge-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--border-glass);
+            color: #cbd5e1;
+        }
+
+        .badge-pill.level {
+            background: rgba(168, 85, 247, 0.15);
+            border-color: rgba(168, 85, 247, 0.35);
+            color: #c084fc;
+        }
+
+        .badge-pill.xp {
+            background: rgba(0, 255, 136, 0.12);
+            border-color: rgba(0, 255, 136, 0.3);
+            color: #00ff88;
+        }
+
+        .badge-pill.sanctions-count {
+            background: rgba(255, 82, 82, 0.15);
+            border-color: rgba(255, 82, 82, 0.35);
+            color: #ff6b6b;
+        }
+
+        .badge-pill.clean {
+            background: rgba(34, 197, 94, 0.15);
+            border-color: rgba(34, 197, 94, 0.35);
+            color: #4ade80;
+        }
+
+        /* Tabs Nav */
+        .cuenta-tabs {
+            display: flex;
+            gap: 10px;
+            padding: 6px;
+            background: rgba(13, 20, 38, 0.6);
+            border: 1px solid var(--border-glass);
+            border-radius: 16px;
+            margin-bottom: 28px;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        .cuenta-tabs::-webkit-scrollbar {
+            display: none;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            font-family: inherit;
+            font-size: 0.92rem;
+            font-weight: 700;
+            padding: 10px 20px;
+            border-radius: 12px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            white-space: nowrap;
+        }
+
+        .tab-btn:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, rgba(255, 82, 82, 0.25) 0%, rgba(168, 85, 247, 0.25) 100%);
+            color: #fff;
+            border: 1px solid rgba(255, 82, 82, 0.4);
+            box-shadow: 0 4px 15px rgba(255, 82, 82, 0.15);
+        }
+
+        .tab-pane {
+            display: none;
+            animation: fadeInTab 0.25s ease-out;
+        }
+
+        .tab-pane.active {
+            display: block;
+        }
+
+        @keyframes fadeInTab {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Section Headings */
+        .section-header-row {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .section-header-row h2 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.45rem;
+            font-weight: 800;
+            color: #fff;
+            margin: 0 0 4px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-header-row p {
+            color: #94a3b8;
+            font-size: 0.9rem;
+            margin: 0;
+        }
+
+        /* Sanctions List Styles */
+        .sanctions-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .sanction-item {
+            background: linear-gradient(145deg, rgba(17, 26, 51, 0.8) 0%, rgba(9, 14, 30, 0.9) 100%);
+            border: 1px solid var(--border-glass);
+            border-radius: 18px;
+            padding: 18px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .sanction-item:hover {
+            border-color: var(--border-glass-bright);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        }
+
+        .sanction-item.type-ban {
+            border-left: 4px solid #ef4444;
+        }
+
+        .sanction-item.type-timeout, .sanction-item.type-mute {
+            border-left: 4px solid #f59e0b;
+        }
+
+        .sanction-item.type-warn {
+            border-left: 4px solid #eab308;
+        }
+
+        .sanction-item.type-kick {
+            border-left: 4px solid #a855f7;
+        }
+
+        .sanction-item-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .guild-icon-wrap {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1.1rem;
+            color: #cbd5e1;
+            flex-shrink: 0;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .guild-icon-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .sanction-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .sanction-top-line {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 4px;
+            flex-wrap: wrap;
+        }
+
+        .case-pill {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 2px 8px;
+            border-radius: 6px;
+            color: #cbd5e1;
+        }
+
+        .type-badge {
+            font-size: 0.75rem;
+            font-weight: 800;
+            padding: 3px 8px;
+            border-radius: 6px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .type-badge.ban { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+        .type-badge.timeout { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+        .type-badge.warn { background: rgba(234, 179, 8, 0.2); color: #fde047; border: 1px solid rgba(234, 179, 8, 0.35); }
+        .type-badge.kick { background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35); }
+
+        .guild-name-title {
+            font-weight: 700;
+            color: #fff;
+            font-size: 0.95rem;
+        }
+
+        .sanction-reason {
+            color: #94a3b8;
+            font-size: 0.88rem;
+            margin: 0 0 6px 0;
+            white-space: normal;
+            word-break: break-word;
+        }
+
+        .sanction-meta {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.78rem;
+            color: #64748b;
+            flex-wrap: wrap;
+        }
+
+        .sanction-status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 20px;
+        }
+
+        .status-active { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+        .status-appealed { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); }
+        .status-pending { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+        .status-rejected { background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
+
+        .sanction-actions {
+            flex-shrink: 0;
+        }
+
+        .btn-appeal {
+            background: linear-gradient(135deg, rgba(255, 82, 82, 0.2) 0%, rgba(245, 158, 11, 0.2) 100%);
+            border: 1px solid rgba(255, 82, 82, 0.4);
+            color: #fff !important;
+            font-weight: 700;
+            font-size: 0.82rem;
+            padding: 8px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+            text-decoration: none;
+        }
+
+        .btn-appeal:hover {
+            background: linear-gradient(135deg, rgba(255, 82, 82, 0.35) 0%, rgba(245, 158, 11, 0.35) 100%);
+            border-color: #ff5252;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 14px rgba(255, 82, 82, 0.25);
+        }
+
+        /* Empty State */
+        .clean-slate {
+            background: linear-gradient(145deg, rgba(13, 20, 38, 0.6) 0%, rgba(9, 14, 30, 0.8) 100%);
+            border: 1px solid rgba(34, 197, 94, 0.2);
+            border-radius: 20px;
+            padding: 40px 24px;
+            text-align: center;
+            color: #94a3b8;
+        }
+
+        .clean-slate-icon {
+            font-size: 3rem;
+            color: #22c55e;
+            margin-bottom: 14px;
+            filter: drop-shadow(0 0 12px rgba(34, 197, 94, 0.3));
+        }
+
+        .clean-slate h3 {
+            color: #fff;
+            font-size: 1.25rem;
+            font-weight: 800;
+            margin: 0 0 6px 0;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(4, 7, 18, 0.8);
+            backdrop-filter: blur(8px);
+            z-index: 999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            animation: fadeInModal 0.2s ease-out;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        @keyframes fadeInModal {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-box {
+            background: #0d1428;
+            border: 1px solid var(--border-glass-bright);
+            border-radius: 24px;
+            width: 100%;
+            max-width: 540px;
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border-glass);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-header h3 {
+            margin: 0;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .modal-close {
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .modal-close:hover {
+            color: #fff;
+        }
+
+        .modal-body {
+            padding: 24px;
+        }
+
+        .modal-subinfo {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-glass);
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin-bottom: 18px;
+            font-size: 0.85rem;
+            color: #cbd5e1;
+        }
+
+        .modal-textarea {
+            width: 100%;
+            height: 120px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--border-glass-bright);
+            border-radius: 12px;
+            padding: 12px 14px;
+            color: #fff;
+            font-family: inherit;
+            font-size: 0.9rem;
+            resize: vertical;
+            outline: none;
+            transition: border-color 0.2s;
+            box-sizing: border-box;
+        }
+
+        .modal-textarea:focus {
+            border-color: #38bdf8;
+        }
+
+        .modal-hint {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: #64748b;
+            margin-top: 6px;
+        }
+
+        .modal-feedback {
+            margin-top: 14px;
+            font-size: 0.85rem;
+            padding: 10px 14px;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .modal-feedback.err {
+            display: block;
+            background: rgba(239, 68, 68, 0.15);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .modal-feedback.ok {
+            display: block;
+            background: rgba(34, 197, 94, 0.15);
+            color: #4ade80;
+            border: 1px solid rgba(34, 197, 94, 0.3);
+        }
+
+        .modal-footer {
+            padding: 16px 24px;
+            border-top: 1px solid var(--border-glass);
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        /* Rankings Grid Styles */
+        .rankings-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 900px) {
+            .rankings-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .ranking-card {
+            background: linear-gradient(145deg, rgba(17, 26, 51, 0.85) 0%, rgba(9, 14, 30, 0.95) 100%);
+            border: 1px solid var(--border-glass);
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .ranking-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--border-glass);
+        }
+
+        .ranking-card-header h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: #fff;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .ranking-card-header span {
+            font-size: 0.78rem;
+            color: #94a3b8;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 3px 10px;
+            border-radius: 12px;
+        }
+
+        .ranking-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .ranking-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .ranking-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--border-glass);
+        }
+
+        .ranking-item.self-highlight {
+            background: rgba(56, 189, 248, 0.08);
+            border-color: rgba(56, 189, 248, 0.3);
+        }
+
+        .rank-pos {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 900;
+            font-size: 1.05rem;
+            width: 28px;
+            text-align: center;
+            flex-shrink: 0;
+            color: #64748b;
+        }
+
+        .rank-pos.pos-1 { color: #f59e0b; font-size: 1.3rem; }
+        .rank-pos.pos-2 { color: #cbd5e1; font-size: 1.2rem; }
+        .rank-pos.pos-3 { color: #d97706; font-size: 1.15rem; }
+
+        .rank-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            object-fit: cover;
+            flex-shrink: 0;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .rank-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .rank-name {
+            font-weight: 700;
+            color: #fff;
+            font-size: 0.92rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .rank-sub {
+            font-size: 0.78rem;
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .rank-score {
+            text-align: right;
+            flex-shrink: 0;
+        }
+
+        .rank-score-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            color: #00ff88;
+            font-size: 0.92rem;
+        }
+
+        .rank-score-label {
+            font-size: 0.72rem;
+            color: #64748b;
+        }
+
+        /* Linked Guilds Cards Grid */
+        .guilds-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 16px;
+        }
+
+        .guild-card {
+            background: linear-gradient(145deg, rgba(17, 26, 51, 0.8) 0%, rgba(9, 14, 30, 0.9) 100%);
+            border: 1px solid var(--border-glass);
+            border-radius: 18px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            transition: all 0.2s;
+        }
+
+        .guild-card:hover {
+            border-color: var(--border-glass-bright);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -8px rgba(0, 0, 0, 0.5);
+        }
+
+        .guild-card-top {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .guild-card-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            object-fit: cover;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .guild-card-title {
+            font-weight: 800;
+            color: #fff;
+            font-size: 0.98rem;
+            line-height: 1.25;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .guild-card-stats {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.82rem;
+            color: #94a3b8;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 8px 12px;
+            border-radius: 10px;
+        }
+
+        /* Music Styles kept from previous */
         .music-panel {
-            margin: 28px 0 36px;
             padding: 24px;
             border-radius: 24px;
             background: linear-gradient(145deg, rgba(17, 26, 51, 0.88) 0%, rgba(9, 14, 30, 0.95) 100%);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-top: 1px solid rgba(255, 255, 255, 0.2);
-            box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--border-glass);
         }
         .music-header {
             display: flex;
@@ -34,7 +858,7 @@
             gap: 12px;
             font-size: 1.25rem;
             font-weight: 800;
-            color: var(--text-bright, #fff);
+            color: #fff;
         }
         .music-header-title i.fa-spotify {
             color: #1DB954;
@@ -55,15 +879,12 @@
             padding: 6px 14px;
             border-radius: 20px;
             font-size: 13px;
-            color: var(--text-muted, #94a3b8);
+            color: #94a3b8;
         }
         .music-user-badge a {
             color: #ff6b6b;
             font-weight: 700;
             text-decoration: none;
-        }
-        .music-user-badge a:hover {
-            text-decoration: underline;
         }
         .player-card {
             display: flex;
@@ -87,13 +908,11 @@
             flex-shrink: 0;
         }
         .player-cover {
-            width: 110px;
-            height: 110px;
+            width: 100px;
+            height: 100px;
             border-radius: 16px;
             object-fit: cover;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.7);
             border: 1px solid rgba(255, 255, 255, 0.15);
-            display: block;
         }
         .equalizer {
             position: absolute;
@@ -105,7 +924,6 @@
             background: rgba(0, 0, 0, 0.75);
             padding: 4px 6px;
             border-radius: 6px;
-            backdrop-filter: blur(4px);
         }
         .equalizer span {
             width: 3px;
@@ -125,100 +943,17 @@
             flex-grow: 1;
             min-width: 0;
         }
-        .player-status-tag {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 11px;
-            font-weight: 800;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            padding: 4px 10px;
-            border-radius: 12px;
-            margin-bottom: 8px;
-        }
-        .status-live {
-            background: rgba(29, 185, 84, 0.15);
-            color: #1DB954;
-            border: 1px solid rgba(29, 185, 84, 0.3);
-        }
-        .status-live::before {
-            content: "";
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: #1DB954;
-            box-shadow: 0 0 8px #1DB954;
-            animation: pulse-dot 1.5s infinite;
-        }
-        @keyframes pulse-dot {
-            0% { opacity: 0.4; }
-            50% { opacity: 1; }
-            100% { opacity: 0.4; }
-        }
-        .status-recent {
-            background: rgba(255, 255, 255, 0.08);
-            color: #94a3b8;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
         .player-title {
-            font-size: 1.3rem;
+            font-size: 1.25rem;
             font-weight: 800;
             color: #fff;
             margin: 0 0 4px 0;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
         }
-        .player-title a {
-            color: inherit;
-            text-decoration: none;
-        }
-        .player-title a:hover {
-            color: #1DB954;
-        }
-        .player-artist {
-            font-size: 1rem;
-            font-weight: 600;
-            color: #cbd5e1;
-            margin: 0 0 4px 0;
-        }
-        .player-album {
-            font-size: 0.88rem;
-            color: #64748b;
-            margin: 0 0 10px 0;
-        }
-        .player-stats {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            font-size: 12px;
-            color: #94a3b8;
-            flex-wrap: wrap;
-        }
-        @media (max-width: 640px) {
-            .player-stats {
-                justify-content: center;
-            }
-        }
-        .player-stats span {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-        }
-        .player-actions {
-            display: flex;
-            gap: 10px;
-            flex-shrink: 0;
-            flex-wrap: wrap;
-        }
-        @media (max-width: 640px) {
-            .player-actions {
-                justify-content: center;
-                width: 100%;
-                margin-top: 12px;
-            }
-        }
+        .player-title a { color: inherit; text-decoration: none; }
+        .player-artist { font-size: 0.95rem; font-weight: 600; color: #cbd5e1; margin: 0 0 4px 0; }
+        .player-album { font-size: 0.85rem; color: #64748b; margin: 0 0 10px 0; }
+        .player-stats { display: flex; align-items: center; gap: 14px; font-size: 12px; color: #94a3b8; flex-wrap: wrap; }
+        .player-stats span { display: inline-flex; align-items: center; gap: 5px; }
         .btn-spotify {
             background: #1DB954;
             color: #000 !important;
@@ -229,32 +964,7 @@
             padding: 10px 18px;
             border-radius: 12px;
             text-decoration: none;
-            transition: transform .2s, box-shadow .2s;
             font-size: 13px;
-        }
-        .btn-spotify:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px -4px rgba(29, 185, 84, 0.5);
-            color: #000 !important;
-        }
-        .btn-lastfm {
-            background: rgba(186, 0, 0, 0.18);
-            border: 1px solid rgba(186, 0, 0, 0.4);
-            color: #ff6b6b !important;
-            font-weight: 700;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 10px 18px;
-            border-radius: 12px;
-            text-decoration: none;
-            transition: transform .2s, background .2s;
-            font-size: 13px;
-        }
-        .btn-lastfm:hover {
-            background: rgba(186, 0, 0, 0.3);
-            color: #ff8585 !important;
-            transform: translateY(-2px);
         }
         .music-grid {
             display: grid;
@@ -282,9 +992,6 @@
             align-items: center;
             gap: 8px;
         }
-        .mini-top-card h4 i {
-            color: #38bdf8;
-        }
         .mini-list {
             display: flex;
             flex-direction: column;
@@ -299,10 +1006,6 @@
             padding: 6px 8px;
             border-radius: 8px;
             background: rgba(255, 255, 255, 0.02);
-            transition: background .2s;
-        }
-        .mini-item:hover {
-            background: rgba(255, 255, 255, 0.06);
         }
         .mini-rank {
             font-weight: 800;
@@ -312,11 +1015,10 @@
             font-size: 12px;
         }
         .mini-img {
-            width: 34px;
-            height: 34px;
+            width: 32px;
+            height: 32px;
             border-radius: 6px;
             object-fit: cover;
-            flex-shrink: 0;
         }
         .mini-info {
             flex-grow: 1;
@@ -329,43 +1031,15 @@
             font-weight: 600;
             color: #f1f5f9;
         }
-        .mini-name a {
-            color: inherit;
-            text-decoration: none;
-        }
-        .mini-name a:hover {
-            text-decoration: underline;
-        }
-        .mini-sub {
-            font-size: 11px;
-            color: #64748b;
-        }
-        .mini-count {
-            font-size: 11.5px;
-            color: #94a3b8;
-            font-weight: 600;
-            flex-shrink: 0;
-        }
+        .mini-name a { color: inherit; text-decoration: none; }
+        .mini-sub { font-size: 11px; color: #64748b; }
+        .mini-count { font-size: 11.5px; color: #94a3b8; font-weight: 600; flex-shrink: 0; }
+
         .connect-box {
             text-align: center;
             padding: 24px 16px;
             max-width: 580px;
             margin: 0 auto;
-        }
-        .connect-box i.fa-brands {
-            font-size: 2.5rem;
-            margin-bottom: 12px;
-        }
-        .connect-box h3 {
-            margin: 8px 0 6px;
-            font-size: 1.35rem;
-            color: #fff;
-        }
-        .connect-box p {
-            color: #94a3b8;
-            font-size: 0.92rem;
-            line-height: 1.5;
-            margin-bottom: 18px;
         }
         .connect-form {
             display: flex;
@@ -382,22 +1056,6 @@
             font-size: 14px;
             min-width: 240px;
             outline: none;
-            transition: border-color .2s;
-        }
-        .connect-input:focus {
-            border-color: #1DB954;
-        }
-        .connect-hint {
-            margin-top: 14px;
-            font-size: 12px;
-            color: #64748b;
-        }
-        .connect-hint a {
-            color: #38bdf8;
-            text-decoration: none;
-        }
-        .connect-hint a:hover {
-            text-decoration: underline;
         }
         .music-msg {
             margin-top: 12px;
@@ -421,29 +1079,213 @@
     </style>
 </head>
 <body>
-    <div class="ambient"></div>
-    <div class="shell">
-        <header class="topnav">
-            <a class="brand" href="/"><img src="/static/img/dabot.png" alt=""> Dabot</a>
-            <nav class="topnav-links">
-                <a href="/dashboard" data-i18n="nav.panel">Panel</a>
-                <a href="/logout" data-i18n="nav.logout">Salir</a>
-                <div class="lang-switch" role="group" aria-label="Language"><select data-lang-select><option value="es">ES</option><option value="en">EN</option><option value="fr">FR</option><option value="de">DE</option><option value="pt">PT</option><option value="it">IT</option><option value="ja">JA</option><option value="ko">KO</option><option value="zh">ZH</option></select></div>
+    <div class="ambient-glow"></div>
+
+    <div class="cuenta-container">
+        <!-- Topbar Navigation -->
+        <header class="cuenta-nav">
+            <a class="cuenta-brand" href="/">
+                <img src="/static/img/dabot.png" alt="Dabot">
+                <span>Dabot <span style="color: #ff5252;">🦞</span></span>
+            </a>
+            <nav class="cuenta-links">
+                <a href="/servers"><i class="fas fa-compass"></i> Servidores</a>
+                <a href="/help"><i class="fas fa-terminal"></i> Comandos</a>
+                <a href="/dashboard"><i class="fas fa-sliders"></i> Panel</a>
+                <a href="/logout" style="color: #ef4444;"><i class="fas fa-sign-out-alt"></i> Salir</a>
+                <div class="lang-switch" role="group" aria-label="Language">
+                    <select data-lang-select style="background: rgba(255,255,255,0.06); border: 1px solid var(--border-glass); color: #cbd5e1; border-radius: 8px; padding: 4px 8px; font-size: 0.78rem;">
+                        <option value="es" selected>ES</option>
+                        <option value="en">EN</option>
+                        <option value="fr">FR</option>
+                        <option value="de">DE</option>
+                    </select>
+                </div>
             </nav>
         </header>
-        <main class="section">
-            <p class="kicker" data-i18n="ac.kicker">Tu espacio</p>
-            <h1 class="h-title" id="hello">Tu cuenta</h1>
-            <p class="sub" data-i18n="ac.sub">Progreso y sanciones en los servidores donde está Dabot.</p>
 
-            <!-- MUSIC SECTION (LAST.FM & SPOTIFY) -->
-            <section class="music-panel glass" id="music-section">
-                <div class="empty" style="padding: 20px;"><i class="fa-solid fa-spinner fa-spin"></i> Cargando música...</div>
+        <!-- User Hero Card -->
+        <section class="user-hero" id="user-hero">
+            <div class="user-hero-left">
+                <div class="user-avatar-wrap">
+                    <img class="user-avatar-img" id="u-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="Avatar">
+                </div>
+                <div class="user-hero-info">
+                    <h1 id="u-name"><i class="fa-solid fa-spinner fa-spin" style="font-size:1.2rem;"></i> Cargando...</h1>
+                    <div class="user-hero-badges" id="u-badges">
+                        <span class="badge-pill level"><i class="fa-solid fa-star"></i> Nivel <strong id="u-level">1</strong></span>
+                        <span class="badge-pill xp"><i class="fa-solid fa-bolt"></i> <span id="u-xp">0</span> XP</span>
+                        <span class="badge-pill" id="u-sanctions-pill"><i class="fa-solid fa-shield"></i> Verificando sanciones...</span>
+                    </div>
+                </div>
+            </div>
+            <div class="user-hero-right">
+                <a href="/dashboard" class="btn btn-primary" style="padding: 10px 20px; font-weight:700; border-radius:12px; display:inline-flex; align-items:center; gap:8px;">
+                    <i class="fas fa-sliders"></i> Panel de Servidores
+                </a>
+            </div>
+        </section>
+
+        <!-- Tab Selection Navigation -->
+        <nav class="cuenta-tabs">
+            <button class="tab-btn active" data-tab="sanciones" data-onclick="switchTab('sanciones')">
+                <i class="fa-solid fa-scale-balanced" style="color: #ff5252;"></i>
+                <span>Sanciones & Apelaciones</span>
+            </button>
+            <button class="tab-btn" data-tab="rankings" data-onclick="switchTab('rankings')">
+                <i class="fa-solid fa-trophy" style="color: #fbbf24;"></i>
+                <span>Rankings Globales</span>
+            </button>
+            <button class="tab-btn" data-tab="perfil" data-onclick="switchTab('perfil')">
+                <i class="fa-solid fa-server" style="color: #38bdf8;"></i>
+                <span>Mis Servidores</span>
+            </button>
+            <button class="tab-btn" data-tab="musica" data-onclick="switchTab('musica')">
+                <i class="fa-brands fa-spotify" style="color: #1DB954;"></i>
+                <span>Música & Spotify</span>
+            </button>
+        </nav>
+
+        <!-- TAB 1: SANCIONES Y APELACIONES -->
+        <div class="tab-pane active" id="pane-sanciones">
+            <div class="section-header-row">
+                <div>
+                    <h2><i class="fa-solid fa-shield-halved" style="color:#ff5252;"></i> Historial de Sanciones & Apelaciones</h2>
+                    <p>Consulta advertencias, silencios y expulsiones en cualquier servidor de Dabot y envía apelaciones formales.</p>
+                </div>
+                <div>
+                    <span id="sanctions-count-label" style="font-size:0.85rem; color:#94a3b8; font-weight:600;"></span>
+                </div>
+            </div>
+
+            <div id="sanctions-container" class="sanctions-list">
+                <div class="clean-slate">
+                    <i class="fa-solid fa-spinner fa-spin" style="font-size:2rem; color:#38bdf8;"></i>
+                    <p style="margin-top:12px;">Cargando tus sanciones y apelaciones...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: RANKINGS GLOBALES -->
+        <div class="tab-pane" id="pane-rankings">
+            <div class="section-header-row">
+                <div>
+                    <h2><i class="fa-solid fa-ranking-star" style="color:#fbbf24;"></i> Clasificación Global de la Comunidad</h2>
+                    <p>Los 10 usuarios más activos del bot y los servidores comunitarios más destacados.</p>
+                </div>
+            </div>
+
+            <div class="rankings-grid">
+                <!-- Top 10 Usuarios -->
+                <div class="ranking-card">
+                    <div class="ranking-card-header">
+                        <h3><i class="fa-solid fa-users" style="color:#a855f7;"></i> Top 10 Usuarios Globales</h3>
+                        <span>Experiencia & Nivel</span>
+                    </div>
+                    <div id="top-users-list" class="ranking-list">
+                        <div class="clean-slate" style="padding:20px;">
+                            <i class="fa-solid fa-spinner fa-spin"></i> Cargando usuarios...
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top 10 Servidores -->
+                <div class="ranking-card">
+                    <div class="ranking-card-header">
+                        <h3><i class="fa-solid fa-compass" style="color:#00ff88;"></i> Top 10 Servidores Dabot</h3>
+                        <span>Descubrimiento Web</span>
+                    </div>
+                    <div id="top-servers-list" class="ranking-list">
+                        <div class="clean-slate" style="padding:20px;">
+                            <i class="fa-solid fa-spinner fa-spin"></i> Cargando servidores...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: MI PERFIL & SERVIDORES -->
+        <div class="tab-pane" id="pane-perfil">
+            <div class="section-header-row">
+                <div>
+                    <h2><i class="fa-solid fa-network-wired" style="color:#38bdf8;"></i> Servidores Vinculados</h2>
+                    <p>Tus comunidades de Discord donde Dabot está presente y tu progreso en cada una.</p>
+                </div>
+            </div>
+
+            <div class="guilds-grid" id="guilds-container">
+                <div class="clean-slate" style="grid-column: 1 / -1; padding: 24px;">
+                    <i class="fa-solid fa-spinner fa-spin"></i> Cargando servidores vinculados...
+                </div>
+            </div>
+
+            <!-- SEGURIDAD Y SESIONES ACTIVAS -->
+            <div class="section-header-row" style="margin-top: 36px;">
+                <div>
+                    <h2><i class="fa-solid fa-shield-halved" style="color:var(--accent-green);"></i> Seguridad & Sesiones Activas</h2>
+                    <p>Gestiona los navegadores y dispositivos con sesión activa en tu cuenta web de Dabot.</p>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" data-onclick="revokeAllOtherSessions()" id="btn-revoke-sessions">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Cerrar todas las demás sesiones
+                </button>
+            </div>
+            <div class="appeals-table-wrap" style="margin-top: 12px;">
+                <table class="cuenta-table">
+                    <thead>
+                        <tr>
+                            <th>Dispositivo / Navegador</th>
+                            <th>Dirección IP</th>
+                            <th>Última Actividad</th>
+                            <th style="text-align:right;">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sessions-table-body">
+                        <tr><td colspan="4" class="empty-cell"><i class="fa-solid fa-spinner fa-spin"></i> Cargando sesiones activas...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 4: MÚSICA & SPOTIFY -->
+        <div class="tab-pane" id="pane-musica">
+            <section class="music-panel" id="music-section">
+                <div class="clean-slate" style="padding: 24px;">
+                    <i class="fa-solid fa-spinner fa-spin"></i> Cargando integración de música...
+                </div>
             </section>
+        </div>
+    </div>
 
-            <h2 style="font-size: 1.4rem; font-weight: 800; margin: 36px 0 16px; color: var(--text-bright);">Servidores vinculados</h2>
-            <div class="cards" id="cards"><div class="empty">Cargando…</div></div>
-        </main>
+    <!-- MODAL DE APELACIÓN -->
+    <div class="modal-overlay" id="appeal-modal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-envelope-open-text" style="color:#ff5252;"></i> Enviar Apelación</h3>
+                <button class="modal-close" data-onclick="closeAppealModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-subinfo" id="modal-subinfo">
+                    <strong>Caso:</strong> <span id="m-case-id">—</span><br>
+                    <strong>Servidor:</strong> <span id="m-guild-name">—</span><br>
+                    <strong>Motivo original:</strong> <span id="m-reason">—</span>
+                </div>
+                <label style="font-size: 0.85rem; font-weight: 700; color: #cbd5e1; display: block; margin-bottom: 6px;">
+                    Motivo y justificación de tu apelación:
+                </label>
+                <textarea id="appeal-reason-text" class="modal-textarea" placeholder="Explica con respeto y detalle por qué consideras que esta sanción debe ser revocada..." maxlength="1000" data-oninput="updateCharCount()"></textarea>
+                <div class="modal-hint">
+                    <span>Mínimo 10 caracteres. Sé honesto y respetuoso con el equipo de staff.</span>
+                    <span id="char-count">0 / 1000</span>
+                </div>
+                <div class="modal-feedback" id="modal-feedback"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" data-onclick="closeAppealModal()">Cancelar</button>
+                <button class="btn btn-primary" id="btn-submit-appeal" data-onclick="submitAppeal()">
+                    <i class="fa-solid fa-paper-plane"></i> Enviar al Staff
+                </button>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -463,30 +1305,401 @@
             };
         })();
 
-        // Profile & Guilds loader
-        fetch('/api/me/profile').then(async r => {
-            if (r.status === 401) { location.href = '/login'; return; }
-            const d = await r.json();
-            document.getElementById('hello').textContent = d.username;
-            const glob = document.createElement('p');
-            glob.className = 'sub';
-            glob.textContent = (window.DabotI18n && window.DabotI18n.t) ? t('ac.global', { level: d.global_level || 1, xp: d.global_xp || 0 }) : `Nivel global ${d.global_level || 1} · ${d.global_xp || 0} XP`;
-            document.getElementById('hello').after(glob);
-            const box = document.getElementById('cards');
-            if (!d.guilds.length) { box.innerHTML = '<div class="empty">' + ((window.DabotI18n && window.DabotI18n.t) ? t('ac.empty') : 'Sin servidores') + '</div>'; return; }
-            box.innerHTML = d.guilds.map(g => {
-                const icon = g.icon ? `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png` : 'https://cdn.discordapp.com/embed/avatars/0.png';
-                return `<div class="server-card glass">
-                    <img src="${icon}" alt="">
-                    <h3>${g.name}</h3>
-                    <div>${(window.DabotI18n && window.DabotI18n.t) ? t('lv.level') : 'Nivel'} ${g.level} · ${g.xp} XP</div>
-                    <div class="pill">${(window.DabotI18n && window.DabotI18n.t) ? t('ac.infra', { n: g.infractions }) : `${g.infractions} infracciones`}</div>
-                    <a class="btn btn-ghost btn-sm" href="/dashboard">${(window.DabotI18n && window.DabotI18n.t) ? t('ac.open') : 'Abrir'}</a>
-                </div>`;
-            }).join('');
+        // State
+        let currentUserId = null;
+        let infractionsData = [];
+        let activeAppealingCaseId = null;
+
+        // Tab Switching
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
+            });
+            document.querySelectorAll('.tab-pane').forEach(pane => {
+                pane.classList.toggle('active', pane.id === `pane-${tabId}`);
+            });
+            window.location.hash = tabId;
+            if (tabId === 'perfil') loadActiveSessions();
+        }
+
+        // Initialize from URL hash
+        window.addEventListener('DOMContentLoaded', () => {
+            const hash = window.location.hash.replace('#', '');
+            if (['sanciones', 'rankings', 'perfil', 'musica'].includes(hash)) {
+                switchTab(hash);
+            }
         });
 
-        // Last.fm / Spotify System
+        // 1. Profile & Basic Data Loader
+        async function loadProfile() {
+            try {
+                const res = await fetch('/api/me/profile');
+                if (res.status === 401) { location.href = '/login'; return; }
+                const d = await res.json();
+                currentUserId = d.user_id;
+
+                document.getElementById('u-name').textContent = d.username;
+                document.getElementById('u-level').textContent = d.global_level || 1;
+                document.getElementById('u-xp').textContent = Number(d.global_xp || 0).toLocaleString();
+
+                if (d.avatar) {
+                    document.getElementById('u-avatar').src = `https://cdn.discordapp.com/avatars/${encodeURIComponent(d.user_id)}/${encodeURIComponent(d.avatar)}.png`;
+                }
+
+                // Render linked guilds
+                renderGuilds(d.guilds || []);
+            } catch (err) {
+                console.error("Profile load error:", err);
+            }
+        }
+
+        function renderGuilds(guilds) {
+            const container = document.getElementById('guilds-container');
+            if (!guilds.length) {
+                container.innerHTML = `
+                    <div class="clean-slate" style="grid-column: 1 / -1;">
+                        <i class="fa-solid fa-server clean-slate-icon" style="color:#64748b;"></i>
+                        <h3>Sin servidores vinculados</h3>
+                        <p>No se encontraron servidores compartidos con Dabot donde tengas acceso.</p>
+                        <a href="/servers" class="btn btn-primary" style="margin-top:12px; display:inline-flex; align-items:center; gap:8px;">
+                            <i class="fas fa-compass"></i> Explorar Servidores Públicos
+                        </a>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = guilds.map(g => {
+                const icon = g.icon ? `https://cdn.discordapp.com/icons/${encodeURIComponent(g.id)}/${encodeURIComponent(g.icon)}.png` : 'https://cdn.discordapp.com/embed/avatars/0.png';
+                return `
+                    <div class="guild-card">
+                        <div class="guild-card-top">
+                            <img class="guild-card-icon" src="${icon}" alt="${escHtml(g.name)}">
+                            <div style="min-width:0; flex:1;">
+                                <div class="guild-card-title" title="${escHtml(g.name)}">${escHtml(g.name)}</div>
+                                <span style="font-size:0.75rem; color:#94a3b8;">Nivel ${Number(g.level) || 0}</span>
+                            </div>
+                        </div>
+                        <div class="guild-card-stats">
+                            <span><i class="fa-solid fa-bolt" style="color:#00ff88;"></i> ${Number(g.xp || 0).toLocaleString()} XP</span>
+                            <span style="color:${g.infractions > 0 ? '#ff6b6b' : '#4ade80'};">
+                                <i class="fa-solid ${g.infractions > 0 ? 'fa-triangle-exclamation' : 'fa-shield-halved'}"></i>
+                                ${Number(g.infractions) || 0} ${g.infractions === 1 ? 'sanción' : 'sanciones'}
+                            </span>
+                        </div>
+                        <a class="btn btn-ghost btn-sm" href="/dashboard" style="text-align:center; justify-content:center; border-radius:10px;">
+                            <i class="fas fa-sliders"></i> Abrir en Panel
+                        </a>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 2. Infractions & Appeals Loader
+        async function loadInfractions() {
+            const container = document.getElementById('sanctions-container');
+            const pill = document.getElementById('u-sanctions-pill');
+            const label = document.getElementById('sanctions-count-label');
+
+            try {
+                const res = await fetch('/api/me/infractions');
+                if (!res.ok) return;
+                const data = await res.json();
+                infractionsData = data.infractions || [];
+
+                const activeCount = infractionsData.filter(i => i.status === 'active').length;
+                if (activeCount > 0) {
+                    pill.className = 'badge-pill sanctions-count';
+                    pill.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> ${activeCount} sanción${activeCount > 1 ? 'es' : ''} activa${activeCount > 1 ? 's' : ''}`;
+                } else {
+                    pill.className = 'badge-pill clean';
+                    pill.innerHTML = `<i class="fa-solid fa-shield-check"></i> 0 sanciones activas`;
+                }
+
+                label.textContent = `${infractionsData.length} registros en total`;
+
+                if (!infractionsData.length) {
+                    container.innerHTML = `
+                        <div class="clean-slate">
+                            <div class="clean-slate-icon"><i class="fa-solid fa-shield-heart"></i></div>
+                            <h3>¡Historial completamente limpio!</h3>
+                            <p>No tienes advertencias, silencios ni expulsiones registradas en la red de Dabot.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                container.innerHTML = infractionsData.map(inf => {
+                    const iconUrl = inf.guild_icon;
+                    const iconHtml = iconUrl 
+                        ? `<img src="${safeUrl(iconUrl, '')}" alt="">` 
+                        : (inf.guild_name ? escHtml(inf.guild_name.slice(0, 2).toUpperCase()) : 'DB');
+
+                    const typeClass = String(inf.type || 'warn').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+                    const typeLabel = escHtml(String(inf.type || 'warn').toUpperCase());
+
+                    let statusBadgeHtml = '';
+                    if (inf.appeal) {
+                        if (inf.appeal.status === 'pending') {
+                            statusBadgeHtml = `<span class="sanction-status-badge status-pending"><i class="fa-solid fa-clock"></i> Apelación pendiente</span>`;
+                        } else if (inf.appeal.status === 'approved') {
+                            statusBadgeHtml = `<span class="sanction-status-badge status-appealed"><i class="fa-solid fa-check"></i> Apelación aceptada</span>`;
+                        } else if (inf.appeal.status === 'rejected') {
+                            statusBadgeHtml = `<span class="sanction-status-badge status-rejected"><i class="fa-solid fa-xmark"></i> Apelación rechazada</span>`;
+                        }
+                    } else if (inf.status === 'active') {
+                        statusBadgeHtml = `<span class="sanction-status-badge status-active"><i class="fa-solid fa-circle"></i> Sanción activa</span>`;
+                    } else if (inf.status === 'appealed') {
+                        statusBadgeHtml = `<span class="sanction-status-badge status-appealed"><i class="fa-solid fa-check"></i> Revocada</span>`;
+                    } else {
+                        statusBadgeHtml = `<span class="sanction-status-badge" style="background:rgba(255,255,255,0.06);color:#94a3b8;"><i class="fa-solid fa-clock-rotate-left"></i> Inactiva</span>`;
+                    }
+
+                    // Format date
+                    let dateFormatted = inf.timestamp ? inf.timestamp.slice(0, 10) : '—';
+                    if (inf.timestamp && inf.timestamp.includes('T')) {
+                        try {
+                            const d = new Date(inf.timestamp);
+                            dateFormatted = d.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+                        } catch(e) {}
+                    }
+
+                    let actionHtml = '';
+                    if (inf.can_appeal) {
+                        actionHtml = `
+                            <button class="btn-appeal" data-onclick="openAppealModal(${inf.id})">
+                                <i class="fa-solid fa-scale-balanced"></i> Apelar
+                            </button>
+                        `;
+                    } else if (inf.appeal) {
+                        actionHtml = `
+                            <button class="btn btn-ghost btn-sm" data-onclick="showAppealDetails(${inf.id})" style="border-radius:10px; font-size:0.8rem;">
+                                <i class="fa-solid fa-eye"></i> Ver apelación
+                            </button>
+                        `;
+                    }
+
+                    return `
+                        <div class="sanction-item type-${typeClass}" id="sanction-row-${inf.id}">
+                            <div class="sanction-item-left">
+                                <div class="guild-icon-wrap">${iconHtml}</div>
+                                <div class="sanction-info">
+                                    <div class="sanction-top-line">
+                                        <span class="case-pill">#${inf.id}</span>
+                                        <span class="type-badge ${typeClass}">${typeLabel}</span>
+                                        <span class="guild-name-title">${escHtml(inf.guild_name)}</span>
+                                        ${statusBadgeHtml}
+                                    </div>
+                                    <p class="sanction-reason"><strong>Motivo:</strong> ${escHtml(inf.reason)}</p>
+                                    <div class="sanction-meta">
+                                        <span><i class="fa-regular fa-calendar"></i> ${escHtml(dateFormatted)}</span>
+                                        ${inf.appeal && inf.appeal.mod_response ? `<span><i class="fa-solid fa-comment-dots"></i> Nota de respuesta disponible</span>` : ''}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="sanction-actions">
+                                ${actionHtml}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                console.error("Error loading infractions:", err);
+                container.innerHTML = '<div class="clean-slate" style="color:#ef4444;">Error al cargar el historial de sanciones</div>';
+            }
+        }
+
+        // Modal Functions
+        function openAppealModal(caseId) {
+            const inf = infractionsData.find(i => i.id === caseId);
+            if (!inf) return;
+            activeAppealingCaseId = caseId;
+
+            document.getElementById('m-case-id').textContent = `#${inf.id}`;
+            document.getElementById('m-guild-name').textContent = inf.guild_name;
+            document.getElementById('m-reason').textContent = inf.reason;
+
+            const textarea = document.getElementById('appeal-reason-text');
+            textarea.value = '';
+            textarea.disabled = false;
+            updateCharCount();
+
+            const fb = document.getElementById('modal-feedback');
+            fb.className = 'modal-feedback';
+            fb.textContent = '';
+
+            const btn = document.getElementById('btn-submit-appeal');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar al Staff';
+
+            document.getElementById('appeal-modal').classList.add('active');
+        }
+
+        function closeAppealModal() {
+            document.getElementById('appeal-modal').classList.remove('active');
+            activeAppealingCaseId = null;
+        }
+
+        function updateCharCount() {
+            const val = document.getElementById('appeal-reason-text').value;
+            document.getElementById('char-count').textContent = `${val.length} / 1000`;
+        }
+
+        function showAppealDetails(caseId) {
+            const inf = infractionsData.find(i => i.id === caseId);
+            if (!inf || !inf.appeal) return;
+            let msg = `Detalles de la apelación (Caso #${inf.id}):\n\n`;
+            msg += `• Tu motivo expuesto:\n"${inf.appeal.appeal_reason}"\n\n`;
+            msg += `• Estado: ${inf.appeal.status.toUpperCase()}\n`;
+            if (inf.appeal.mod_response) {
+                msg += `• Respuesta del Staff:\n"${inf.appeal.mod_response}"`;
+            } else {
+                msg += `• Respuesta del Staff: (Pendiente de evaluación)`;
+            }
+            alert(msg);
+        }
+
+        async function submitAppeal() {
+            if (!activeAppealingCaseId) return;
+            const textarea = document.getElementById('appeal-reason-text');
+            const btn = document.getElementById('btn-submit-appeal');
+            const fb = document.getElementById('modal-feedback');
+            const reason = textarea.value.trim();
+
+            if (reason.length < 10) {
+                fb.className = 'modal-feedback err';
+                fb.textContent = 'El motivo debe tener al menos 10 caracteres explicativos.';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enviando...';
+            fb.className = 'modal-feedback';
+            fb.textContent = '';
+
+            try {
+                const res = await fetch('/api/me/appeals', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        infraction_id: activeAppealingCaseId,
+                        appeal_reason: reason
+                    })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    fb.className = 'modal-feedback ok';
+                    fb.textContent = '¡Apelación registrada con éxito! El equipo de staff ha sido notificado.';
+                    textarea.disabled = true;
+                    btn.innerHTML = '<i class="fa-solid fa-check"></i> Enviada';
+
+                    setTimeout(() => {
+                        closeAppealModal();
+                        loadInfractions();
+                    }, 1400);
+                } else {
+                    fb.className = 'modal-feedback err';
+                    fb.textContent = data.detail || 'Error al enviar la apelación';
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar al Staff';
+                }
+            } catch (err) {
+                fb.className = 'modal-feedback err';
+                fb.textContent = 'Error de conexión con el servidor.';
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar al Staff';
+            }
+        }
+
+        // 3. Rankings Loader
+        async function loadRankings() {
+            const userBox = document.getElementById('top-users-list');
+            const serverBox = document.getElementById('top-servers-list');
+
+            try {
+                const res = await fetch('/api/public/rankings');
+                if (!res.ok) return;
+                const d = await res.json();
+
+                // Render Top Users
+                const users = d.top_users || [];
+                if (!users.length) {
+                    userBox.innerHTML = '<div class="clean-slate" style="padding:16px;">Sin actividad de usuarios registrada</div>';
+                } else {
+                    userBox.innerHTML = users.map(u => {
+                        let posBadge = u.rank;
+                        let posClass = '';
+                        if (u.rank === 1) { posBadge = '🥇'; posClass = 'pos-1'; }
+                        else if (u.rank === 2) { posBadge = '🥈'; posClass = 'pos-2'; }
+                        else if (u.rank === 3) { posBadge = '🥉'; posClass = 'pos-3'; }
+
+                        const isSelf = currentUserId && String(u.user_id) === String(currentUserId);
+
+                        return `
+                            <div class="ranking-item ${isSelf ? 'self-highlight' : ''}">
+                                <div class="rank-pos ${posClass}">${posBadge}</div>
+                                <img class="rank-avatar" src="${safeUrl(u.avatar, 'https://cdn.discordapp.com/embed/avatars/0.png')}" alt="${escHtml(u.username)}">
+                                <div class="rank-info">
+                                    <div class="rank-name">${escHtml(u.username)} ${isSelf ? '<span style="font-size:0.75rem; color:#38bdf8; font-weight:800;">(Tú)</span>' : ''}</div>
+                                    <div class="rank-sub">
+                                        <span>Nivel ${Number(u.level) || 0}</span>
+                                        ${u.wealth > 0 ? `<span>· <i class="fa-solid fa-coins" style="color:#fbbf24;"></i> ${Number(u.wealth).toLocaleString()}</span>` : ''}
+                                    </div>
+                                </div>
+                                <div class="rank-score">
+                                    <div class="rank-score-val">${Number(u.xp).toLocaleString()}</div>
+                                    <div class="rank-score-label">XP total</div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                // Render Top Servers
+                const servers = d.top_servers || [];
+                if (!servers.length) {
+                    serverBox.innerHTML = '<div class="clean-slate" style="padding:16px;">Sin servidores públicos registrados</div>';
+                } else {
+                    serverBox.innerHTML = servers.map(s => {
+                        let posBadge = s.rank;
+                        let posClass = '';
+                        if (s.rank === 1) { posBadge = '🥇'; posClass = 'pos-1'; }
+                        else if (s.rank === 2) { posBadge = '🥈'; posClass = 'pos-2'; }
+                        else if (s.rank === 3) { posBadge = '🥉'; posClass = 'pos-3'; }
+
+                        const icon = s.icon || 'https://cdn.discordapp.com/embed/avatars/0.png';
+
+                        return `
+                            <div class="ranking-item">
+                                <div class="rank-pos ${posClass}">${posBadge}</div>
+                                <img class="rank-avatar" src="${safeUrl(icon, 'https://cdn.discordapp.com/embed/avatars/0.png')}" alt="${escHtml(s.name)}">
+                                <div class="rank-info">
+                                    <div class="rank-name">${escHtml(s.name)}</div>
+                                    <div class="rank-sub">
+                                        <span><i class="fa-solid fa-users" style="color:#00ff88;"></i> ${Number(s.member_count).toLocaleString()} miembros</span>
+                                        ${s.category ? `<span>· ${escHtml(s.category)}</span>` : ''}
+                                    </div>
+                                </div>
+                                <div class="rank-score">
+                                    ${s.invite_url ? `
+                                        <a href="${safeUrl(s.invite_url, '#')}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="padding:4px 10px; font-size:0.75rem; border-radius:8px;">
+                                            Unirse
+                                        </a>
+                                    ` : `
+                                        <span class="badge-pill" style="font-size:0.72rem; padding:2px 8px;">Dabot Activo</span>
+                                    `}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            } catch (err) {
+                console.error("Error loading rankings:", err);
+            }
+        }
+
+        // 4. Music System
         let musicPollInterval = null;
 
         async function loadMusicSection() {
@@ -507,8 +1720,7 @@
                     }
                 }
             } catch (err) {
-                console.error("Error loading music:", err);
-                container.innerHTML = '<div class="empty" style="color: #ef4444;">Error al cargar datos de música</div>';
+                container.innerHTML = '<div class="clean-slate" style="color: #ef4444;">Error al cargar datos de música</div>';
             }
         }
 
@@ -520,17 +1732,17 @@
                         <i class="fa-brands fa-spotify" style="color: #1DB954; font-size: 2.2rem;"></i>
                         <i class="fa-brands fa-lastfm" style="color: #ba0000; font-size: 2.2rem;"></i>
                     </div>
-                    <h3>Conectar Spotify & Last.fm</h3>
-                    <p>Vincula tu usuario de Last.fm para ver en tiempo real lo que escuchas en Spotify o Apple Music, tus scrobbles, top artistas y gráficos visuales con los comandos <strong>/fm</strong> y <strong>/np</strong> en Discord.</p>
-                    <form class="connect-form" onsubmit="linkLastFm(event)">
+                    <h3 style="color:#fff; font-size:1.3rem; margin:0 0 6px 0;">Conectar Spotify & Last.fm</h3>
+                    <p style="color:#94a3b8; font-size:0.9rem; margin-bottom:18px;">Vincula tu cuenta de Last.fm para ver en tiempo real lo que escuchas en Spotify o Apple Music, tus scrobbles y gráficos con los comandos <strong>/fm</strong> y <strong>/np</strong> en Discord.</p>
+                    <form class="connect-form" data-onsubmit="linkLastFm(event)">
                         <input type="text" id="lastfm-username-input" class="connect-input" placeholder="Tu usuario de Last.fm (ej: davito_03)" required autocomplete="off">
                         <button type="submit" class="btn btn-primary" id="btn-link-lastfm">
                             <i class="fa-solid fa-link"></i> Vincular cuenta
                         </button>
                     </form>
                     <div id="connect-feedback" class="music-msg"></div>
-                    <div class="connect-hint">
-                        ¿No tienes cuenta? <a href="https://www.last.fm/join" target="_blank" rel="noopener">Crea una cuenta gratis en Last.fm</a> y conecta tu Spotify en tu configuración.
+                    <div style="margin-top:14px; font-size:12px; color:#64748b;">
+                        ¿No tienes cuenta? <a href="https://www.last.fm/join" target="_blank" rel="noopener" style="color:#38bdf8;">Crea una cuenta gratis en Last.fm</a> y conecta Spotify en su web.
                     </div>
                 </div>
             `;
@@ -592,40 +1804,40 @@
             const p = data.profile || {};
             const scrobblesStr = Number(p.playcount || 0).toLocaleString();
             const avatarUrl = p.avatar || 'https://lastfm.freetls.fastly.net/i/u/avatar170s/818148bf682d429dc215c1705eb27b98.png';
-            
+
             container.innerHTML = `
                 <div class="music-header">
                     <div class="music-header-title">
                         <i class="fa-brands fa-spotify"></i>
-                        <span>Música & Spotify</span>
+                        <span>Música & Spotify en Vivo</span>
                     </div>
                     <div class="music-user-meta">
                         <div class="music-user-badge">
-                            <img src="${avatarUrl}" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover;" alt="">
-                            <a href="${p.url || `https://www.last.fm/user/${data.username}`}" target="_blank" rel="noopener">
-                                <i class="fa-brands fa-lastfm"></i> ${data.username}
+                            <img src="${safeUrl(avatarUrl, '')}" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover;" alt="">
+                            <a href="${safeUrl(p.url || `https://www.last.fm/user/${encodeURIComponent(data.username || '')}`, '#')}" target="_blank" rel="noopener">
+                                <i class="fa-brands fa-lastfm"></i> ${escHtml(data.username)}
                             </a>
                             <span>·</span>
-                            <span><i class="fa-solid fa-headphones"></i> ${scrobblesStr} scrobbles</span>
+                            <span><i class="fa-solid fa-headphones"></i> ${escHtml(scrobblesStr)} scrobbles</span>
                         </div>
-                        <button class="btn btn-ghost btn-sm" onclick="unlinkLastFm()" title="Desvincular cuenta" style="color: #ef4444;">
+                        <button class="btn btn-ghost btn-sm" data-onclick="unlinkLastFm()" title="Desvincular cuenta" style="color: #ef4444;">
                             <i class="fa-solid fa-unlink"></i> Desvincular
                         </button>
                     </div>
                 </div>
                 <div id="nowplaying-container">
                     <div class="player-card">
-                        <div class="empty" style="width: 100%;"><i class="fa-solid fa-spinner fa-spin"></i> Cargando estado de reproducción...</div>
+                        <div class="clean-slate" style="width: 100%; padding: 14px;"><i class="fa-solid fa-spinner fa-spin"></i> Cargando reproducción...</div>
                     </div>
                 </div>
                 <div class="music-grid" id="top-music-container">
                     <div class="mini-top-card">
                         <h4><i class="fa-solid fa-microphone"></i> Top Artistas</h4>
-                        <div class="empty" style="padding: 10px;">Cargando...</div>
+                        <div class="clean-slate" style="padding: 10px;">Cargando...</div>
                     </div>
                     <div class="mini-top-card">
                         <h4><i class="fa-solid fa-music"></i> Top Canciones</h4>
-                        <div class="empty" style="padding: 10px;">Cargando...</div>
+                        <div class="clean-slate" style="padding: 10px;">Cargando...</div>
                     </div>
                 </div>
             `;
@@ -640,7 +1852,7 @@
                 const d = await res.json();
                 if (!d.linked || !d.track) {
                     container.innerHTML = `
-                        <div class="player-card" style="justify-content: center; padding: 28px; text-align: center;">
+                        <div class="player-card" style="justify-content: center; padding: 24px; text-align: center;">
                             <div style="color: #94a3b8;">
                                 <i class="fa-solid fa-music" style="font-size: 2rem; margin-bottom: 10px; opacity: 0.5;"></i>
                                 <p style="margin: 0;">No hay reproducciones recientes en Last.fm todavía.</p>
@@ -658,7 +1870,7 @@
                 container.innerHTML = `
                     <div class="player-card">
                         <div class="player-cover-wrapper">
-                            <img class="player-cover" src="${img}" alt="${tr.name}">
+                            <img class="player-cover" src="${safeUrl(img, '')}" alt="${escHtml(tr.name)}">
                             ${isLive ? `
                                 <div class="equalizer" title="Reproduciendo en vivo">
                                     <span></span><span></span><span></span><span></span>
@@ -666,27 +1878,24 @@
                             ` : ''}
                         </div>
                         <div class="player-details">
-                            <div class="player-status-tag ${isLive ? 'status-live' : 'status-recent'}">
+                            <div style="display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:800; text-transform:uppercase; padding:3px 8px; border-radius:10px; margin-bottom:6px; ${isLive ? 'background:rgba(29,185,84,0.15);color:#1DB954;border:1px solid rgba(29,185,84,0.3);' : 'background:rgba(255,255,255,0.08);color:#94a3b8;'}">
                                 <i class="fa-solid ${isLive ? 'fa-signal' : 'fa-clock'}"></i>
                                 ${isLive ? 'Reproduciendo ahora' : 'Última escuchada'}
                             </div>
-                            <h3 class="player-title" title="${tr.name}">
-                                <a href="${tr.url || tr.spotify_url}" target="_blank" rel="noopener">${tr.name}</a>
+                            <h3 class="player-title" title="${escHtml(tr.name)}">
+                                <a href="${safeUrl(tr.url || tr.spotify_url, '#')}" target="_blank" rel="noopener">${escHtml(tr.name)}</a>
                             </h3>
-                            <div class="player-artist">${tr.artist}</div>
-                            ${tr.album ? `<div class="player-album"><i class="fa-solid fa-compact-disc"></i> ${tr.album}</div>` : ''}
+                            <div class="player-artist">${escHtml(tr.artist)}</div>
+                            ${tr.album ? `<div class="player-album"><i class="fa-solid fa-compact-disc"></i> ${escHtml(tr.album)}</div>` : ''}
                             <div class="player-stats">
-                                <span><i class="fa-solid fa-play" style="color: #1DB954;"></i> ${tr.user_playcount || 0} reproducciones de este tema</span>
-                                <span><i class="fa-solid fa-user"></i> ${tr.user_artist_playcount || 0} del artista</span>
+                                <span><i class="fa-solid fa-play" style="color: #1DB954;"></i> ${Number(tr.user_playcount) || 0} plays de este tema</span>
+                                <span><i class="fa-solid fa-user"></i> ${Number(tr.user_artist_playcount) || 0} del artista</span>
                                 ${tr.global_listeners ? `<span><i class="fa-solid fa-users"></i> ${Number(tr.global_listeners).toLocaleString()} oyentes globales</span>` : ''}
                             </div>
                         </div>
-                        <div class="player-actions">
-                            <a href="${tr.spotify_url}" target="_blank" rel="noopener" class="btn-spotify">
-                                <i class="fa-brands fa-spotify"></i> Escuchar en Spotify
-                            </a>
-                            <a href="${tr.url}" target="_blank" rel="noopener" class="btn-lastfm">
-                                <i class="fa-brands fa-lastfm"></i> Last.fm
+                        <div style="display:flex; gap:10px; flex-shrink:0;">
+                            <a href="${safeUrl(tr.spotify_url, '#')}" target="_blank" rel="noopener" class="btn-spotify">
+                                <i class="fa-brands fa-spotify"></i> Abrir en Spotify
                             </a>
                         </div>
                     </div>
@@ -703,30 +1912,30 @@
                 const res = await fetch('/api/me/lastfm/top');
                 if (!res.ok) return;
                 const d = await res.json();
-                
+
                 const artists = d.top_artists || d.artists || [];
                 const artistsHtml = artists.length ? artists.slice(0, 5).map((a, i) => `
                     <div class="mini-item">
                         <div class="mini-rank">${i + 1}</div>
                         <div class="mini-info">
-                            <div class="mini-name"><a href="${a.url}" target="_blank" rel="noopener">${a.name}</a></div>
+                            <div class="mini-name"><a href="${safeUrl(a.url, '#')}" target="_blank" rel="noopener">${escHtml(a.name)}</a></div>
                         </div>
                         <div class="mini-count">${Number(a.playcount || 0).toLocaleString()} scrobbles</div>
                     </div>
-                `).join('') : '<div class="empty" style="padding: 10px;">Sin datos aún</div>';
+                `).join('') : '<div class="clean-slate" style="padding: 10px;">Sin datos aún</div>';
 
                 const tracks = d.top_tracks || d.tracks || [];
                 const tracksHtml = tracks.length ? tracks.slice(0, 5).map((t, i) => `
                     <div class="mini-item">
                         <div class="mini-rank">${i + 1}</div>
-                        ${t.image ? `<img class="mini-img" src="${t.image}" alt="">` : ''}
+                        ${t.image ? `<img class="mini-img" src="${safeUrl(t.image, '')}" alt="">` : ''}
                         <div class="mini-info">
-                            <div class="mini-name"><a href="${t.url}" target="_blank" rel="noopener">${t.name}</a></div>
-                            <div class="mini-sub">${t.artist}</div>
+                            <div class="mini-name"><a href="${safeUrl(t.url, '#')}" target="_blank" rel="noopener">${escHtml(t.name)}</a></div>
+                            <div class="mini-sub">${escHtml(t.artist)}</div>
                         </div>
                         <div class="mini-count">${Number(t.playcount || 0).toLocaleString()} plays</div>
                     </div>
-                `).join('') : '<div class="empty" style="padding: 10px;">Sin datos aún</div>';
+                `).join('') : '<div class="clean-slate" style="padding: 10px;">Sin datos aún</div>';
 
                 container.innerHTML = `
                     <div class="mini-top-card">
@@ -743,9 +1952,87 @@
             }
         }
 
+        // Active Sessions Security Management
+        function escHtml(s) {
+            if (s === null || s === undefined || s === '') return '';
+            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        // Solo http(s): evita enlaces javascript: con datos externos.
+        function safeUrl(u, fallback = '#') {
+            const v = String(u || '').trim();
+            return /^https?:\/\//i.test(v) ? escHtml(v) : fallback;
+        }
+
+        async function loadActiveSessions() {
+            const tbody = document.getElementById('sessions-table-body');
+            if (!tbody) return;
+            try {
+                const res = await fetch('/api/me/sessions');
+                if (!res.ok) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">No se pudieron cargar las sesiones activas</td></tr>';
+                    return;
+                }
+                const data = await res.json();
+                const sessions = data.sessions || [];
+                if (!sessions.length) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">No hay otras sesiones activas registradas.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = sessions.map(s => {
+                    const isCurrent = s.is_current;
+                    const badge = isCurrent
+                        ? '<span class="status-badge" style="background:rgba(0,255,136,0.15);color:var(--accent-green);"><i class="fa-solid fa-circle-check"></i> Sesión actual</span>'
+                        : '<span class="status-badge" style="background:rgba(148,163,184,0.15);color:#94a3b8;"><i class="fa-solid fa-laptop"></i> Activa</span>';
+                    const ua = s.user_agent ? escHtml(String(s.user_agent).substring(0, 65)) + (s.user_agent.length > 65 ? '...' : '') : 'Navegador desconocido';
+                    const ip = s.ip ? escHtml(s.ip) : '—';
+                    const lastActive = s.last_seen ? new Date(s.last_seen * 1000).toLocaleString() : 'Recientemente';
+                    return `<tr>
+                        <td><i class="fa-solid fa-display" style="color:#94a3b8;margin-right:8px;"></i><b>${ua}</b></td>
+                        <td><code style="background:rgba(255,255,255,0.06);padding:2px 6px;border-radius:4px;font-size:0.85rem;">${ip}</code></td>
+                        <td>${lastActive}</td>
+                        <td style="text-align:right;">${badge}</td>
+                    </tr>`;
+                }).join('');
+            } catch (e) {
+                console.error("loadActiveSessions error:", e);
+                tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">Error de conexión al cargar sesiones</td></tr>';
+            }
+        }
+
+        async function revokeAllOtherSessions() {
+            if (!confirm('¿Seguro que deseas cerrar la sesión en todos los demás dispositivos? Tu sesión actual seguirá activa.')) return;
+            try {
+                const res = await fetch('/api/me/sessions/revoke-all', { method: 'POST' });
+                const data = await res.json();
+                if (res.ok) {
+                    alert(data.message || 'Se han cerrado todas las demás sesiones.');
+                    await loadActiveSessions();
+                } else {
+                    alert(data.detail || 'Error al revocar sesiones.');
+                }
+            } catch (e) {
+                console.error('revokeAllOtherSessions error:', e);
+                alert('Error de conexión');
+            }
+        }
+
+        // Initialize All
+        loadProfile();
+        loadInfractions();
+        loadRankings();
         loadMusicSection();
+        loadActiveSessions();
     </script>
-    <script src="/static/js/i18n.js?v=5.7"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').then(reg => {
+                    reg.update();
+                }).catch(err => console.log('SW reg error:', err));
+            });
+        }
+    </script>
+    <script src="/static/js/i18n.js?v=5.8"></script>
     <script src="/static/js/cookies.js?v=2"></script>
 </body>
 </html>

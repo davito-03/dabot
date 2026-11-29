@@ -39,23 +39,67 @@ PAYMENT_LINKS = {
 # Features that stay free on every server.
 FREE_FEATURES = [
     "moderación, tickets, verificación web, multicuentas",
-    "radar de cuentas hackeadas (MrBeast / Nitro)",
+    "radar de cuentas hackeadas (MrBeast / Nitro / Phishing)",
     "niveles (servidor + global), economía, AutoMod, anti-raid",
     "logs, panel web básico, plantillas, bienvenida",
+    "constructor de embeds básico (1 embed, campos estándar)",
+    "visor web de transcripciones de tickets",
+    "presets de radio 24/7 en streaming",
+    "cola de peticiones de música con aprobación de DJ",
+    "lotería semanal y bote acumulativo de Langostitas",
+    "gestor de sugerencias con votos en la web",
+    "alianzas y treguas diplomáticas de bandas",
 ]
 
 # Features that require an active guild (or user) premium plan.
 PREMIUM_FEATURES = [
     "IA: mencionar a Dabot, /tldr, /aimod, dibujar, personalidad",
     "Backups completos (mensajes + archivos)",
-    "Comandos personalizados",
+    "Comandos personalizados ilimitados",
     "Cartas de rango / bienvenida a medida y nombre del bot",
+    "Bonus de servidor: +25% de XP y +25% en Economía (work/daily)",
+    "Voz en Alta Fidelidad: Bitrate desbloqueado hasta 384 kbps (calidad Estudio)",
+    "Insignia dorada de Servidor Premium en perfiles y leaderboard",
+    "Tienda de roles ampliada hasta 50 artículos",
     "Notas privadas ampliadas",
+    "Multi-Embed Studio (hasta 10 embeds encadenados y botones web)",
+    "Auditoría profunda de permisos (Security Score 0-100% y Auto-Fix)",
+    "Hub de cuarentena interactiva y aislamiento preventivo",
+    "Chat bidireccional moderador-usuario en apelaciones",
+    "Soundboard & TTS neuronal en vivo desde la dashboard",
+    "Playlists ilimitadas en la nube y compartición inter-servidor",
+    "Heatmap analítico semanal de horas punta (chat y voz)",
+    "Pase de temporada del servidor (Season Pass)",
+    "Resumen semanal de la comunidad por IA (Gemini Community Digest)",
 ]
+
+FEATURE_LIMITS = {
+    "embed_builder_max_embeds": {"free": 1, "premium": 10},
+    "embed_builder_max_fields": {"free": 10, "premium": 25},
+    "cloud_playlists_max": {"free": 1, "premium": 50},
+    "security_audit_autofix": {"free": False, "premium": True},
+    "appeal_live_chat": {"free": False, "premium": True},
+    "web_tts_soundboard": {"free": False, "premium": True},
+    "activity_heatmap": {"free": False, "premium": True},
+    "season_pass": {"free": False, "premium": True},
+    "community_ai_digest": {"free": False, "premium": True},
+}
+
+
+def is_feature_allowed(feature: str, is_premium: bool = False) -> bool:
+    """Comprueba si una característica está disponible según el estado premium."""
+    rule = FEATURE_LIMITS.get(feature)
+    if rule is None:
+        return True
+    if isinstance(rule, dict) and "premium" in rule and isinstance(rule["premium"], bool):
+        return rule["premium"] if is_premium else rule.get("free", False)
+    return True
 
 
 def normalize_plan(plan: str | None) -> str:
     raw = (plan or "monthly").strip().lower()
+    if raw in ("disabled", "off", "none", "revoked", "cancelado"):
+        return "disabled"
     aliases = {
         "month": "monthly", "mensual": "monthly", "30d": "monthly", "30": "monthly",
         "year": "yearly", "anual": "yearly", "annual": "yearly", "365d": "yearly", "1y": "yearly",
@@ -66,14 +110,18 @@ def normalize_plan(plan: str | None) -> str:
 
 def expires_iso(plan: str, from_dt: datetime | None = None) -> str:
     plan = normalize_plan(plan)
+    if plan == "disabled":
+        return (from_dt or datetime.now()).isoformat()
     now = from_dt or datetime.now()
-    days = PLANS[plan]["days"]
+    days = PLANS.get(plan, PLANS["monthly"])["days"]
     if days is None:
         return LIFETIME_EXPIRES
     return (now + timedelta(days=days)).isoformat()
 
 
 def is_active(expires_at, plan: str | None = None) -> bool:
+    if plan and str(plan).strip().lower() in ("disabled", "off", "none", "revoked", "cancelado"):
+        return False
     if normalize_plan(plan) == "lifetime":
         return True
     if not expires_at:
@@ -91,7 +139,10 @@ def is_active(expires_at, plan: str | None = None) -> bool:
 
 
 def plan_label(plan: str, lang: str = "es") -> str:
-    info = PLANS.get(normalize_plan(plan), PLANS["monthly"])
+    norm = normalize_plan(plan)
+    if norm == "disabled":
+        return "Desactivado" if str(lang or "es").lower().startswith("es") else "Disabled"
+    info = PLANS.get(norm, PLANS["monthly"])
     code = str(lang or "es").split("-")[0].lower()
     labels = info.get("labels") or {}
     return labels.get(code) or labels.get("en") or info.get("label_en") or plan

@@ -3,8 +3,6 @@ import discord
 from discord.ext import commands, tasks
 import random
 import datetime
-import yaml
-import os
 import math
 from utils.helpers import tr
 
@@ -185,6 +183,8 @@ class Leveling(commands.Cog):
         min_xp = config.get('text_xp', {}).get('min', 15)
         max_xp = config.get('text_xp', {}).get('max', 25)
         xp_gain = random.randint(min_xp, max_xp)
+        if await self.bot.db.is_guild_premium(message.guild, self.bot):
+            xp_gain = int(xp_gain * 1.25)
         result = await self.add_xp(message.guild.id, message.author.id, xp_gain)
         if result:
             leveled_up, new_level = result
@@ -202,6 +202,7 @@ class Leveling(commands.Cog):
             config = self.get_config(guild.id)
             if not config.get('enabled', False):
                 continue
+            is_premium = await self.bot.db.is_guild_premium(guild, self.bot)
             min_xp = config.get('voice_xp', {}).get('min', 10)
             max_xp = config.get('voice_xp', {}).get('max', 20)
             for channel in guild.voice_channels:
@@ -214,6 +215,8 @@ class Leveling(commands.Cog):
                     if any(role.id in config.get('ignored_roles', []) for role in member.roles):
                         continue
                     xp_gain = random.randint(min_xp, max_xp)
+                    if is_premium:
+                        xp_gain = int(xp_gain * 1.25)
                     result = await self.add_xp(guild.id, member.id, xp_gain)
                     if result:
                         leveled_up, new_level = result
@@ -342,13 +345,18 @@ class Leveling(commands.Cog):
         premium = await self.bot.db.fetch("SELECT custom_background FROM premium_guilds WHERE guild_id = ?", ctx.guild.id)
         if is_premium and premium and premium[0]:
             bg_url = premium[0]
-            footer_text = "Premium Server"
+            footer_text = "⭐ Servidor Premium • +25% XP"
+        elif is_premium:
+            bg_url = "assets/card_background.jpg"
+            footer_text = "⭐ Servidor Premium • +25% XP"
         else:
             bg_url = "assets/card_background.jpg"
             footer_text = ""
         leveling_config = self.get_config(ctx.guild.id)
         custom_text = leveling_config.get("card_custom_text", "") if is_premium else ""
-        layout = leveling_config.get("card_layout", {}) if is_premium else {}
+        layout = leveling_config.get("card_layout") or {}
+        if is_premium and not custom_text:
+            custom_text = "⭐ Servidor Premium"
         try:
             custom_text = (custom_text or "").format(
                 member=member.display_name,
@@ -372,7 +380,7 @@ class Leveling(commands.Cog):
             await ctx.send(file=file)
         except Exception as e:
             self.logger.error(f"Error generating rank card: {e}")
-            embed = discord.Embed(title=self._t(ctx, "leveling.rank_card_title", "Level card - {member}", member=member.display_name), color=discord.Color.purple())
+            embed = discord.Embed(title=self._t(ctx, "leveling.rank_card_title", "Level card - {member}", member=member.display_name), color=discord.Color.gold() if is_premium else discord.Color.purple())
             embed.add_field(name=self._t(ctx, "leveling.server_level", "Server level"), value=str(lvl), inline=True)
             embed.add_field(name=self._t(ctx, "leveling.server_xp", "Server XP"), value=f"{xp} / {xp_needed}", inline=True)
             gdat = await self.bot.db.fetch("SELECT xp, level FROM users WHERE user_id = ?", member.id)
@@ -384,13 +392,17 @@ class Leveling(commands.Cog):
     @level.command(name="leaderboard", description="View the server leaderboard.")
     async def level_leaderboard(self, ctx):
         top_users = await self.bot.db.fetch_all("SELECT user_id, xp, level FROM guild_levels WHERE guild_id = ? ORDER BY level DESC, xp DESC LIMIT 10", ctx.guild.id)
-        embed = discord.Embed(title=self._t(ctx, "leveling.leaderboard_title", "🌍 Server leaderboard"), color=discord.Color.blue())
+        is_premium = await self.bot.db.is_guild_premium(ctx.guild, self.bot)
+        title = "⭐ 🌍 Clasificación del Servidor (Premium)" if is_premium else self._t(ctx, "leveling.leaderboard_title", "🌍 Server leaderboard")
+        embed = discord.Embed(title=title, color=discord.Color.gold() if is_premium else discord.Color.blue())
         description = ""
         for idx, (user_id, xp, lvl) in enumerate(top_users, 1):
             user = ctx.guild.get_member(user_id)
             name = user.display_name if user else f"User {user_id}"
             description += f"**{idx}.** {name} • Lvl {lvl} • `{xp} XP`\n"
         embed.description = description or self._t(ctx, "leveling.leaderboard_empty", "No one has gained XP yet!")
+        if is_premium:
+            embed.set_footer(text="✨ Servidor Premium: +25% de XP activo para todos los miembros")
         await ctx.send(embed=embed)
 
     @level.command(name="set", description="Set a user's level (Admin).")

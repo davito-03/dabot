@@ -29,3 +29,6 @@ configs/*.yaml
 # Aider y temporales
 .aider*
 .env
+
+# Cookies de YouTube (secreto: sesión de cuenta)
+cookies.txt

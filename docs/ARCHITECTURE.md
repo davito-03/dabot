@@ -27,7 +27,7 @@ El Dockerfile es el mismo (`python:3.11-slim`, ffmpeg/libopus, gosu). `docker-en
 
 `.env` → `require_runtime_env("bot")` → `SUPER_OWNER_ID` → `patch_permissions` → intents explícitos (no `Intents.all()`) → `ConfigManager` → `bot.db.setup()` (WAL) → traductor de slash → `load_extensions()` → `bot.start`.
 
-`load_extensions()` recorre `cogs/*.py` y **salta** `tts` y `music`. Hoy hay 68 cargados y `tts.py` en disco sin cargar. Si el proceso muere en bucle (`restart_state.json`, 3 reinicios / 60 s) se para. Un `RepairEngine` puede restaurar backups de código si un arreglo automático dejó el árbol roto.
+`load_extensions()` recorre `cogs/*.py` y **salta** `roles` (librería auxiliar, no un cog). Hoy hay 93 cargados. Si el proceso muere en bucle (`restart_state.json`, 3 reinicios / 60 s) se para. Un `RepairEngine` puede restaurar backups de código si un arreglo automático dejó el árbol roto.
 
 `main.py` parchea `Context.send`, followups y `Message.edit` para traducir según el idioma del guild. Watchdog a ~1,15 s: si un slash no ha hecho ACK, hace `defer`.
 
@@ -60,6 +60,22 @@ Páginas estáticas desde `templates/`. JS/CSS en `static/`. i18n del panel en `
 `cogs/chatbot.py` enruta a un pool (Gemini, Groq, Cohere, OpenAI, OpenRouter, HF, Cloudflare) según complejidad y si el guild es premium. `utils/gemini_client.py` rota claves y enfría 429.
 
 Tools que ve un usuario normal: búsqueda, imagen, crypto, clima, Wikipedia, QR, recordatorios, status de web (con bloqueo SSRF). Owner: `read_file` / `list_dir` vía `utils/llm_fs.py` (allow-list `cogs/`, `utils/`, docs, etc.; jamás `.env`, `data/`, `configs/`). No existen tools de escritura ni de `systemctl`.
+
+## Música
+
+Dos motores de reproducción y un recomendador común:
+
+| Pieza | Dónde | Qué hace |
+| --- | --- | --- |
+| Dabot | `cogs/music.py` + `utils/music_core.py` | Baja el audio a `/tmp/dabot_music_cache` con yt-dlp y lo reproduce desde disco. |
+| Dabot's DJ (4 bots) | `/opt/dabot-dj/musicbot/` (fuera de este repo) | Audio por tubería yt-dlp → FFmpeg, encadenado sin cortes y caché en tmpfs. |
+| Recomendador | `utils/music_reco.py` | El mismo fichero para todos. Los DJ lo montan en `/app/music_reco.py` desde su `docker-compose.yml`. |
+
+`utils/music_reco.py` decide el autoplay y `/similar`, filtra mixes y versiones raras, da las sugerencias de `/play` y del buscador de la web, y rechaza enlaces a la red interna. Parte de las canciones que la gente pidió, pasa cada una a su pista de estudio en YouTube Music y usa su radio. Si YouTube Music no responde, vuelve al mix de YouTube con el filtro por título. Región con `MUSIC_RECO_REGION` (por defecto `ES`).
+
+La web manda órdenes por la tabla `music_commands`. Cada bot reserva la fila (`pending` → `processing`) antes de ejecutarla, así una orden la atiende un solo bot: el que está en el canal de voz de quien pulsa. Las órdenes de más de 20 s se ignoran. El estado que pinta la web sale de `music_player_state`, una fila por servidor.
+
+Pendiente: `music_player_state` no distingue bots, así que con dos bots sonando en el mismo servidor la web enseña al último que escribió.
 
 ## Observabilidad
 

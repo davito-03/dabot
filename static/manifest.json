@@ -1,0 +1,48 @@
+{
+  "name": "Dabot — Ecosistema Discord",
+  "short_name": "Dabot",
+  "description": "Panel de control web y plataforma de Dabot para comunidades de Discord.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#060913",
+  "theme_color": "#ff5252",
+  "icons": [
+    {
+      "src": "/static/img/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/img/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/img/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ],
+  "categories": ["utilities", "social", "productivity"],
+  "shortcuts": [
+    {
+      "name": "Panel de Control",
+      "url": "/dashboard",
+      "description": "Gestionar servidores y módulos"
+    },
+    {
+      "name": "Mi Cuenta & Sanciones",
+      "url": "/cuenta",
+      "description": "Historial de sanciones y apelaciones"
+    },
+    {
+      "name": "Descubrimiento de Servidores",
+      "url": "/servers",
+      "description": "Explorar comunidades de Dabot"
+    }
+  ]
+}

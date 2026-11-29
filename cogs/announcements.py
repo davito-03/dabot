@@ -21,7 +21,11 @@ class Announcements(commands.Cog):
         asyncio.create_task(self._check_source_access())
 
     async def _check_source_access(self):
-        await self.bot.wait_until_ready()
+        try:
+            await self.bot.wait_until_ready()
+        except RuntimeError:
+            while not self.bot.is_ready():
+                await asyncio.sleep(1)
         guild = self.bot.get_guild(SOURCE_GUILD_ID)
         channel = self.bot.get_channel(SOURCE_CHANNEL_ID)
         if not guild or not channel:

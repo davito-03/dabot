@@ -70,7 +70,9 @@ DEFAULT_CONFIG = {
         "enabled": False,
         "channel_ids": [],
         "personality_prompt": "",
-        "toxicity_threshold": 0.8
+        "toxicity_threshold": 0.8,
+        "emotional_support": False,
+        "voice_transcription": False
     },
     "economy": {
         "enabled": True,
@@ -79,6 +81,8 @@ DEFAULT_CONFIG = {
     "tickets": {
         "category_name": "Tickets",
         "transcript_channel_id": "",
+        "close_permission": "everyone",
+        "send_transcript_dm": False,
         "staff_roles": ["Staff", "Moderator", "Support"],
         "categories": [
             {"id": "support", "label": "Soporte", "emoji": "📩", "description": "Ayuda general", "category": "Tickets · Soporte"},
@@ -289,6 +293,9 @@ class ConfigManager:
             return value
         except (KeyError, TypeError):
             return None
+
+    # Alias for get to match set_config
+    get_config = get
 
     def set_config(self, guild_id, key, value):
         """

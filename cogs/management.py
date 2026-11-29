@@ -8,7 +8,6 @@ import os
 import json
 import datetime
 from typing import Literal
-from discord import app_commands
 
 class Management(commands.Cog):
     def __init__(self, bot):
@@ -705,8 +704,10 @@ class Management(commands.Cog):
                 )
                 from utils.webhooks import send_webhook
                 await send_webhook(self.bot, channel, content=message, file=file)
+            except discord.Forbidden:
+                self.logger.warning("Missing permissions to send welcome message in guild %s channel %s", member.guild.id, channel.id)
             except Exception as e:
-                self.logger.error(f"Error generating welcome card: {e}")
+                self.logger.warning(f"Error generating welcome card: {e}")
                 try:
                     color_hex = config.get('color', '0x00ff00')
                     color = int(color_hex, 16)
@@ -716,11 +717,17 @@ class Management(commands.Cog):
                 embed.set_thumbnail(url=member.avatar.url if member.avatar else member.default_avatar.url)
                 embed.set_footer(text=f"Member #{member_count}")
                 embed.timestamp = discord.utils.utcnow()
-                from utils.webhooks import send_webhook
-                await send_webhook(self.bot, channel, embed=embed)
+                try:
+                    from utils.webhooks import send_webhook
+                    await send_webhook(self.bot, channel, embed=embed)
+                except Exception:
+                    pass
         else:
-            from utils.webhooks import send_webhook
-            await send_webhook(self.bot, channel, content=message)
+            try:
+                from utils.webhooks import send_webhook
+                await send_webhook(self.bot, channel, content=message)
+            except Exception:
+                pass
 
         # Handle Welcome DM
         if config.get('dm_enabled', False):

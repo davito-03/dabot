@@ -1,6 +1,6 @@
 import discord
 from discord.ext import commands
-import datetime
+from utils.webhooks import send_webhook
 
 class AutoResponse(commands.Cog):
     def __init__(self, bot):
@@ -12,7 +12,7 @@ class AutoResponse(commands.Cog):
             return
         
         # Get all auto-responses for this guild
-        responses = await self.bot.db.fetch_all(
+        responses = await self.bot.db.fetch_all_cached(
             "SELECT trigger, response FROM auto_responses WHERE guild_id = ?",
             message.guild.id
         )
@@ -24,7 +24,7 @@ class AutoResponse(commands.Cog):
         
         for trigger, response in responses:
             if trigger.lower() in content_lower:
-                await message.channel.send(response)
+                await send_webhook(self.bot, message.channel, content=response)
                 break  # Only respond to first match
     
     @commands.command(name="addresponse")

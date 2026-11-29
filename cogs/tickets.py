@@ -10,7 +10,6 @@ import discord
 from discord.ext import commands
 import datetime
 import os
-import yaml
 import asyncio
 import aiohttp
 import io
@@ -18,6 +17,8 @@ import re
 from typing import Optional
 import json
 from utils.helpers import DASHBOARD_URL
+from utils.ticket_transcript import generate_ticket_transcript_html, save_transcript_file
+from utils import ai_quota
 
 log = logging.getLogger("Dabot.Tickets")
 
@@ -168,6 +169,50 @@ async def _get_or_create_webhook(channel: discord.TextChannel, name: str = "Dabo
 
 
 # ---------------------------------------------------------------------------
+# Helper – comprobar permisos de staff en tickets
+# ---------------------------------------------------------------------------
+
+def is_ticket_staff_member(member: discord.Member, bot, guild_id: int) -> bool:
+    """Comprueba si un usuario tiene permisos de staff para gestionar/cerrar tickets."""
+    if not isinstance(member, discord.Member):
+        return False
+    if getattr(member.guild, "owner_id", None) and member.id == member.guild.owner_id:
+        return True
+    perms = getattr(member, "guild_permissions", None)
+    if perms and (perms.administrator or perms.manage_guild or perms.manage_channels):
+        return True
+
+    cfg_fn = getattr(bot.config, "get_config", None) or getattr(bot.config, "get", None)
+    tickets_cfg = cfg_fn(guild_id, "tickets") if callable(cfg_fn) else {}
+    if not isinstance(tickets_cfg, dict):
+        tickets_cfg = {}
+    staff_roles = set(tickets_cfg.get("staff_roles") or ["Staff", "Moderator", "Support"])
+    staff_role_ids = set()
+    for rid in (tickets_cfg.get("staff_role_ids") or []):
+        try:
+            staff_role_ids.add(int(rid))
+        except (ValueError, TypeError):
+            pass
+
+    mod_cfg = cfg_fn(guild_id, "moderation") if callable(cfg_fn) else {}
+    if not isinstance(mod_cfg, dict):
+        mod_cfg = {}
+    for r in (mod_cfg.get("staff_roles") or []):
+        staff_roles.add(r)
+    for rid in (mod_cfg.get("staff_role_ids") or []):
+        try:
+            staff_role_ids.add(int(rid))
+        except (ValueError, TypeError):
+            pass
+
+    for role in getattr(member, "roles", []):
+        if role.id in staff_role_ids or role.name in staff_roles:
+            return True
+
+    return False
+
+
+# ---------------------------------------------------------------------------
 # Cog principal
 # ---------------------------------------------------------------------------
 
@@ -179,8 +224,11 @@ class Tickets(commands.Cog):
         self._ticket_ids: dict = {}  # channel_id -> web ticket id
         # Cache de webhooks: log_channel_id -> Webhook
         self._webhooks: dict = {}
+        # Canales de tickets que ya recibieron triage IA
+        self._triaged_channels: set = set()
 
     async def cog_load(self):
+        await ai_quota.ensure_schema_async(self.bot)
         await self.bot.db.execute('''
             CREATE TABLE IF NOT EXISTS active_tickets (
                 channel_id INTEGER PRIMARY KEY,
@@ -195,6 +243,9 @@ class Tickets(commands.Cog):
         for sql in (
             "ALTER TABLE tickets ADD COLUMN category TEXT",
             "ALTER TABLE tickets ADD COLUMN web_url TEXT",
+            "ALTER TABLE tickets ADD COLUMN transcript_url TEXT",
+            "ALTER TABLE tickets ADD COLUMN transcript_message_id INTEGER",
+            "ALTER TABLE tickets ADD COLUMN transcript_channel_id INTEGER",
             "ALTER TABLE ticket_messages ADD COLUMN edited INTEGER DEFAULT 0",
             "ALTER TABLE ticket_messages ADD COLUMN previous_content TEXT",
         ):
@@ -395,9 +446,152 @@ class Tickets(commands.Cog):
         )
         await canal.send(embed=embed)
         await interaction.response.send_message(
-            f"✅ Logs de tickets en {canal.mention}. Nombre + enlace web en cada apertura.",
+            f"✅ Logs de tickets en {canal.mention}. Nombre + enlace web en cada apertura.\n"
+            f"💡 *Consejo:* Usa `/ticket retroactivo` si quieres que los tickets cerrados anteriores también se suban a este canal.",
             ephemeral=True,
         )
+
+    @ticket_group.command(
+        name="retroactivo",
+        description="Aplica el efecto retroactivo: genera el HTML de tickets anteriores y lo sube al registro.",
+    )
+    async def ticket_retroactivo_slash(self, interaction: discord.Interaction):
+        guild = interaction.guild
+        if not guild:
+            await interaction.response.send_message("❌ Este comando solo puede usarse en un servidor.", ephemeral=True)
+            return
+        if not (interaction.user.guild_permissions.administrator or interaction.user.guild_permissions.manage_guild):
+            await interaction.response.send_message("❌ Requiere permisos de Administrador o Gestionar Servidor.", ephemeral=True)
+            return
+
+        log_channel = await self._get_log_channel(guild)
+        if not log_channel:
+            await interaction.response.send_message(
+                "❌ No hay canal de registro de tickets configurado. Configúralo primero con `/ticket logs <#canal>`.",
+                ephemeral=True
+            )
+            return
+
+        await interaction.response.defer(ephemeral=True)
+
+        rows = await self.bot.db.fetch_all(
+            """SELECT id, channel_id, opener_id, opener_name, category, reason, status, created_at, closed_at
+               FROM tickets
+               WHERE guild_id = ? AND (transcript_message_id IS NULL OR transcript_url IS NULL)
+               ORDER BY id ASC""",
+            guild.id
+        )
+
+        if not rows:
+            await interaction.followup.send("✅ Todos los tickets registrados ya tienen su transcripción subida al canal de registros.", ephemeral=True)
+            return
+
+        processed = 0
+        errors = 0
+
+        for r in rows:
+            tid = r[0]
+            ch_id = r[1]
+            opener_id = str(r[2] or "")
+            opener_name = r[3] or "Usuario"
+            category = r[4] or "Soporte"
+            reason = r[5] or "—"
+            status = r[6]
+
+            if status != "closed":
+                ch_obj = guild.get_channel(ch_id)
+                if not ch_obj:
+                    try:
+                        ch_obj = await self.bot.fetch_channel(ch_id)
+                    except Exception:
+                        ch_obj = None
+                if not ch_obj:
+                    await self.bot.db.execute(
+                        "UPDATE tickets SET status = 'closed', closed_at = datetime('now') WHERE id = ?",
+                        tid
+                    )
+
+            try:
+                msg_rows = await self.bot.db.fetch_all(
+                    """SELECT id, discord_message_id, user_id, username, avatar, content,
+                              attachments, deleted, created_at, edited, previous_content
+                       FROM ticket_messages WHERE ticket_id = ? ORDER BY id ASC""",
+                    tid,
+                )
+                msgs_list = []
+                for mr in msg_rows:
+                    msgs_list.append({
+                        "id": mr[0],
+                        "discord_message_id": mr[1],
+                        "user_id": mr[2],
+                        "username": mr[3],
+                        "avatar": mr[4],
+                        "content": mr[5],
+                        "attachments": mr[6],
+                        "deleted": mr[7],
+                        "created_at": mr[8],
+                        "edited": mr[9] if len(mr) > 9 else 0,
+                        "previous_content": mr[10] if len(mr) > 10 else None,
+                    })
+
+                ticket_info = {
+                    "id": tid,
+                    "guild_id": guild.id,
+                    "opener_id": opener_id,
+                    "opener_name": opener_name,
+                    "category": category,
+                }
+
+                html_transcript = await generate_ticket_transcript_html(
+                    ticket=ticket_info,
+                    messages=msgs_list,
+                    guild=guild,
+                    bot=self.bot,
+                )
+                transcript_path = save_transcript_file(guild.id, tid, html_transcript)
+
+                web_url = self._ticket_web_url(guild.id, tid)
+                cat = ticket_category(category, self.bot, guild.id)
+                embed = discord.Embed(
+                    title=f"🔒 Registro de Ticket #{tid} (Retroactivo)",
+                    description=(
+                        f"Transcripción oficial generada y archivada (Efecto retroactivo).\n\n"
+                        f"• **Abierto por:** {opener_name} (`{opener_id}`)\n"
+                        f"• **Categoría:** {cat.get('emoji', '📩')} {cat.get('label', category)}\n"
+                        f"• **Motivo:** {reason}\n"
+                        f"• **Enlace Web:** [Ver en Dashboard]({web_url})\n\n"
+                        f"📎 *Archivo HTML adjunto con todas las fotos, vídeos y audios incrustados en Base64.*"
+                    ),
+                    color=0x00FF88,
+                )
+                embed.set_footer(text="Dabot · dabot.davito.es")
+
+                view = self._ticket_log_view(web_url)
+                file_att = discord.File(transcript_path, filename=f"ticket-{tid}.html")
+
+                sent_msg = await log_channel.send(
+                    content=f"🔒 **Ticket #{tid}** · {web_url}",
+                    embed=embed,
+                    view=view,
+                    file=file_att,
+                )
+                if sent_msg and sent_msg.attachments:
+                    att = sent_msg.attachments[0]
+                    await self.bot.db.execute(
+                        """UPDATE tickets 
+                           SET transcript_url = ?, transcript_message_id = ?, transcript_channel_id = ?
+                           WHERE id = ?""",
+                        att.url, sent_msg.id, log_channel.id, tid,
+                    )
+                processed += 1
+            except Exception as e:
+                log.error(f"Error procesando transcripción retroactiva para ticket #{tid}: {e}")
+                errors += 1
+
+        msg = f"✅ Efecto retroactivo completado: **{processed}** tickets archivados con su transcripción HTML en {log_channel.mention}."
+        if errors > 0:
+            msg += f" (⚠️ {errors} errores)."
+        await interaction.followup.send(msg, ephemeral=True)
 
     @ticket_group.command(name="stats", description="Estadísticas de tickets y CSAT")
     async def ticket_stats_slash(self, interaction: discord.Interaction):
@@ -414,6 +608,70 @@ class Tickets(commands.Cog):
             await interaction.response.send_message("❌ Módulo de tickets extra no cargado.", ephemeral=True)
             return
         await extras.staff_ratings(interaction, staff_member)
+
+    @ticket_group.command(name="closepermission", description="Configura quién puede cerrar los tickets (solamente staff o todas las personas).")
+    @discord.app_commands.describe(permiso="Quién puede cerrar los tickets")
+    @discord.app_commands.choices(permiso=[
+        discord.app_commands.Choice(name="Solamente Staff", value="staff_only"),
+        discord.app_commands.Choice(name="Todas las personas (Staff y miembros)", value="everyone"),
+    ])
+    async def ticket_close_permission_slash(self, interaction: discord.Interaction, permiso: discord.app_commands.Choice[str]):
+        if not interaction.guild:
+            await interaction.response.send_message("❌ Este comando solo puede usarse en un servidor.", ephemeral=True)
+            return
+        if not (interaction.user.guild_permissions.administrator or interaction.user.guild_permissions.manage_guild):
+            await interaction.response.send_message("❌ Requiere permisos de Administrador o Gestionar Servidor.", ephemeral=True)
+            return
+
+        self.bot.config.set_config(interaction.guild.id, "tickets.close_permission", permiso.value)
+        msg = "🔒 Ahora **solamente el staff** puede cerrar los tickets." if permiso.value == "staff_only" else "🔓 Ahora **todas las personas** pueden cerrar los tickets."
+        await interaction.response.send_message(f"✅ Configuración actualizada: {msg}", ephemeral=True)
+
+    @ticket_group.command(name="close", description="Cierra el canal del ticket actual.")
+    async def ticket_close_slash(self, interaction: discord.Interaction):
+        channel = interaction.channel
+        guild = interaction.guild
+        if not guild or not channel:
+            await interaction.response.send_message("❌ Este comando solo puede usarse en un servidor.", ephemeral=True)
+            return
+
+        tid = self._ticket_ids.get(channel.id) or await self._web_ticket_id(channel.id)
+        is_ticket_name = getattr(channel, "name", "").startswith("ticket-")
+        is_ticket_cat = getattr(channel, "category", None) and "ticket" in channel.category.name.lower()
+        if not tid and not (is_ticket_name or is_ticket_cat):
+            await interaction.response.send_message("❌ Este canal no parece ser un ticket activo.", ephemeral=True)
+            return
+
+        tickets_cfg = self.bot.config.get(guild.id, "tickets") or {}
+        close_perm = str(tickets_cfg.get("close_permission") or "everyone").lower()
+
+        if close_perm in ("staff_only", "staff"):
+            member = interaction.user if isinstance(interaction.user, discord.Member) else guild.get_member(interaction.user.id)
+            if not member or not is_ticket_staff_member(member, self.bot, guild.id):
+                await interaction.response.send_message(
+                    "❌ Solo los miembros del staff pueden cerrar este ticket según la configuración del servidor.",
+                    ephemeral=True
+                )
+                return
+
+        opener = None
+        if getattr(channel, "topic", None):
+            match = re.search(r"\((\d+)\)", channel.topic)
+            if match:
+                try:
+                    opener = guild.get_member(int(match.group(1)))
+                except Exception:
+                    pass
+
+        embed_conf = discord.Embed(
+            description="¿Seguro que quieres cerrar este ticket?",
+            color=0xffaa00
+        )
+        await interaction.response.send_message(
+            embed=embed_conf, 
+            view=CloseConfirmView(self.bot, self, opener), 
+            ephemeral=True
+        )
 
     @commands.command(name="setup_tickets")
     @commands.has_permissions(administrator=True)
@@ -445,6 +703,8 @@ class Tickets(commands.Cog):
         if not message.channel.name.startswith("ticket-"):
             return
         await self._mirror_message(message, deleted=False)
+        if message.content and not message.content.startswith(("/", "!", ".")):
+            asyncio.create_task(self._perform_ai_triage(message))
 
     @commands.Cog.listener()
     async def on_message_edit(self, before: discord.Message, after: discord.Message):
@@ -502,6 +762,107 @@ class Tickets(commands.Cog):
         if not message.channel.name.startswith("ticket-"):
             return
         await self._mirror_message(message, deleted=True)
+
+    async def _perform_ai_triage(self, message: discord.Message):
+        if not message.guild or not isinstance(message.channel, discord.TextChannel):
+            return
+        if message.channel.id in self._triaged_channels:
+            return
+
+        ticket_row = await self.bot.db.fetch(
+            "SELECT id, opener_id, category FROM tickets WHERE channel_id = ? AND status = 'open'",
+            message.channel.id,
+        )
+        if not ticket_row:
+            return
+        ticket_id = ticket_row[0]
+        opener_id = ticket_row[1]
+        category = ticket_row[2] if len(ticket_row) > 2 else "other"
+        if int(opener_id) != message.author.id:
+            return
+
+        self._triaged_channels.add(message.channel.id)
+
+        allowed, used, max_lim, info_msg = await ai_quota.check_and_consume_quota(
+            self.bot, message.guild.id, "tickets", consume=True
+        )
+        if not allowed:
+            embed = discord.Embed(
+                description=f"ℹ️ *Triage IA no disponible: {info_msg}. Un moderador humano te atenderá.*",
+                color=0x888888,
+            )
+            try:
+                await message.channel.send(embed=embed)
+            except Exception:
+                pass
+            return
+
+        prompt = (
+            f"Eres Dabot, el asistente inteligente y profesional de soporte de la comunidad.\n"
+            f"El usuario {message.author.display_name} abrió un ticket en la categoría '{category}' y escribió su consulta inicial:\n\n"
+            f"\"{message.content}\"\n\n"
+            "Tu tarea:\n"
+            "1. Analiza el problema con precisión.\n"
+            "2. Clasifica la urgencia técnica en exactamente una de estas palabras: [Baja], [Media], [Alta] o [Crítica].\n"
+            "3. Si es una duda frecuente (cómo verificarse, cómo ganar dinero en la economía, comandos del bot o normas del servidor), responde con una explicación directa, educada y paso a paso (3 a 5 líneas).\n"
+            "4. Si requiere intervención obligatoria del staff (reportes de usuarios, estafas, apelaciones de sanciones, problemas de pagos o permisos), indica amablemente que el caso ha sido categorizado para los moderadores.\n\n"
+            "Formato estricto de respuesta:\n"
+            "[URGENCIA]: (Baja | Media | Alta | Crítica)\n"
+            "[RESUMEN_STAFF]: (Una frase concisa resumiendo el problema para el equipo)\n"
+            "[RESPUESTA_USUARIO]: (El mensaje de ayuda o estado que leerá el usuario)\n"
+        )
+
+        try:
+            chatbot_cog = self.bot.get_cog("Chatbot")
+            response_text = None
+            if chatbot_cog and hasattr(chatbot_cog, "ai"):
+                msgs = [{"role": "user", "content": prompt}]
+                res, _, _ = await chatbot_cog.ai.generate_response(msgs, use_tools=False, is_premium=True)
+                if res and res.strip():
+                    response_text = res.strip()
+            if not response_text:
+                from utils.gemini_client import generate_text
+                response_text = await generate_text(prompt, timeout=16)
+
+            if not response_text:
+                return
+
+            urgency = "Media"
+            staff_summary = ""
+            user_reply = ""
+            for line in response_text.splitlines():
+                line_str = line.strip()
+                if line_str.startswith("[URGENCIA]:"):
+                    urgency = line_str.replace("[URGENCIA]:", "").strip().strip("[]")
+                elif line_str.startswith("[RESUMEN_STAFF]:"):
+                    staff_summary = line_str.replace("[RESUMEN_STAFF]:", "").strip()
+                elif line_str.startswith("[RESPUESTA_USUARIO]:"):
+                    user_reply = line_str.replace("[RESPUESTA_USUARIO]:", "").strip()
+
+            if not user_reply:
+                user_reply = response_text
+
+            color_map = {"Baja": 0x00FF88, "Media": 0xF59E0B, "Alta": 0xF97316, "Crítica": 0xEF4444}
+            color = color_map.get(urgency, 0x00FF88)
+
+            embed = discord.Embed(
+                title="🤖 Triage Asistencial · Dabot AI",
+                description=user_reply[:3500],
+                color=color,
+                timestamp=datetime.datetime.utcnow(),
+            )
+            if staff_summary:
+                embed.add_field(
+                    name="📋 Resumen para Staff",
+                    value=f"**Prioridad [{urgency}]:** {staff_summary}",
+                    inline=False,
+                )
+            embed.set_footer(text=f"Ticket #{ticket_id} · Cuota mensual IA: {used}/{max_lim}")
+
+            view = TicketTriageView(self.bot, self, message.channel.id)
+            await message.channel.send(embed=embed, view=view)
+        except Exception as e:
+            log.warning(f"Error en triage IA para ticket #{ticket_id}: {e}")
 
     # ------------------------------------------------------------------
     # Lógica interna
@@ -645,6 +1006,9 @@ class Tickets(commands.Cog):
         web_url: str,
         closed: bool = False,
         closer: discord.Member | None = None,
+        duration: str | None = None,
+        msg_count: int | None = None,
+        staff_handler: str | None = None,
     ) -> discord.Embed:
         emoji = cat.get("emoji") or "🎫"
         label = cat.get("label") or cat.get("id") or "Ticket"
@@ -662,6 +1026,12 @@ class Tickets(commands.Cog):
         )
         if closer:
             embed.add_field(name="Cerrado por", value=f"{closer.mention} (`{closer.id}`)", inline=True)
+        if duration:
+            embed.add_field(name="⏱️ Duración", value=duration, inline=True)
+        if msg_count is not None:
+            embed.add_field(name="💬 Mensajes", value=str(msg_count), inline=True)
+        if staff_handler:
+            embed.add_field(name="👤 Atendido por", value=staff_handler, inline=True)
         embed.add_field(name="Motivo", value=(reason or "—")[:1024], inline=False)
         embed.add_field(name="Enlace web", value=web_url, inline=False)
         embed.set_thumbnail(url=str(opener.display_avatar.url))
@@ -832,6 +1202,72 @@ class Tickets(commands.Cog):
                    WHERE id = ?""",
                 datetime.datetime.utcnow().isoformat(), closer.id, str(closer), tid,
             )
+            
+        transcript_path = None
+        if tid:
+            try:
+                # Obtener mensajes del ticket
+                msg_rows = await self.bot.db.fetch_all(
+                    """SELECT id, discord_message_id, user_id, username, avatar, content,
+                              attachments, deleted, created_at, edited, previous_content
+                       FROM ticket_messages WHERE ticket_id = ? ORDER BY id ASC""",
+                    tid,
+                )
+                msgs_list = []
+                for mr in msg_rows:
+                    msgs_list.append({
+                        "id": mr[0],
+                        "discord_message_id": mr[1],
+                        "user_id": mr[2],
+                        "username": mr[3],
+                        "avatar": mr[4],
+                        "content": mr[5],
+                        "attachments": mr[6],
+                        "deleted": mr[7],
+                        "created_at": mr[8],
+                        "edited": mr[9] if len(mr) > 9 else 0,
+                        "previous_content": mr[10] if len(mr) > 10 else None,
+                    })
+
+                t_row = await self.bot.db.fetch(
+                    "SELECT id, guild_id, opener_id, opener_name, category, reason, created_at FROM tickets WHERE id = ?",
+                    tid,
+                )
+                ticket_info = {
+                    "id": tid,
+                    "guild_id": ticket_channel.guild.id,
+                    "opener_id": str(t_row[2]) if t_row and t_row[2] else (str(opener.id) if opener else ""),
+                    "opener_name": t_row[3] if t_row and t_row[3] else (str(opener) if opener else "Usuario"),
+                    "category": t_row[4] if t_row and t_row[4] else "Soporte",
+                }
+
+                html_transcript = await generate_ticket_transcript_html(
+                    ticket=ticket_info,
+                    messages=msgs_list,
+                    guild=ticket_channel.guild,
+                    bot=self.bot,
+                )
+                transcript_path = save_transcript_file(ticket_channel.guild.id, tid, html_transcript)
+            except Exception as e:
+                log.error(f"Error generando transcripción HTML para ticket #{tid}: {e}")
+
+            tickets_cfg = self.bot.config.get(ticket_channel.guild.id, "tickets") or {}
+            send_dm = tickets_cfg.get("send_transcript_dm", False)
+            if opener and send_dm and transcript_path and os.path.isfile(transcript_path):
+                try:
+                    transcript_file_dm = discord.File(
+                        transcript_path,
+                        filename=f"ticket_{tid}_transcript.html",
+                    )
+                    dm_embed = discord.Embed(
+                        title=f"Ticket #{tid} Cerrado",
+                        description="Tu ticket ha sido cerrado. Adjunto la transcripción oficial en HTML con todos los archivos multimedia incrustados.",
+                        color=0x00FF88,
+                    )
+                    await opener.send(embed=dm_embed, file=transcript_file_dm)
+                except Exception as exc:
+                    log.warning(f"Error enviando DM de transcripcion al opener ({opener.id}): {exc}")
+
         self._ticket_ids.pop(ticket_channel.id, None)
         self._ticket_threads.pop(ticket_channel.id, None)
         await self.bot.db.execute("DELETE FROM active_tickets WHERE channel_id = ?", ticket_channel.id)
@@ -848,6 +1284,27 @@ class Tickets(commands.Cog):
         reason = row[1] if row else "—"
         cat = ticket_category(cat_id, self.bot, ticket_channel.guild.id)
         who = opener or closer
+        calc_duration = None
+        calc_staff = None
+        if t_row and len(t_row) > 6 and t_row[6]:
+            try:
+                c_at = datetime.datetime.fromisoformat(str(t_row[6]).replace("Z", "+00:00"))
+                if c_at.tzinfo is None:
+                    c_at = c_at.replace(tzinfo=datetime.timezone.utc)
+                delta = datetime.datetime.now(datetime.timezone.utc) - c_at
+                hrs, rem = divmod(int(delta.total_seconds()), 3600)
+                mins, _ = divmod(rem, 60)
+                calc_duration = f"{hrs}h {mins}m" if hrs else f"{mins}m"
+            except Exception:
+                pass
+
+        opener_id_str = str(t_row[2]) if t_row and t_row[2] else (str(opener.id) if opener else "")
+        for m_item in (msgs_list if 'msgs_list' in locals() else []):
+            u_id = str(m_item.get("user_id") or "")
+            if u_id and u_id != opener_id_str and u_id != str(self.bot.user.id):
+                calc_staff = m_item.get("username")
+                break
+
         if log_channel:
             embed = self._ticket_log_embed(
                 ticket_id=int(tid or 0),
@@ -858,16 +1315,31 @@ class Tickets(commands.Cog):
                 web_url=web_url,
                 closed=True,
                 closer=closer,
+                duration=calc_duration,
+                msg_count=len(msgs_list) if 'msgs_list' in locals() and msgs_list else 0,
+                staff_handler=calc_staff,
             )
             view = self._ticket_log_view(web_url)
+            log_files = []
+            if transcript_path and os.path.isfile(transcript_path):
+                log_files.append(discord.File(transcript_path, filename=f"ticket-{tid}.html"))
             try:
-                await log_channel.send(
+                sent_msg = await log_channel.send(
                     content=f"🔒 **{ticket_channel.name}** · {web_url}",
                     embed=embed,
                     view=view,
+                    files=log_files,
                 )
-            except Exception:
-                pass
+                if sent_msg and sent_msg.attachments and tid:
+                    att = sent_msg.attachments[0]
+                    await self.bot.db.execute(
+                        """UPDATE tickets 
+                           SET transcript_url = ?, transcript_message_id = ?, transcript_channel_id = ?
+                           WHERE id = ?""",
+                        att.url, sent_msg.id, log_channel.id, tid,
+                    )
+            except Exception as exc:
+                log.warning(f"Error enviando log con transcripción: {exc}")
 
         if not thread_id or not log_channel:
             return
@@ -1173,6 +1645,56 @@ class LegacyOpenTicketButton(discord.ui.View):
         await launcher.open_ticket(interaction, cats[0]["id"] if cats else "other")
 
 
+class CloseConfirmView(discord.ui.View):
+    def __init__(self, bot, cog, opener=None):
+        super().__init__(timeout=60.0)
+        self.bot = bot
+        self.cog = cog
+        self.opener = opener
+
+    @discord.ui.button(label="Confirmar Cierre", style=discord.ButtonStyle.green, emoji="✅")
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
+        for child in self.children:
+            child.disabled = True
+        try:
+            await interaction.response.edit_message(content="✅ Cerrando ticket...", embed=None, view=None)
+        except Exception:
+            pass
+
+        channel = interaction.channel
+        if not channel:
+            return
+
+        embed = discord.Embed(
+            description=f"🔒 Ticket cerrado por **{interaction.user.display_name}**. Se eliminará en 10 segundos.",
+            color=0xff4444,
+        )
+        try:
+            await channel.send(embed=embed)
+        except Exception:
+            pass
+        
+        if self.cog:
+            await self.cog.close_ticket_log(channel, interaction.user, self.opener)
+
+        await asyncio.sleep(10)
+        try:
+            await channel.delete(reason=f"Ticket cerrado por {interaction.user}")
+        except discord.HTTPException:
+            pass
+
+    @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.grey, emoji="❌")
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
+        try:
+            await interaction.response.edit_message(content="❌ Cierre cancelado.", embed=None, view=None)
+        except Exception:
+            pass
+
+    async def on_timeout(self):
+        for child in self.children:
+            child.disabled = True
+
+
 # ---------------------------------------------------------------------------
 # Vista: Controles dentro del ticket
 # ---------------------------------------------------------------------------
@@ -1191,31 +1713,41 @@ class TicketControls(discord.ui.View):
     )
     async def close_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
         channel = interaction.channel
+        guild = interaction.guild
+        if not guild or not channel:
+            return
 
-        embed = discord.Embed(
-            description=f"🔒 Ticket cerrado por **{interaction.user.display_name}**. Se eliminará en 10 segundos.",
-            color=0xff4444,
-        )
-        await interaction.response.send_message(embed=embed)
+        tickets_cfg = self.bot.config.get(guild.id, "tickets") or {}
+        close_perm = str(tickets_cfg.get("close_permission") or "everyone").lower()
+
+        if close_perm in ("staff_only", "staff"):
+            member = interaction.user if isinstance(interaction.user, discord.Member) else guild.get_member(interaction.user.id)
+            if not member or not is_ticket_staff_member(member, self.bot, guild.id):
+                await interaction.response.send_message(
+                    "❌ Solo los miembros del staff pueden cerrar este ticket según la configuración del servidor.",
+                    ephemeral=True
+                )
+                return
 
         # Buscar al opener desde el topic del canal
         opener = None
-        if channel.topic:
+        if getattr(channel, "topic", None):
             match = re.search(r"\((\d+)\)", channel.topic)
             if match:
                 try:
-                    opener = channel.guild.get_member(int(match.group(1)))
+                    opener = guild.get_member(int(match.group(1)))
                 except Exception:
                     pass
 
-        if self.cog:
-            await self.cog.close_ticket_log(channel, interaction.user, opener)
-
-        await asyncio.sleep(10)
-        try:
-            await channel.delete(reason=f"Ticket cerrado por {interaction.user}")
-        except discord.HTTPException:
-            pass
+        embed_conf = discord.Embed(
+            description="¿Seguro que quieres cerrar este ticket?",
+            color=0xffaa00
+        )
+        await interaction.response.send_message(
+            embed=embed_conf, 
+            view=CloseConfirmView(self.bot, self.cog, opener), 
+            ephemeral=True
+        )
 
     @discord.ui.button(
         label="Reclamar",
@@ -1348,6 +1880,61 @@ class AddUserModal(discord.ui.Modal, title="Añadir usuario al ticket"):
                             )
                         except Exception:
                             pass
+
+
+class TicketTriageView(discord.ui.View):
+    def __init__(self, bot, cog, ticket_channel_id: int):
+        super().__init__(timeout=None)
+        self.bot = bot
+        self.cog = cog
+        self.ticket_channel_id = ticket_channel_id
+
+    @discord.ui.button(
+        label="Mi duda está resuelta (Cerrar)",
+        style=discord.ButtonStyle.green,
+        emoji="✅",
+        custom_id="dabot:triage_resolved",
+    )
+    async def resolved(self, interaction: discord.Interaction, button: discord.ui.Button):
+        channel = interaction.channel
+        guild = interaction.guild
+        if not guild or not channel:
+            return
+        opener = None
+        if getattr(channel, "topic", None):
+            match = re.search(r"\((\d+)\)", channel.topic)
+            if match:
+                try:
+                    opener = guild.get_member(int(match.group(1)))
+                except Exception:
+                    pass
+        embed_conf = discord.Embed(
+            description="¿Confirmas que tu duda ha quedado resuelta y deseas cerrar este ticket?",
+            color=0x10b981,
+        )
+        await interaction.response.send_message(
+            embed=embed_conf,
+            view=CloseConfirmView(self.bot, self.cog, opener or interaction.user),
+            ephemeral=True,
+        )
+
+    @discord.ui.button(
+        label="Esperar a un Moderador",
+        style=discord.ButtonStyle.secondary,
+        emoji="👨‍💼",
+        custom_id="dabot:triage_wait_staff",
+    )
+    async def wait_staff(self, interaction: discord.Interaction, button: discord.ui.Button):
+        for child in self.children:
+            child.disabled = True
+        try:
+            await interaction.response.edit_message(view=self)
+        except Exception:
+            pass
+        await interaction.followup.send(
+            "🔔 Notificación recibida. El equipo de moderación ha sido alertado y te atenderá en breve.",
+            ephemeral=False,
+        )
 
 
 async def setup(bot):

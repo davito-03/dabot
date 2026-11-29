@@ -2,10 +2,7 @@ import logging
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
-import os
-import shutil
 import datetime
-import json
 import re
 import aiohttp
 import socket
@@ -54,7 +51,7 @@ class Utility(commands.Cog):
                     name="Cómo usarlo",
                     value=(
                         "Elige una categoría abajo. Los **nombres slash van en inglés** (Discord no acepta tildes en el nombre).\n"
-                        "`/start` configura el servidor · `/dashboard` abre el panel."
+                        "`/start` configura el servidor · `/util panel` abre el panel."
                     ),
                     inline=False
                 )
@@ -74,7 +71,7 @@ class Utility(commands.Cog):
                     value=(
                         "• `/radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n"
                         "• Clic derecho en un usuario → **Warn / Timeout / Ban**\n"
-                        "• `/sugerir` — ideas para Dabot (owners/admins). Te responden por MD\n"
+                        "• `/sugerencia dabot` — ideas para Dabot (owners/admins). Te responden por MD\n"
                         "• `/panic` — lockdown inmediato · `/mod timeleft` · `/mod appeal`\n"
                         "• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n"
                         "• `/verification setup` — verificación por navegador\n"
@@ -101,7 +98,7 @@ class Utility(commands.Cog):
                     name="How to use it",
                     value=(
                         "Pick a category below. **Slash names stay in English** (Discord rejects accented names).\n"
-                        "`/start` sets the server up · `/dashboard` opens the panel."
+                        "`/start` sets the server up · `/util panel` opens the panel."
                     ),
                     inline=False
                 )
@@ -162,7 +159,8 @@ class Utility(commands.Cog):
     # ══════════════════════════════════════════════════════════════════════
     #  Standalone user commands (these stay as top-level)
     # ══════════════════════════════════════════════════════════════════════
-    @commands.hybrid_command(name="ping", description="Check the bot's latency.")
+    # Prefijo: !ping. Slash: /util ping (fuera del nivel superior por el límite de 100 comandos).
+    @commands.command(name="ping", description="Check the bot's latency.")
     async def ping(self, ctx):
         from utils.helpers import guild_lang
         lang = guild_lang(self.bot, ctx.guild.id if ctx.guild else None)
@@ -174,6 +172,70 @@ class Utility(commands.Cog):
         )
         await ctx.send(embed=embed)
 
+    @commands.command(name="invitar", aliases=["invite"], description="Invita a Dabot a tu servidor de Discord.")
+    async def invitar(self, ctx):
+        """Muestra el enlace de invitación de Dabot con botones a la web y soporte."""
+        from utils.helpers import invite_url, DASHBOARD_URL, SUPPORT_URL
+        client_id = str(self.bot.user.id if self.bot.user else "1413169797759238244")
+        inv_url = invite_url(client_id)
+
+        guild_count = len(self.bot.guilds)
+        user_count = sum(g.member_count or 0 for g in self.bot.guilds)
+
+        embed = discord.Embed(
+            title="🦞 ¡Invita a Dabot a tu servidor!",
+            description=(
+                "**Dabot** es el bot multifunción definitivo para comunidades hispanas:\n\n"
+                "• 🎫 **Tickets Profesionales:** Con visor web HTML, fotos/vídeos en base64 y CSAT.\n"
+                "• 🎙️ **Salas de Voz Temporales:** Canales dinámicos con panel de control por botones (`/voz`).\n"
+                "• 🛡️ **Seguridad Avanzada:** Modo pánico (`/lockdown`), anti-raid y detección de nombres troll.\n"
+                "• 🎂 **Tablón de Cumpleaños:** Tarjeta gráfica personalizada y rol especial de 24h (`/cumpleaños`).\n"
+                "• 💰 **Economía MMO y Duelos PvP:** Apuestas de Dados, RPS y Ruleta Rusa con fondos protegidos (`/apostar`).\n"
+                "• 🎁 **Códigos Promocionales:** Canje de dinero, XP, cartas y roles (`/codigo`).\n"
+                "• 🌐 **Dashboard Web Completa:** Administra todo sin comandos raros desde la web.\n\n"
+                f"📊 Actualmente en **{guild_count} servidores** protegiendo a **{user_count:,} miembros**."
+            ),
+            color=discord.Color.from_rgb(0, 255, 136)
+        )
+        if self.bot.user and self.bot.user.avatar:
+            embed.set_thumbnail(url=self.bot.user.avatar.url)
+        embed.set_footer(text="Dabot • dabot.davito.es • Desarrollado con 💖 por davito")
+
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(label="Añadir a mi Servidor", url=inv_url, style=discord.ButtonStyle.link, emoji="🦞"))
+        view.add_item(discord.ui.Button(label="Dashboard Web", url=DASHBOARD_URL, style=discord.ButtonStyle.link, emoji="🌐"))
+        view.add_item(discord.ui.Button(label="Comunidad / Soporte", url=SUPPORT_URL, style=discord.ButtonStyle.link, emoji="💬"))
+
+        await ctx.send(embed=embed, view=view)
+
+    @commands.hybrid_command(name="votar", aliases=["vote"], description="Apoya a Dabot votando en listas de bots y recibe recompensas.", with_app_command=False)
+    async def votar(self, ctx):
+        """Muestra cómo votar por Dabot en Top.gg y ganar recompensas."""
+        from utils.helpers import DASHBOARD_URL
+        client_id = str(self.bot.user.id if self.bot.user else "1413169797759238244")
+        topgg_url = f"https://top.gg/bot/{client_id}/vote"
+
+        embed = discord.Embed(
+            title="⭐ ¡Vota por Dabot y apoya el proyecto!",
+            description=(
+                "¡Tu voto ayuda a que más comunidades hispanas descubran Dabot en Discord!\n\n"
+                "🗳️ **¿Dónde votar?**\n"
+                "Haz clic en el botón de abajo para votar en Top.gg.\n\n"
+                "🎁 **Recompensas:**\n"
+                "Votar ayuda a subir en los rankings y desbloquea ventajas exclusivas en la economía y eventos del bot."
+            ),
+            color=discord.Color.gold()
+        )
+        if self.bot.user and self.bot.user.avatar:
+            embed.set_thumbnail(url=self.bot.user.avatar.url)
+        embed.set_footer(text="Dabot • dabot.davito.es • ¡Muchas gracias por tu apoyo!")
+
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(label="Votar en Top.gg", url=topgg_url, style=discord.ButtonStyle.link, emoji="⭐"))
+        view.add_item(discord.ui.Button(label="Dashboard Web", url=DASHBOARD_URL, style=discord.ButtonStyle.link, emoji="🌐"))
+
+        await ctx.send(embed=embed, view=view)
+
     def _can_say(self, member) -> bool:
         if member is None:
             return False
@@ -182,7 +244,7 @@ class Utility(commands.Cog):
         perms = getattr(member, "guild_permissions", None)
         return bool(perms and (perms.administrator or perms.manage_guild))
 
-    @app_commands.command(name="say", description="Envía un mensaje como Dabot. El canal no ve quién lo mandó.")
+    @util.command(name="say", description="Envía un mensaje como Dabot. El canal no ve quién lo mandó.")
     @app_commands.describe(mensaje="Texto que enviará el bot", canal="Canal de destino (este, si no eliges otro)")
     @app_commands.default_permissions(manage_guild=True)
     @app_commands.guild_only()
@@ -368,6 +430,343 @@ class Utility(commands.Cog):
     async def util_web(self, interaction: discord.Interaction, url: str):
         await self.checkweb(await commands.Context.from_interaction(interaction), url)
 
+    @util.command(name="userinfo", description="Información detallada de un usuario")
+    async def userinfo(self, interaction: discord.Interaction, user: discord.Member = None):
+        user = user or interaction.user
+        await interaction.response.defer()
+        
+        embed = discord.Embed(title=f"👤 Información de {user.display_name}", color=user.color)
+        embed.set_thumbnail(url=user.display_avatar.url)
+        
+        embed.add_field(name="📛 Usuario", value=f"{user.name} ({user.id})", inline=False)
+        embed.add_field(name="📅 Cuenta Creada", value=discord.utils.format_dt(user.created_at, "F"), inline=True)
+        if user.joined_at:
+            embed.add_field(name="📥 Se Unió", value=discord.utils.format_dt(user.joined_at, "F"), inline=True)
+        
+        roles = [r.mention for r in user.roles if r.name != "@everyone"]
+        if roles:
+            roles_str = " ".join(roles[:15]) + ("..." if len(roles) > 15 else "")
+            embed.add_field(name=f"🎭 Roles ({len(roles)})", value=roles_str, inline=False)
+        
+        if user.premium_since:
+            embed.add_field(name="💎 Mejorando desde", value=discord.utils.format_dt(user.premium_since, "R"), inline=True)
+        
+        dabot_info = []
+        try:
+            level_data = await self.bot.db.fetch_row(
+                "SELECT level, xp FROM guild_levels WHERE user_id = ? AND guild_id = ?",
+                user.id, interaction.guild_id
+            )
+            if level_data:
+                dabot_info.append(f"**Nivel:** {level_data[0]} ({level_data[1]} XP)")
+            
+            eco_data = await self.bot.db.fetch_row(
+                "SELECT wallet, bank FROM economy WHERE user_id = ? AND guild_id = ?",
+                str(user.id), str(interaction.guild_id)
+            )
+            if eco_data:
+                dabot_info.append(f"**Economía:** 💵 {eco_data[0]:,} | 🏦 {eco_data[1]:,}")
+                
+            infractions = await self.bot.db.fetch_val(
+                "SELECT COUNT(*) FROM infractions WHERE user_id = ? AND guild_id = ? AND status = 'active'",
+                user.id, interaction.guild_id
+            )
+            if infractions and infractions > 0:
+                dabot_info.append(f"**Sanciones activas:** ⚠️ {infractions}")
+                
+            lastfm = await self.bot.db.fetch_val(
+                "SELECT lastfm_username FROM user_lastfm WHERE user_id = ?",
+                user.id
+            )
+            if lastfm:
+                dabot_info.append(f"**Last.fm:** 🎵 [{lastfm}](https://last.fm/user/{lastfm})")
+                
+            tickets = await self.bot.db.fetch_val(
+                "SELECT COUNT(*) FROM tickets WHERE opener_id = ? AND guild_id = ?",
+                user.id, interaction.guild_id
+            )
+            if tickets and tickets > 0:
+                dabot_info.append(f"**Tickets abiertos (histórico):** 🎫 {tickets}")
+                
+        except Exception as e:
+            self.logger.error(f"Error fetching userinfo db stats: {e}")
+            
+        if dabot_info:
+            embed.add_field(name="🤖 Estadísticas de Dabot", value="\n".join(dabot_info), inline=False)
+            
+        await interaction.followup.send(embed=embed)
+
+    @util.command(name="serverinfo", description="Información detallada del servidor")
+    async def serverinfo(self, interaction: discord.Interaction):
+        guild = interaction.guild
+        await interaction.response.defer()
+        
+        embed = discord.Embed(title=f"🏢 Información de {guild.name}", color=discord.Color.blurple())
+        if guild.icon:
+            embed.set_thumbnail(url=guild.icon.url)
+            
+        embed.add_field(name="👑 Dueño", value=f"<@{guild.owner_id}>", inline=True)
+        embed.add_field(name="📅 Creado", value=discord.utils.format_dt(guild.created_at, "d"), inline=True)
+        embed.add_field(name="👥 Miembros", value=f"{guild.member_count}", inline=True)
+        
+        embed.add_field(name="📊 Canales", value=str(len(guild.channels)), inline=True)
+        embed.add_field(name="🎭 Roles", value=str(len(guild.roles)), inline=True)
+        embed.add_field(name="💎 Mejoras (Boosts)", value=f"Nivel {guild.premium_tier} ({guild.premium_subscription_count} boosts)", inline=True)
+        
+        dabot_stats = []
+        try:
+            total_xp = await self.bot.db.fetch_val(
+                "SELECT SUM(xp) FROM guild_levels WHERE guild_id = ?",
+                guild.id
+            )
+            if total_xp:
+                dabot_stats.append(f"**XP Total:** ⭐ {total_xp:,}")
+                
+            eco_users = await self.bot.db.fetch_val(
+                "SELECT COUNT(*) FROM economy WHERE guild_id = ? AND (wallet > 0 OR bank > 0)",
+                str(guild.id)
+            )
+            eco_total = await self.bot.db.fetch_val(
+                "SELECT SUM(wallet + bank) FROM economy WHERE guild_id = ?",
+                str(guild.id)
+            )
+            if eco_users and eco_users > 0:
+                dabot_stats.append(f"**Economía:** {eco_users} usuarios | 💰 {eco_total or 0:,} en circulación")
+                
+            tickets_open = await self.bot.db.fetch_val(
+                "SELECT COUNT(*) FROM tickets WHERE guild_id = ? AND status = 'open'",
+                guild.id
+            )
+            tickets_closed = await self.bot.db.fetch_val(
+                "SELECT COUNT(*) FROM tickets WHERE guild_id = ? AND status != 'open'",
+                guild.id
+            )
+            if tickets_open or tickets_closed:
+                dabot_stats.append(f"**Tickets:** 🎫 {tickets_open or 0} abiertos | 🔒 {tickets_closed or 0} cerrados")
+                
+            giveaways_active = await self.bot.db.fetch_val(
+                "SELECT COUNT(*) FROM giveaways WHERE guild_id = ? AND ended = 0",
+                guild.id
+            )
+            if giveaways_active and giveaways_active > 0:
+                dabot_stats.append(f"**Sorteos activos:** 🎉 {giveaways_active}")
+                
+        except Exception as e:
+            self.logger.error(f"Error fetching serverinfo db stats: {e}")
+            
+        if dabot_stats:
+            embed.add_field(name="🤖 Estadísticas de Dabot", value="\n".join(dabot_stats), inline=False)
+            
+        modules = ["Leveling", "Economy", "Tickets", "Moderation", "Giveaways"]
+        active_modules = [mod for mod in modules if self.bot.get_cog(mod)]
+        if active_modules:
+            embed.add_field(name="⚙️ Módulos Activos", value=", ".join(active_modules), inline=False)
+            
+        await interaction.followup.send(embed=embed)
+
+    @commands.command(name="diagnostico", aliases=["healthcheck", "salud"], description="Auditoría y diagnóstico de configuración y permisos del servidor.")
+    @commands.has_permissions(administrator=True)
+    async def diagnostico(self, ctx: commands.Context):
+        """Comprueba permisos de Discord, jerarquía de roles y estado de canales configurados."""
+        if not ctx.guild:
+            await ctx.send("❌ Este comando solo puede utilizarse dentro de un servidor.", ephemeral=True)
+            return
+
+        await ctx.defer(ephemeral=True)
+        guild = ctx.guild
+        me = guild.me
+        perms = me.guild_permissions
+
+        # 1. Permisos clave
+        checks = [
+            ("Administrador", perms.administrator),
+            ("Gestionar Canales", perms.manage_channels),
+            ("Gestionar Roles", perms.manage_roles),
+            ("Moderar Miembros", perms.moderate_members),
+            ("Expulsar Miembros", perms.kick_members),
+            ("Banear Miembros", perms.ban_members),
+            ("Ver Registro Auditoría", perms.view_audit_log),
+            ("Gestionar Mensajes", perms.manage_messages),
+            ("Insertar Enlaces", perms.embed_links),
+            ("Adjuntar Archivos", perms.attach_files),
+        ]
+
+        crit_missing = []
+        perm_lines = []
+        for name, ok in checks:
+            if ok or perms.administrator:
+                perm_lines.append(f"✅ `{name}`")
+            else:
+                perm_lines.append(f"❌ `{name}`")
+                crit_missing.append(name)
+
+        # 2. Jerarquía de roles
+        top_role = me.top_role
+        roles_above = [r.name for r in guild.roles if r.position > top_role.position and not r.managed and r != guild.default_role]
+        hierarchy_ok = top_role.position >= max(1, len(guild.roles) - 5)
+
+        # 3. Canales configurados
+        cfg = getattr(self.bot, "config", None)
+        g_cfg = cfg.get(guild.id) if cfg and hasattr(cfg, "get") else {}
+        configured_channels = []
+        if isinstance(g_cfg, dict):
+            for k, v in g_cfg.items():
+                if "channel" in str(k).lower() and isinstance(v, (int, str)) and str(v).isdigit():
+                    ch = guild.get_channel(int(v))
+                    if ch:
+                        ch_perms = ch.permissions_for(me)
+                        can_write = ch_perms.send_messages and ch_perms.view_channel
+                        configured_channels.append(f"• {ch.mention} (`{k}`): {'✅ Acceso OK' if can_write else '⚠️ Sin permisos de envío'}")
+                    else:
+                        configured_channels.append(f"• ID `{v}` (`{k}`): ❌ Canal no encontrado (eliminado)")
+
+        # 4. Estado de salud general
+        if (not crit_missing or perms.administrator) and hierarchy_ok:
+            status_badge = "🟢 **100% Operativo — Configuración Óptima**"
+            status_desc = "Dabot cuenta con todos los permisos necesarios y jerarquía adecuada para proteger y gestionar tu servidor."
+            color = discord.Color.green()
+        elif crit_missing and not perms.administrator:
+            status_badge = f"🟡 **Atención Requerida — Faltan {len(crit_missing)} permisos**"
+            status_desc = "Dabot puede presentar fallos en funciones automáticas si no cuenta con los permisos marcados."
+            color = discord.Color.gold()
+        else:
+            status_badge = "🟠 **Aviso de Jerarquía de Roles**"
+            status_desc = "El rol de Dabot está por debajo de varios roles del servidor, lo que le impide sancionar o moderar a esos miembros."
+            color = discord.Color.orange()
+
+        embed = discord.Embed(
+            title=f"🩺 Diagnóstico del Servidor · {guild.name}",
+            description=f"{status_badge}\n{status_desc}",
+            color=color,
+            timestamp=datetime.datetime.now(datetime.timezone.utc)
+        )
+        if guild.icon:
+            embed.set_thumbnail(url=guild.icon.url)
+
+        embed.add_field(name="📋 Permisos Clave de Dabot", value=" · ".join(perm_lines[:5]) + "\n" + " · ".join(perm_lines[5:]), inline=False)
+        embed.add_field(
+            name="👑 Jerarquía de Roles",
+            value=f"Rol más alto: `{top_role.name}` (Posición {top_role.position}/{len(guild.roles)})\n" +
+                  (f"⚠️ *{len(roles_above)} roles por encima de Dabot que no podrá moderar.*" if roles_above else "✅ *Dabot se encuentra en la cima de roles del servidor.*"),
+            inline=False
+        )
+        if configured_channels:
+            embed.add_field(name="📡 Canales de Integración", value="\n".join(configured_channels[:6]), inline=False)
+
+        view = discord.ui.View()
+        from utils.helpers import DASHBOARD_URL
+        view.add_item(discord.ui.Button(
+            label="Panel Web",
+            url=f"{DASHBOARD_URL}/dashboard?guild={guild.id}",
+            style=discord.ButtonStyle.link,
+            emoji="🌐"
+        ))
+        view.add_item(discord.ui.Button(
+            label="Soporte Técnico",
+            url="https://discord.gg/C7xP5eJ8h9",
+            style=discord.ButtonStyle.link,
+            emoji="💬"
+        ))
+
+        embed.set_footer(text="Dabot Server Shield • Auditoría ejecutada bajo demanda")
+        await ctx.send(embed=embed, view=view, ephemeral=True)
+
+    @commands.command(name="permisos", aliases=["permissions", "perms"], description="Auditoría visual de permisos y jerarquía de Dabot en este servidor.")
+    @commands.has_permissions(manage_guild=True)
+    async def permisos_check(self, ctx: commands.Context):
+        """Audita detalladamente si Dabot tiene Administrador, permisos clave y su jerarquía de roles."""
+        if not ctx.guild:
+            await ctx.send("❌ Este comando solo puede utilizarse dentro de un servidor.", ephemeral=True)
+            return
+
+        if getattr(ctx, "interaction", None):
+            await ctx.defer(ephemeral=True)
+
+        guild = ctx.guild
+        me = guild.me
+        perms = me.guild_permissions
+        is_admin = perms.administrator
+
+        # Essential bot permissions
+        checks = [
+            ("👑 Administrador", is_admin, "Control total sin bloqueos"),
+            ("🔨 Banear Miembros", perms.ban_members or is_admin, "Requerido para /mod ban y /mod tempban"),
+            ("👢 Expulsar Miembros", perms.kick_members or is_admin, "Requerido para /mod kick"),
+            ("⏳ Moderar / Aislar", perms.moderate_members or is_admin, "Requerido para timeouts y anti-raid"),
+            ("🛡️ Gestionar Roles", perms.manage_roles or is_admin, "Requerido para autoroles, rangos y verificación"),
+            ("💬 Gestionar Mensajes", perms.manage_messages or is_admin, "Requerido para /mod purge y filtros automáticos"),
+            ("📁 Gestionar Canales", perms.manage_channels or is_admin, "Requerido para tickets, voz temporal y estadísticas"),
+            ("📜 Ver Registro Auditoría", perms.view_audit_log or is_admin, "Requerido para logs de seguridad y anti-nuke"),
+        ]
+
+        # Role hierarchy check
+        top_role = me.top_role
+        roles_above = [r for r in guild.roles if r.position > top_role.position and not r.managed and r != guild.default_role]
+        bot_has_roles = len(me.roles) > 1  # More than just @everyone
+
+        embed = discord.Embed(
+            title=f"🛡️ Auditoría de Permisos de Dabot · {guild.name}",
+            color=discord.Color.from_str("#00FF88") if is_admin else discord.Color.gold(),
+            timestamp=datetime.datetime.now(datetime.timezone.utc)
+        )
+        if guild.icon:
+            embed.set_thumbnail(url=guild.icon.url)
+
+        # Status indicator
+        if is_admin:
+            status_text = "🟢 **Excelente — Dabot tiene el permiso de Administrador.**\nTodas las funciones de moderación, tickets, economía, bienvenida y seguridad están 100% operativas."
+        elif not bot_has_roles:
+            status_text = "🔴 **Crítico — Dabot no tiene ningún rol asignado en este servidor.**\nSolo dispone de los permisos básicos de `@everyone`. Asigna a Dabot un rol con Administrador en Ajustes del Servidor."
+        else:
+            missing_count = sum(1 for _, ok, _ in checks if not ok)
+            status_text = f"🟡 **Atención — Faltan {missing_count} permisos clave.**\nPara evitar errores en comandos de moderación o tickets, asigna a Dabot el rol de Administrador."
+
+        embed.description = status_text
+
+        # Permission checklist
+        perm_lines = []
+        for name, ok, desc in checks:
+            icon = "✅" if ok else "❌"
+            perm_lines.append(f"{icon} **{name}** — *{desc}*")
+
+        embed.add_field(name="📋 Estado de Permisos", value="\n".join(perm_lines), inline=False)
+
+        # Hierarchy report
+        hierarchy_val = f"• **Rol más alto de Dabot:** `{top_role.name}` (Posición {top_role.position} de {len(guild.roles)})\n"
+        if not bot_has_roles:
+            hierarchy_val += "• ⚠️ **Sin roles:** Colocado al nivel más bajo (`@everyone`).\n"
+        elif roles_above:
+            sample_roles = ", ".join(f"`{r.name}`" for r in roles_above[:4])
+            hierarchy_val += f"• ⚠️ **Hay {len(roles_above)} roles por encima:** Dabot no podrá banear ni modificar roles de miembros con esos rangos ({sample_roles}).\n"
+        else:
+            hierarchy_val += "• ✅ **Jerarquía perfecta:** Dabot está en la posición más alta de roles no gestionados.\n"
+
+        embed.add_field(name="👑 Jerarquía en el Servidor", value=hierarchy_val, inline=False)
+
+        # Solution steps
+        if not is_admin or roles_above:
+            embed.add_field(
+                name="🔧 Cómo solucionar cualquier problema",
+                value=(
+                    "1. Ve a **Ajustes del Servidor ➔ Roles**.\n"
+                    "2. Asigna a Dabot un rol con el permiso **Administrador** activado.\n"
+                    "3. Arrastra el rol de Dabot **lo más arriba posible** en la lista de roles."
+                ),
+                inline=False
+            )
+
+        from utils.helpers import DASHBOARD_URL
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(
+            label="Panel de Control Web",
+            url=f"{DASHBOARD_URL}/dashboard?guild={guild.id}",
+            style=discord.ButtonStyle.link,
+            emoji="🌐"
+        ))
+
+        embed.set_footer(text="Dabot Security Shield • Auditoría ejecutada bajo demanda")
+        await ctx.send(embed=embed, view=view, ephemeral=True)
+
     @commands.hybrid_command(name="remind", description="Set a reminder.", with_app_command=False)
     async def remind(self, ctx, time: str, *, message: str):
         """Set a reminder. Time format: 10s, 5m, 2h, 1d"""
@@ -501,6 +900,59 @@ class Utility(commands.Cog):
     async def util_price(self, interaction: discord.Interaction, symbol: str):
         await self.price(await commands.Context.from_interaction(interaction), symbol)
 
+    # ══════════════════════════════════════════════════════════════════════
+    #  /util ping · invitar · panel · diagnostico · permisos · djs
+    #  Antes eran comandos sueltos; agrupados para no pasar de 100 comandos
+    #  slash globales. Las versiones con prefijo (!ping, !invitar…) siguen igual.
+    # ══════════════════════════════════════════════════════════════════════
+    async def _ctx(self, interaction: discord.Interaction) -> commands.Context:
+        return await commands.Context.from_interaction(interaction)
+
+    @util.command(name="ping", description="Latencia de Dabot.")
+    async def util_ping(self, interaction: discord.Interaction):
+        await self.ping(await self._ctx(interaction))
+
+    @util.command(name="invitar", description="Invita a Dabot a tu servidor de Discord.")
+    async def util_invitar(self, interaction: discord.Interaction):
+        await self.invitar(await self._ctx(interaction))
+
+    @util.command(name="panel", description="Enlace al panel web de Dabot.")
+    async def util_panel(self, interaction: discord.Interaction):
+        from utils.helpers import DASHBOARD_URL
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(label="dabot.davito.es", url=DASHBOARD_URL, style=discord.ButtonStyle.link))
+        await interaction.response.send_message(
+            f"Panel de control: **{DASHBOARD_URL}**\nInicia sesión con Discord para gestionar este servidor.",
+            view=view,
+            ephemeral=True,
+        )
+
+    @util.command(name="diagnostico", description="Auditoría de configuración y permisos del servidor (administradores).")
+    async def util_diagnostico(self, interaction: discord.Interaction):
+        # Los subcomandos no admiten permisos por defecto propios: se comprueban aquí.
+        perms = getattr(interaction.user, "guild_permissions", None)
+        if not interaction.guild or not perms or not perms.administrator:
+            await interaction.response.send_message("⛔ Solo los administradores del servidor pueden usar este comando.", ephemeral=True)
+            return
+        await self.diagnostico(await self._ctx(interaction))
+
+    @util.command(name="permisos", description="Auditoría de permisos y jerarquía de Dabot (gestionar servidor).")
+    async def util_permisos(self, interaction: discord.Interaction):
+        perms = getattr(interaction.user, "guild_permissions", None)
+        if not interaction.guild or not perms or not (perms.manage_guild or perms.administrator):
+            await interaction.response.send_message("⛔ Necesitas el permiso **Gestionar servidor** para usar este comando.", ephemeral=True)
+            return
+        await self.permisos_check(await self._ctx(interaction))
+
+    @util.command(name="djs", description="Muestra e invita a los 4 bots de música de Dabot.")
+    async def util_djs(self, interaction: discord.Interaction):
+        music = self.bot.get_cog("Music")
+        if music is None:
+            await interaction.response.send_message("❌ El módulo de música no está disponible ahora mismo.", ephemeral=True)
+            return
+        await music.send_djs_panel(interaction)
+
+
 
 # ══════════════════════════════════════════════════════════════════════════
 #  Dynamic Help System — Updated with all cog categories
@@ -525,6 +977,13 @@ COG_EMOJIS = {
     "WebhooksMgr": "🪝", "AutoMod": "🚫", "AutoResponse": "💬",
     "EmbedBuilder": "🖼️", "Digest": "📅",
     "InviteTracker": "📨",
+    "AntiNuke": "🛡️", "Asalto": "🔫", "Banda": "👥", "Promo": "🎁", "Crimen": "🦹",
+    "DiscordAutoMod": "🤖", "Eco": "🦞", "Forums": "📑", "LastFM": "🎵",
+    "NowPlayingTopCommand": "🎶", "Mascotas": "🐾", "Misiones": "🎯", "Music": "🎧",
+    "PrivateNotes": "🗒️", "Policia": "👮", "Privacy": "🔒", "Propiedad": "🏠",
+    "ReactionRoles": "🔘", "Recap": "⏪", "ServerBackup": "💾", "Staffdesk": "📋",
+    "TicketExtras": "🏷️", "Titulos": "👑", "Trabajo": "💼", "Trivia": "❓",
+    "UserInstall": "📲", "VoiceStats": "🎙️", "WebhooksManager": "🪝",
 }
 
 # Internal-only. Premium slash lives on Admin but is listed on the landing embed.
@@ -534,7 +993,7 @@ HELP_COG_NOTES = {
     "Tickets": "Los tickets se **registran en dabot.davito.es** (panel → Tickets). El canal de transcripciones en Discord es opcional.",
     "HijackGuard": "Clic derecho en un mensaje → **Hijack check**. `/recovered` si te silenciaron por una cuenta hackeada y ya aseguraste Discord.",
     "Verification": "La gente se verifica en dabot.davito.es/verify. El staff decide multicuentas con botones o desde el panel.",
-    "Onboarding": "`/start` enseña qué falta (logs, verify, automod). `/dashboard` abre el panel.",
+    "Onboarding": "`/start` enseña qué falta (logs, verify, automod). `/util panel` abre el panel.",
     "Chatbot": "**Premium** al mencionar a Dabot. Personalidad: `/setpersonality` (servidor premium).",
     "AITools": "**Premium:** `/tldr`, análisis e imágenes.",
     "Leveling": "XP por servidor y XP global. Cartas a medida: Premium.",
@@ -697,14 +1156,21 @@ class HelpSelectView(discord.ui.View):
         base_placeholder = bot.i18n.get("help.select_placeholder", lang)
         if not isinstance(base_placeholder, str):
             base_placeholder = "Elige una categoría"
-        # Discord: max 5 rows, max 25 options per select.
-        for i in range(0, min(len(options), 125), 25):
+        # Discord: max 5 rows total. 4 selects (max 100 options) + 1 button row.
+        for i in range(0, min(len(options), 100), 25):
             chunk = options[i:i + 25]
             if len(options) > 25:
                 placeholder = f"{base_placeholder} ({chunk[0].label[0]}–{chunk[-1].label[0]})"
             else:
                 placeholder = base_placeholder
             self.add_item(HelpSelect(bot, author, chunk, placeholder))
+
+        # Botones de autopromoción y enlaces oficiales
+        from utils.helpers import invite_url, DASHBOARD_URL, SUPPORT_URL
+        client_id = str(bot.user.id if bot.user else "1413169797759238244")
+        self.add_item(discord.ui.Button(label="Añadir a mi Servidor", url=invite_url(client_id), style=discord.ButtonStyle.link, emoji="🦞"))
+        self.add_item(discord.ui.Button(label="Dashboard Web", url=DASHBOARD_URL, style=discord.ButtonStyle.link, emoji="🌐"))
+        self.add_item(discord.ui.Button(label="Comunidad / Soporte", url=SUPPORT_URL, style=discord.ButtonStyle.link, emoji="💬"))
 
     async def on_timeout(self):
         pass

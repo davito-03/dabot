@@ -4,7 +4,6 @@ import logging
 import os
 import time
 import urllib.parse
-from datetime import datetime, timezone
 import aiohttp
 
 log = logging.getLogger("Dabot.LastFM")

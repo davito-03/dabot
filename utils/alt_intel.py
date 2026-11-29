@@ -221,7 +221,7 @@ def ua_summary(ua: str | None) -> str:
 
 def fingerprint_hash(parts: dict) -> str:
     keys = (
-        "canvas", "webgl", "timezone", "lang", "platform",
+        "canvas", "webgl", "audio", "timezone", "lang", "platform",
         "screen", "hardware", "memory", "touch",
     )
     blob = "|".join(str(parts.get(k) or "") for k in keys)
@@ -234,20 +234,56 @@ def ensure_schema_sync(conn) -> None:
     cur = conn.cursor()
     for stmt in SCHEMA:
         cur.execute(stmt)
-    try:
-        cur.execute("ALTER TABLE verification_config ADD COLUMN alts_channel_id INTEGER")
-    except Exception:
-        pass
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS known_bad_actors (
+            user_id INTEGER PRIMARY KEY,
+            reason TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT 'dabot_network',
+            risk_level TEXT NOT NULL DEFAULT 'high',
+            added_at TEXT NOT NULL,
+            details TEXT
+        )
+    """)
+    for col_sql in (
+        "ALTER TABLE verification_config ADD COLUMN alts_channel_id INTEGER",
+        "ALTER TABLE verification_config ADD COLUMN security_level TEXT DEFAULT 'normal'",
+        "ALTER TABLE verification_config ADD COLUMN min_account_age_days INTEGER DEFAULT 0",
+        "ALTER TABLE verification_config ADD COLUMN block_default_avatar INTEGER DEFAULT 0",
+        "ALTER TABLE verification_config ADD COLUMN quarantine_alts INTEGER DEFAULT 1",
+        "ALTER TABLE verification_config ADD COLUMN cross_server_check INTEGER DEFAULT 1",
+    ):
+        try:
+            cur.execute(col_sql)
+        except Exception:
+            pass
     conn.commit()
 
 
 async def ensure_schema_async(db) -> None:
     for stmt in SCHEMA:
         await db.execute(stmt)
-    try:
-        await db.execute("ALTER TABLE verification_config ADD COLUMN alts_channel_id INTEGER")
-    except Exception:
-        pass
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS known_bad_actors (
+            user_id INTEGER PRIMARY KEY,
+            reason TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT 'dabot_network',
+            risk_level TEXT NOT NULL DEFAULT 'high',
+            added_at TEXT NOT NULL,
+            details TEXT
+        )
+    """)
+    for col_sql in (
+        "ALTER TABLE verification_config ADD COLUMN alts_channel_id INTEGER",
+        "ALTER TABLE verification_config ADD COLUMN security_level TEXT DEFAULT 'normal'",
+        "ALTER TABLE verification_config ADD COLUMN min_account_age_days INTEGER DEFAULT 0",
+        "ALTER TABLE verification_config ADD COLUMN block_default_avatar INTEGER DEFAULT 0",
+        "ALTER TABLE verification_config ADD COLUMN quarantine_alts INTEGER DEFAULT 1",
+        "ALTER TABLE verification_config ADD COLUMN cross_server_check INTEGER DEFAULT 1",
+    ):
+        try:
+            await db.execute(col_sql)
+        except Exception:
+            pass
 
 
 def network_guilds(conn) -> set[int]:
@@ -505,9 +541,60 @@ def account_age_days(account_created: str, user_id: int | None = None) -> int | 
     return None
 
 
+def check_threat_reputation(conn, user_id: int) -> dict:
+    """Checks if a user is in the known malicious actor database or has cross-server severe infractions."""
+    ensure_schema_sync(conn)
+    cur = conn.cursor()
+    # 1. Known bad actors list
+    try:
+        cur.execute(
+            "SELECT reason, source, risk_level, details FROM known_bad_actors WHERE user_id = ?",
+            (int(user_id),),
+        )
+        row = cur.fetchone()
+        if row:
+            return {
+                "flagged": True,
+                "risk_level": row[2] if not hasattr(row, "keys") else row["risk_level"],
+                "reason": row[0] if not hasattr(row, "keys") else row["reason"],
+                "source": row[1] if not hasattr(row, "keys") else row["source"],
+            }
+    except Exception:
+        pass
+
+    # 2. Cross-server ban / raid check across all guild infractions in Dabot
+    try:
+        cur.execute(
+            """SELECT guild_id, reason, created_at FROM infractions 
+               WHERE user_id = ? AND type = 'ban' AND (
+                   LOWER(reason) LIKE '%raid%' OR 
+                   LOWER(reason) LIKE '%scam%' OR 
+                   LOWER(reason) LIKE '%nuke%' OR 
+                   LOWER(reason) LIKE '%token%'
+               ) LIMIT 1""",
+            (int(user_id),),
+        )
+        inf = cur.fetchone()
+        if inf:
+            g_id = inf[0] if not hasattr(inf, "keys") else inf["guild_id"]
+            reason = inf[1] if not hasattr(inf, "keys") else inf["reason"]
+            return {
+                "flagged": True,
+                "risk_level": "critical",
+                "reason": f"Baneado en servidor {g_id}: {reason}",
+                "source": "cross_server_infractions",
+            }
+    except Exception:
+        pass
+
+    return {"flagged": False, "risk_level": "clean", "reason": "", "source": ""}
+
+
 def compute_risk(matches: list, *, account_created: str = "", user_id: int | None = None,
-                 device_account_count: int = 0) -> dict:
+                 device_account_count: int = 0, avatar_hash: str = "", public_flags: int = 0,
+                 reputation: dict | None = None, timezone_mismatch: bool = False) -> dict:
     score = 0
+    signals = []
     if matches:
         score = max(int(m.get("score") or 0) for m in matches)
         n = len(matches)
@@ -515,16 +602,47 @@ def compute_risk(matches: list, *, account_created: str = "", user_id: int | Non
             score = min(100, score + 8)
         if n >= 4:
             score = min(100, score + 10)
+        signals.append(f"{n} cuenta(s) vinculada(s)")
     if device_account_count >= 3:
         score = min(100, score + 10)
+        signals.append("Multi-cuentas en mismo dispositivo")
+
     age = account_age_days(account_created, user_id)
     if age is not None:
         if age < 1:
             score = min(100, score + 25)
+            signals.append("Cuenta recién creada (<24h)")
         elif age < 7:
             score = min(100, score + 15)
+            signals.append("Cuenta nueva (<7 días)")
         elif age < 30:
             score = min(100, score + 5)
+            signals.append("Cuenta reciente (<30 días)")
+        elif age > 365:
+            score = max(0, score - 10)
+
+    # Avatar signal
+    if not avatar_hash:
+        score = min(100, score + 12)
+        signals.append("Avatar por defecto")
+
+    # Discord public flags / badges
+    if public_flags and int(public_flags) > 0:
+        score = max(0, score - 12)
+    elif age is not None and age < 14:
+        score = min(100, score + 8)
+        signals.append("Sin insignias de Discord")
+
+    # Timezone skew / proxy mismatch
+    if timezone_mismatch:
+        score = min(100, score + 20)
+        signals.append("Discrepancia horaria (Posible proxy/VPN)")
+
+    # Cross-server threat reputation
+    if reputation and reputation.get("flagged"):
+        score = min(100, score + 45)
+        signals.append(f"Alerta de reputación: {reputation.get('reason')}")
+
     if score >= 85:
         label = "critical"
     elif score >= 70:
@@ -533,7 +651,14 @@ def compute_risk(matches: list, *, account_created: str = "", user_id: int | Non
         label = "medium"
     else:
         label = "low"
-    return {"score": score, "label": label, "age_days": age}
+
+    return {
+        "score": score,
+        "label": label,
+        "age_days": age,
+        "signals": signals,
+        "reputation": reputation or {"flagged": False},
+    }
 
 
 def create_case(conn, *, guild_id: int, user_id: int, username: str, risk: dict,

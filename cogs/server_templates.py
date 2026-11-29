@@ -5,7 +5,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from utils.helpers import DASHBOARD_URL, DABOT_GREEN
-from utils.server_templates import TEMPLATES, list_templates, resolve_template, save_template_config
+from utils.server_templates import list_templates, resolve_template, save_template_config
 
 SUPER_OWNER_ID = int(os.getenv("SUPER_OWNER_ID") or "0")
 log = logging.getLogger("Dabot.Templates")
@@ -82,7 +82,7 @@ class ServerTemplates(commands.Cog):
             await interaction.response.send_message("Unknown template." if lang == "en" else "Plantilla desconocida.", ephemeral=True)
             return
         await interaction.response.defer(ephemeral=True)
-        created = await apply_template(interaction.guild, tpl, self.logger, bot=self.bot)
+        created = await apply_template(interaction.guild, tpl, self.logger, bot=self.bot, interaction_channel_id=interaction.channel_id)
         msg = (
             f"✅ Template **{tpl['name']}** applied: {created['roles']} roles, {created['channels']} channels. "
             f"Logs, verification, welcome, rules and levels are live."
@@ -90,7 +90,14 @@ class ServerTemplates(commands.Cog):
             f"✅ Plantilla **{tpl['name']}** aplicada: {created['roles']} roles y {created['channels']} canales. "
             f"Logs, verificación, bienvenida, normas y niveles ya están activos."
         )
-        await interaction.followup.send(msg, ephemeral=True)
+        try:
+            await interaction.followup.send(msg, ephemeral=True)
+        except (discord.NotFound, discord.HTTPException) as e:
+            self.logger.warning("template_apply followup failed (%s), sending DM to user %s", e, interaction.user.id)
+            try:
+                await interaction.user.send(msg)
+            except Exception:
+                pass
 
     @template_group.command(name="nuke", description="Delete all channels and roles. Owner or superuser only.")
     @app_commands.default_permissions(administrator=True)
@@ -333,12 +340,14 @@ def _channel_overwrites(access, slot, everyone, staff_roles, verified, unverifie
     return ow
 
 
-async def apply_template(guild: discord.Guild, tpl: dict, logger, bot=None) -> dict:
+async def apply_template(guild: discord.Guild, tpl: dict, logger, bot=None, interaction_channel_id: int = None) -> dict:
     created_roles = 0
     created_channels = 0
     # Leftover #general after a nuke (uncategorized) — drop it so the template owns general.
     for ch in list(guild.text_channels):
         if ch.name == "general" and ch.category is None:
+            if interaction_channel_id and ch.id == interaction_channel_id:
+                continue
             try:
                 await ch.delete(reason="Dabot template: leftover general after nuke")
             except Exception:

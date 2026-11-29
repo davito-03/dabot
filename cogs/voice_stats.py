@@ -2,8 +2,7 @@ import discord
 from discord.ext import commands, tasks
 from discord import app_commands
 import logging
-from datetime import datetime, timezone
-import math
+from datetime import datetime
 
 log = logging.getLogger("Dabot.VoiceStats")
 

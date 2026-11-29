@@ -307,6 +307,80 @@ class AITools(commands.GroupCog, group_name="ai", group_description="IA de Dabot
             return await interaction.response.send_message("❌ IA no disponible.", ephemeral=True)
         await cog.setpersonality(await self._ctx(interaction), prompt=prompt)
 
+    @app_commands.command(name="motivacion", description="Activar o desactivar los mensajes motivacionales / apoyo emocional por IA (Premium).")
+    @app_commands.describe(activado="True para activar mensajes motivacionales de apoyo, False para desactivar")
+    @app_commands.checks.has_permissions(manage_guild=True)
+    async def motivacion_slash(self, interaction: discord.Interaction, activado: bool):
+        if activado and not await self.bot.db.is_guild_premium(interaction.guild_id, self.bot):
+            return await interaction.response.send_message(deny_text(guild_lang(self.bot, interaction.guild_id)), ephemeral=True)
+        cog = self.bot.get_cog("Chatbot")
+        if not cog:
+            return await interaction.response.send_message("❌ Módulo de IA no disponible.", ephemeral=True)
+        await cog.set_emotional_support(interaction, activado)
+
+    @app_commands.command(name="emotional_support", description="Activar o desactivar mensajes de apoyo emocional (Premium).")
+    @app_commands.describe(activado="True para activar, False para desactivar")
+    @app_commands.checks.has_permissions(manage_guild=True)
+    async def emotional_support_slash(self, interaction: discord.Interaction, activado: bool):
+        if activado and not await self.bot.db.is_guild_premium(interaction.guild_id, self.bot):
+            return await interaction.response.send_message(deny_text(guild_lang(self.bot, interaction.guild_id)), ephemeral=True)
+        cog = self.bot.get_cog("Chatbot")
+        if not cog:
+            return await interaction.response.send_message("❌ Módulo de IA no disponible.", ephemeral=True)
+        await cog.set_emotional_support(interaction, activado)
+
+    async def set_voice_transcription(self, target, enabled: bool):
+        """Helper to toggle audio transcription from prefix command or slash interaction."""
+        guild = getattr(target, "guild", None)
+        if not guild:
+            msg = "❌ Este comando solo puede usarse en un servidor."
+            if hasattr(target, "response"):
+                return await target.response.send_message(msg, ephemeral=True)
+            return await target.send(msg)
+
+        if enabled and not await self.bot.db.is_guild_premium(guild, self.bot):
+            msg = deny_text(guild_lang(self.bot, guild.id))
+            if hasattr(target, "response"):
+                return await target.response.send_message(msg, ephemeral=True)
+            return await target.send(msg)
+
+        val = 1 if enabled else 0
+        try:
+            await self.bot.db.execute(
+                """INSERT INTO ai_settings (guild_id, voice_transcription) VALUES (?, ?)
+                   ON CONFLICT(guild_id) DO UPDATE SET voice_transcription = excluded.voice_transcription""",
+                guild.id, val
+            )
+        except Exception as e:
+            self.logger.error(f"Error saving voice_transcription to ai_settings: {e}")
+
+        try:
+            self.bot.config.set_config(guild.id, "chatbot.voice_transcription", bool(enabled))
+        except Exception as e:
+            self.logger.error(f"Error saving voice_transcription to bot.config: {e}")
+
+        status_text = "activada ✅" if enabled else "desactivada ❌"
+        reply = f"🎙️ Transcripción automática de audios y notas de voz **{status_text}** para este servidor."
+        if hasattr(target, "response"):
+            if target.response.is_done():
+                await target.followup.send(reply)
+            else:
+                await target.response.send_message(reply)
+        else:
+            await target.send(reply)
+
+    @app_commands.command(name="transcripcion", description="Activar o desactivar la transcripción automática de audios y notas de voz (Premium).")
+    @app_commands.describe(activado="True para activar la transcripción de audios, False para desactivar")
+    @app_commands.checks.has_permissions(manage_guild=True)
+    async def transcripcion_slash(self, interaction: discord.Interaction, activado: bool):
+        await self.set_voice_transcription(interaction, activado)
+
+    @app_commands.command(name="voice_transcription", description="Activar o desactivar la transcripción automática de notas de voz (Premium).")
+    @app_commands.describe(activado="True para activar, False para desactivar")
+    @app_commands.checks.has_permissions(manage_guild=True)
+    async def voice_transcription_slash(self, interaction: discord.Interaction, activado: bool):
+        await self.set_voice_transcription(interaction, activado)
+
     @app_commands.command(name="recap", description="Resumen inteligente de los últimos mensajes del canal.")
     @app_commands.describe(mensajes="Número de mensajes (10-100)", privado="Solo tú ves el resumen")
     async def recap_slash(self, interaction: discord.Interaction, mensajes: int = 50, privado: bool = False):
@@ -345,7 +419,30 @@ class AITools(commands.GroupCog, group_name="ai", group_description="IA de Dabot
         # Check premium status
         if not await self.bot.db.is_guild_premium(message.guild, self.bot):
             return
-            
+
+        # Check if voice transcription is enabled for this guild (disabled by default)
+        is_transcription_enabled = False
+        try:
+            cfg_val = self.bot.config.get_config(message.guild.id, "chatbot.voice_transcription", None)
+            if cfg_val is not None:
+                is_transcription_enabled = bool(cfg_val)
+        except Exception:
+            pass
+
+        if not is_transcription_enabled:
+            try:
+                row = await self.bot.db.fetch(
+                    "SELECT voice_transcription FROM ai_settings WHERE guild_id = ?",
+                    message.guild.id
+                )
+                if row and row[0]:
+                    is_transcription_enabled = bool(row[0])
+            except Exception:
+                pass
+
+        if not is_transcription_enabled:
+            return
+
         # Check if message has voice note or audio attachments
         has_voice = False
         voice_attachment = None

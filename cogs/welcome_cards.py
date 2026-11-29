@@ -5,6 +5,7 @@ import logging
 import datetime
 import json
 from utils.images import create_welcome_card, persist_discord_image
+from utils.webhooks import send_webhook
 
 class WelcomeCards(commands.Cog):
     def __init__(self, bot):
@@ -236,7 +237,7 @@ class WelcomeCards(commands.Cog):
             )
 
             # Send both
-            await channel.send(content=formatted_text, file=file)
+            await send_webhook(self.bot, channel, content=formatted_text, file=file)
             self.logger.info(f"Enviada tarjeta de bienvenida para {member} en {member.guild.name}")
         except Exception as e:
             self.logger.error(f"Error al enviar tarjeta de bienvenida en {member.guild.name}: {e}")
