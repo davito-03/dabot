@@ -512,6 +512,12 @@ class AIEngine:
         ready = [m for m in models if self._gemini_cool.get((key_index, m), 0) <= now]
         return ready
 
+    def _gemini_all_cooling(self) -> bool:
+        """True when every key has every Gemini model in rate-limit cooldown."""
+        if not self.gemini_keys or not self.gemini_models_list:
+            return False
+        return not any(self._gemini_ready(i) for i in range(len(self.gemini_keys)))
+
     def _gemini_order(self, key_index: int) -> list[str]:
         """2.5 Flash first when it is not cooling; otherwise the next healthy Gemini."""
         ready = self._gemini_ready(key_index)
@@ -618,6 +624,11 @@ class AIEngine:
         for model in backups:
             if model != preferred_model and model not in priority_list:
                 priority_list.append(model)
+
+        # Con todas las claves de Gemini en pausa por cuota, llamarlo solo da otro 429
+        # (cientos a la semana en los logs). Se queda fuera hasta que alguna se recupere.
+        if self._gemini_all_cooling() and len(priority_list) > 1:
+            priority_list = [m for m in priority_list if m != "gemini-flash"]
 
         logging.getLogger('Dabot').info(f"🧠 Speculative Swarm Routing ({'Premium' if is_premium else 'Free'}): {priority_list}")
 

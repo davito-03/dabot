@@ -15,7 +15,10 @@ function fillTicketDesigner(tickets) {
     if ($("tp-desc")) $("tp-desc").value = panel.description || "";
     if ($("tp-image")) $("tp-image").value = panel.image || "";
     if ($("tp-thumb")) $("tp-thumb").value = panel.thumbnail || "";
-    if ($("tp-footer")) $("tp-footer").value = panel.footer || "";
+    // Sin «footer» guardado el bot pone su pie por defecto; se enseña para que se vea
+    // (y se pueda borrar). Un pie guardado vacío significa «sin pie».
+    if ($("tp-footer")) $("tp-footer").value = (panel.footer === undefined || panel.footer === null) ? "Dabot · dabot.davito.es" : panel.footer;
+    if ($("tp-log-link")) $("tp-log-link").checked = !!panel.show_log_link;
     if ($("tp-color")) {
         let col = panel.color;
         if (typeof col === "number") col = "#" + col.toString(16).padStart(6, "0");
@@ -55,6 +58,56 @@ function fillTicketDesigner(tickets) {
     const cats = (t.categories && t.categories.length) ? t.categories : [emptyTicketType()];
     renderTicketTypeCards(cats);
     ticketDesignerReady = true;
+    const designer = $("ticket-designer");
+    if (designer && !designer._previewBound) {
+        designer._previewBound = true;
+        designer.addEventListener("input", scheduleTicketPreview);
+        designer.addEventListener("change", scheduleTicketPreview);
+    }
+    renderTicketPreview();
+}
+
+let ticketPreviewTimer = null;
+
+function scheduleTicketPreview() {
+    clearTimeout(ticketPreviewTimer);
+    ticketPreviewTimer = setTimeout(renderTicketPreview, 120);
+}
+
+// Formato mínimo de Discord para la vista previa: **negrita**, *cursiva*, `código` y enlaces.
+function discordInline(text) {
+    return htmlEscape(text || "")
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+        .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+        .replace(/(https:\/\/[^\s<]+)/g, '<span class="dc-link">$1</span>');
+}
+
+// Mismo texto que arma cogs/tickets.py:ticket_panel_payloads para el embed principal.
+function renderTicketPreview() {
+    const box = $("ticket-preview");
+    if (!box) return;
+    const { panel, categories } = collectTicketDesigner();
+    const lines = categories.slice(0, 20).map(c => `${c.emoji || "📩"} **${c.label}** — ${c.description || c.price || c.label}`);
+    if (categories.length > 20) lines.push(`… y ${categories.length - 20} más en el menú`);
+    const parts = [panel.description || "Elige una opción en el **desplegable**. También puedes abrir ticket sin verificar."];
+    if (lines.length) parts.push(lines.join("\n"));
+    if (panel.show_log_link) parts.push("Registro: https://dabot.davito.es/ → Tickets");
+    const img = (panel.image || "").startsWith("https://") ? panel.image : "";
+    const thumb = (panel.thumbnail || "").startsWith("https://") ? panel.thumbnail : "";
+    const cards = categories.filter(c => c.image || c.price || c.details).length;
+    box.innerHTML = `
+        <div class="dc-embed" style="--embed:${/^#[0-9a-f]{6}$/i.test(panel.color) ? panel.color : "#00ff88"}">
+            <div class="dc-main">
+                <div class="dc-title">${htmlEscape(panel.title)}</div>
+                <div class="dc-desc">${discordInline(parts.join("\n\n"))}</div>
+            </div>
+            ${thumb ? `<img class="dc-thumb" src="${safeUrl(thumb, "")}" alt="">` : ""}
+            ${img ? `<img class="dc-image" src="${safeUrl(img, "")}" alt="">` : ""}
+            ${panel.footer ? `<div class="dc-footer">${htmlEscape(panel.footer)}</div>` : ""}
+        </div>
+        ${cards ? `<p class="sub" style="margin:6px 0 0">+ ${cards} ficha${cards === 1 ? "" : "s"} de producto debajo</p>` : ""}
+        <div class="dc-select" style="margin-top:8px"><span>Elige una opción…</span><i class="fas fa-chevron-down"></i></div>`;
 }
 
 function renderTicketTypeCards(cats) {
@@ -103,7 +156,9 @@ function collectTicketDesigner() {
         color: ($("tp-color") && $("tp-color").value) || "#00ff88",
         image: ($("tp-image") && $("tp-image").value.trim()) || "",
         thumbnail: ($("tp-thumb") && $("tp-thumb").value.trim()) || "",
-        footer: ($("tp-footer") && $("tp-footer").value.trim()) || "Dabot · dabot.davito.es"
+        // Vacío = sin pie (el bot ya no lo rellena con el suyo si se guarda vacío).
+        footer: ($("tp-footer") && $("tp-footer").value.trim()) || "",
+        show_log_link: !!($("tp-log-link") && $("tp-log-link").checked)
     };
     const categories = [];
     document.querySelectorAll("#ticket-type-cards .ticket-type-card").forEach(card => {
@@ -320,7 +375,7 @@ async function openTicket(id, silent = false) {
         if (t.status !== "closed") {
             const currentVal = $("ticket-reply-text") ? $("ticket-reply-text").value : "";
             actionFooter = `
-                <div class="panel glass stack" style="margin-top:16px;background:rgba(12,20,38,0.85);border:1px solid rgba(0,255,136,0.25)">
+                <div class="panel glass stack" style="margin-top:16px;background:var(--bg);border-color:var(--line-2)">
                     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
                         <h4 style="margin:0;color:var(--text-bright)"><i class="fas fa-reply" style="color:var(--green)"></i> Responder en directo a Discord</h4>
                         <span class="live-sync-badge" style="font-size:10px"><span class="pulse-ring"></span> Sincronizado</span>

@@ -1428,3 +1428,60 @@ tbody tr:hover td { background: rgba(255, 255, 255, 0.03); }
     transform: scale(1.1);
     border-color: var(--green);
 }
+
+/* Aviso de cookies (cookies.js). No tenía estilos: salía como texto suelto al final de cada página. */
+.ck-banner {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    gap: 14px 20px;
+    flex-wrap: wrap;
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 14px 16px;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow);
+}
+.ck-copy { flex: 1 1 320px; min-width: 0; }
+.ck-copy strong { display: block; margin-bottom: 4px; color: var(--text-bright); font-size: 14px; }
+.ck-copy p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.ck-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ck-reopen {
+    position: fixed;
+    left: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 80;
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-2);
+    color: var(--muted);
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    opacity: 0.75;
+    transition: opacity .15s ease, color .15s ease;
+}
+.ck-reopen:hover { opacity: 1; color: var(--text-bright); }
+.ck-modal-back {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.6);
+}
+.ck-modal { width: min(720px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; }
+.ck-table td, .ck-table th { white-space: normal; }
+@media (max-width: 560px) {
+    .ck-banner { left: 10px; right: 10px; padding: 12px; }
+    .ck-actions { width: 100%; }
+    .ck-actions .btn { flex: 1 1 auto; }
+}
+.btn-sun { background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%); color: #241a00; border: 1px solid rgba(255, 255, 255, 0.25); }
+.btn-sun:hover { color: #241a00; box-shadow: 0 6px 20px rgba(251, 191, 36, 0.35); }

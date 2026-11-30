@@ -32,7 +32,8 @@ function toast(text, icon = "success") {
     // SweetAlert solo conoce success, error, warning, info y question. Con «ok», «warn» o
     // «danger» (que se usan por todo el panel) sacaba un error en consola y ningún icono.
     icon = ({ ok: "success", warn: "warning", danger: "error" })[icon] || icon;
-    return Swal.fire({ text: tr(text), icon, background: "#111a30", color: "#fff", confirmButtonColor: "#00ff88" });
+    // Cacao y langosta (dashboard.css pone los mismos colores a todos los Swal).
+    return Swal.fire({ text: tr(text), icon, background: "#1e1713", color: "#f5ead9", confirmButtonColor: "#ff5a36" });
 }
 
 let currentUser = null;
@@ -53,7 +54,7 @@ const PREMIUM_PAGE = "/premium";
 
 function premiumAction(guild) {
     if (guild.is_premium) return "";
-    return `<a class="btn btn-primary btn-block btn-sm" href="${PREMIUM_PAGE}?guild=${encodeURIComponent(guild.id)}">${t("dash.get_premium")}</a>`;
+    return `<a class="btn btn-sun btn-block btn-sm" href="${PREMIUM_PAGE}?guild=${encodeURIComponent(guild.id)}"><i class="fas fa-crown"></i> ${t("dash.get_premium")}</a>`;
 }
 
 function $(id) { return document.getElementById(id); }
@@ -64,7 +65,51 @@ function showLoading() { const el = $("loading-overlay"); if (el) el.classList.r
 
 function hideLoading() { const el = $("loading-overlay"); if (el) el.classList.add("hidden"); }
 
-function closeSidebar() { const el = $("sidebar"); if (el) el.classList.remove("open"); }
+// Menú lateral: en móvil es un cajón. Mientras está abierto la página no se desplaza
+// por detrás y Escape lo cierra.
+function setSidebar(open) {
+    const el = $("sidebar");
+    if (!el) return;
+    el.classList.toggle("open", open);
+    document.body.classList.toggle("nav-open", open);
+    const btn = $("menu-toggle");
+    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open && window.matchMedia("(max-width: 960px)").matches) {
+        const first = el.querySelector(".nav-btn.active") || el.querySelector(".side-close");
+        if (first) first.focus({ preventScroll: true });
+    }
+}
+
+function openSidebar() { setSidebar(true); }
+
+function closeSidebar() { setSidebar(false); }
+
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && document.body.classList.contains("nav-open")) closeSidebar();
+});
+
+// Barra inferior del móvil: marca la pestaña activa y esconde las que el usuario
+// no puede ver (las mismas que están ocultas en el menú lateral).
+function syncTabbar(tabId) {
+    document.querySelectorAll("#m-tabbar [data-tab]").forEach(btn => {
+        const tab = btn.getAttribute("data-tab");
+        const navBtn = document.getElementById(`nav-${tab}`);
+        btn.classList.toggle("hidden", !!(navBtn && navBtn.classList.contains("hidden")));
+        btn.classList.toggle("active", tab === tabId);
+        if (tab === tabId) btn.setAttribute("aria-current", "page");
+        else btn.removeAttribute("aria-current");
+    });
+}
+
+// El título de la barra superior lleva data-i18n en la lista de servidores; dentro de
+// un servidor muestra su nombre, y la traducción (que se reaplica sola) no debe pisarlo.
+function setTopTitle(text, i18nKey) {
+    const tt = $("top-title");
+    if (!tt) return;
+    if (i18nKey) tt.setAttribute("data-i18n", i18nKey);
+    else tt.removeAttribute("data-i18n");
+    tt.innerText = text;
+}
 
 function iconHtml(guild) {
     if (guild.icon) {
@@ -116,6 +161,8 @@ async function loadUser() {
             }
         }
         if (currentUser.is_owner) {
+            const role = $("me-role");
+            if (role) role.removeAttribute("data-i18n");  // si no, la traducción lo devuelve a «Usuario»
             setText("me-role", "Owner");
             const navAdmin = $("nav-admin");
             if (navAdmin) navAdmin.classList.remove("hidden");
@@ -166,16 +213,23 @@ async function refreshBotStatus() {
         const ping = (s.latency_ms != null && s.latency_ms !== "") ? `${s.latency_ms} ms` : "—";
         const guilds = s.guilds != null ? s.guilds : "—";
         const users = s.users != null ? s.users : "—";
+        // El texto va en su propio span: en el móvil solo se ve el punto (y el texto en el title).
+        let text;
         if (s.online) {
-            el.innerHTML = `<span class="dot on"></span> ${htmlEscape(s.username || "Dabot")} · ${ping} · ${guilds} ${t("dash.servers")} · ${users} users`;
+            text = `${s.username || "Dabot"} · ${ping} · ${guilds} ${t("dash.servers")} · ${users} users`;
         } else if (s.latency_ms != null) {
-            el.innerHTML = `<span class="dot"></span> ${htmlEscape(s.username || "Dabot")} · ${ping} · ${guilds} ${t("dash.servers")} · ${t("dash.bot_offline")}`;
+            text = `${s.username || "Dabot"} · ${ping} · ${guilds} ${t("dash.servers")} · ${t("dash.bot_offline")}`;
         } else {
-            el.innerHTML = `<span class="dot"></span> ${t("dash.bot_offline")}`;
+            text = t("dash.bot_offline");
         }
+        el.innerHTML = `<span class="dot${s.online ? " on" : ""}"></span> <span class="status-text">${htmlEscape(text)}</span>`;
+        el.title = text;
     } catch {
         const el = document.getElementById("bot-status");
-        if (el) el.innerHTML = `<span class="dot"></span> ${t("dash.no_heartbeat")}`;
+        if (el) {
+            el.innerHTML = `<span class="dot"></span> <span class="status-text">${htmlEscape(t("dash.no_heartbeat"))}</span>`;
+            el.title = t("dash.no_heartbeat");
+        }
     }
 }
 
@@ -296,7 +350,8 @@ function showServers(updateUrl = true) {
     const vs = document.getElementById("view-suggest");
     if (vs) vs.classList.add("hidden");
     document.getElementById("guild-nav").classList.add("hidden");
-    document.getElementById("top-title").innerText = t("dash.your_servers");
+    document.body.classList.remove("in-guild");
+    setTopTitle(t("dash.your_servers"), "dash.top.servers");
     document.getElementById("top-sub").innerText = "dabot.davito.es";
     currentGuildId = null;
     if (updateUrl) {
@@ -314,7 +369,8 @@ function showSuggest() {
     document.getElementById("guild-nav").classList.add("hidden");
     const vs = document.getElementById("view-suggest");
     if (vs) vs.classList.remove("hidden");
-    document.getElementById("top-title").innerText = "Sugerir a Dabot";
+    document.body.classList.remove("in-guild");
+    setTopTitle("Sugerir a Dabot");
     document.getElementById("top-sub").innerText = "Owners y administradores";
     const sel = $("suggest-guild");
     if (!sel) return;
@@ -380,8 +436,8 @@ async function selectGuild(guildId, fallback, initialTab = null, updateUrl = tru
     if (vg) vg.classList.remove("hidden");
     const gn = document.getElementById("guild-nav");
     if (gn) gn.classList.remove("hidden");
-    const tt = document.getElementById("top-title");
-    if (tt) tt.innerText = g.name || "Servidor";
+    document.body.classList.add("in-guild");
+    setTopTitle(g.name || "Servidor");
     const ts = document.getElementById("top-sub");
     if (ts) ts.innerText = g.is_premium ? t("dash.premium") : t("dash.top.server");
 
@@ -439,6 +495,8 @@ function switchTab(tabId, updateUrl = true) {
     document.querySelectorAll("#guild-nav .nav-btn").forEach(btn => btn.classList.remove("active"));
     const matchedBtn = document.getElementById(`nav-${tabId}`);
     if (matchedBtn) matchedBtn.classList.add("active");
+    syncTabbar(tabId);
+    if (updateUrl) window.scrollTo({ top: 0 });
     if (updateUrl && currentGuildId) {
         history.replaceState({ guildId: currentGuildId, tabId }, "", `/dashboard?guild=${currentGuildId}#${tabId}`);
     }
@@ -759,13 +817,15 @@ async function loadGuildData(guildId, tabId) {
     if (tabId === "ranking") {
         try {
             const rankData = await (await fetch(`/api/guilds/${guildId}/leaderboard`)).json();
-            await resolveUsers((rankData.leaderboard || []).map(u => u.user_id));
+            // Con un error (403, 500…) la API devuelve {detail}: tabla vacía en vez de «Cargando…» eterno.
+            const leaderboard = Array.isArray(rankData.leaderboard) ? rankData.leaderboard : [];
+            await resolveUsers(leaderboard.map(u => u.user_id));
             const tbody = document.getElementById("ranking-table-body");
             tbody.innerHTML = "";
-            if (!rankData.leaderboard.length) {
-                tbody.innerHTML = `<tr><td colspan="5" class="empty">${t("dash.empty.xp")}</td></tr>`;
+            if (!leaderboard.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="empty">${htmlEscape(rankData.detail || t("dash.empty.xp"))}</td></tr>`;
             } else {
-                rankData.leaderboard.forEach((u, i) => {
+                leaderboard.forEach((u, i) => {
                     tbody.insertAdjacentHTML("beforeend", `<tr>
                         <td>#${i + 1}</td><td>${userCell(u.user_id)}</td>
                         <td>${u.level}</td><td>${u.xp}</td><td>${u.weekly_xp}</td></tr>`);
@@ -781,13 +841,14 @@ async function loadGuildData(guildId, tabId) {
         }
         try {
             const invData = await (await fetch(`/api/guilds/${guildId}/invites`)).json();
-            await resolveUsers((invData.leaderboard || []).map(u => u.inviter_id));
+            const inviters = Array.isArray(invData.leaderboard) ? invData.leaderboard : [];
+            await resolveUsers(inviters.map(u => u.inviter_id));
             const tbody = document.getElementById("invites-table-body");
             tbody.innerHTML = "";
-            if (!invData.leaderboard.length) {
-                tbody.innerHTML = `<tr><td colspan="2" class="empty">${t("dash.empty.invites")}</td></tr>`;
+            if (!inviters.length) {
+                tbody.innerHTML = `<tr><td colspan="2" class="empty">${htmlEscape(invData.detail || t("dash.empty.invites"))}</td></tr>`;
             } else {
-                invData.leaderboard.forEach(u => {
+                inviters.forEach(u => {
                     tbody.insertAdjacentHTML("beforeend", `<tr>
                         <td>${userCell(u.inviter_id)}</td><td>${u.invite_count}</td></tr>`);
                 });

@@ -226,7 +226,7 @@ async function applyTemplate(id, name) {
             : t("dash.template.apply_text"),
         icon: "question",
         showCancelButton: true,
-        confirmButtonColor: "#00ff88",
+        confirmButtonColor: "#ff5a36",
         background: "#111a30",
         color: "#fff"
     });
@@ -365,7 +365,7 @@ async function editChannel(id, name, topic) {
         title: "Editar canal",
         html: `<input id="sw-n" class="swal2-input" value="${htmlEscape(name)}"><textarea id="sw-t" class="swal2-textarea" placeholder="Tema">${htmlEscape(topic)}</textarea>
                <input id="sw-s" class="swal2-input" type="number" placeholder="Slowmode segundos" value="${slowmode}">`,
-        background: "#111a30", color: "#fff", confirmButtonColor: "#00ff88",
+        background: "#1e1713", color: "#f5ead9", confirmButtonColor: "#ff5a36",
         preConfirm: () => ({
             name: document.getElementById("sw-n").value,
             topic: document.getElementById("sw-t").value,
@@ -380,7 +380,7 @@ async function editChannel(id, name, topic) {
 }
 
 async function deleteChannel(id) {
-    const { isConfirmed } = await Swal.fire({ title: t("dash.delete_channel_title"), icon: "warning", showCancelButton: true, background: "#111a30", color: "#fff", confirmButtonColor: "#fb7185" });
+    const { isConfirmed } = await Swal.fire({ title: t("dash.delete_channel_title"), icon: "warning", showCancelButton: true, background: "#1e1713", color: "#f5ead9", confirmButtonColor: "#fb7185" });
     if (!isConfirmed) return;
     const res = await fetch(`/api/channels/${id}`, { method: "DELETE" });
     toast(res.ok ? "Canal borrado" : "Error", res.ok ? "success" : "error");
@@ -452,7 +452,7 @@ async function loadMembers() {
 
 async function memberAction(id, kind) {
     if (kind === "nick") {
-        const { value } = await Swal.fire({ title: "Nuevo nick", input: "text", background: "#111a30", color: "#fff", confirmButtonColor: "#00ff88" });
+        const { value } = await Swal.fire({ title: "Nuevo nick", input: "text", background: "#1e1713", color: "#f5ead9", confirmButtonColor: "#ff5a36" });
         if (value == null) return;
         const res = await fetch(`/api/guilds/${currentGuildId}/members/${id}`, {
             method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nick: value })
@@ -461,7 +461,7 @@ async function memberAction(id, kind) {
         return;
     }
     if (kind === "timeout") {
-        const { value } = await Swal.fire({ title: "Minutos de timeout", input: "number", inputValue: 10, background: "#111a30", color: "#fff", confirmButtonColor: "#a855f7" });
+        const { value } = await Swal.fire({ title: "Minutos de timeout", input: "number", inputValue: 10, background: "#1e1713", color: "#f5ead9", confirmButtonColor: "#a855f7" });
         if (!value) return;
         const res = await fetch(`/api/guilds/${currentGuildId}/members/${id}`, {
             method: "PATCH", headers: { "Content-Type": "application/json" },
@@ -470,7 +470,7 @@ async function memberAction(id, kind) {
         toast(res.ok ? "Timeout aplicado" : "Error", res.ok ? "success" : "error");
         return;
     }
-    const { value: reason } = await Swal.fire({ title: kind === "ban" ? "Banear" : "Expulsar", input: "text", inputPlaceholder: "Motivo", background: "#111a30", color: "#fff", confirmButtonColor: "#fb7185" });
+    const { value: reason } = await Swal.fire({ title: kind === "ban" ? "Banear" : "Expulsar", input: "text", inputPlaceholder: "Motivo", background: "#1e1713", color: "#f5ead9", confirmButtonColor: "#fb7185" });
     if (reason === undefined) return;
     let res;
     if (kind === "kick") {

@@ -229,7 +229,14 @@ class ConfigManager:
         return data
 
     def load_config(self, guild_id, *, force=False):
-        """Loads configuration for a specific guild from the database, creating default entry if missing."""
+        """Loads configuration for a specific guild from the database (defaults if it has no row yet).
+
+        Reading never writes. This runs synchronously on the bot's event loop: an INSERT
+        here had to wait for the write lock held by the bot's own aiosqlite connection,
+        whose COMMIT could not run while the loop was blocked, so the bot froze for the
+        whole busy_timeout (×3 retries) and Discord dropped the gateway. The row is
+        created the first time something saves the config (save_full_config upserts).
+        """
         guild_id = int(guild_id)
         if not force:
             cached = self._cached(guild_id)
@@ -252,11 +259,6 @@ class ConfigManager:
                         data = self._deep_merge(DEFAULT_CONFIG, json.loads(row[0] or "{}"))
                     else:
                         data = copy.deepcopy(DEFAULT_CONFIG)
-                        cursor.execute(
-                            "INSERT OR IGNORE INTO guild_configs (guild_id, config_json) VALUES (?, ?)",
-                            (guild_id, json.dumps(DEFAULT_CONFIG)),
-                        )
-                        conn.commit()
                     self._cache[guild_id] = (time.monotonic(), data)
                     return data
                 except Exception as e:
@@ -273,7 +275,11 @@ class ConfigManager:
         if stale:
             return stale[1]
         print(f"Error reading config from db for {guild_id}: {last_err}")
-        return copy.deepcopy(DEFAULT_CONFIG)
+        data = copy.deepcopy(DEFAULT_CONFIG)
+        # Recordar los valores por defecto unos segundos: sin esto, cada llamada
+        # seguida (on_guild_join llama varias) vuelve a esperar a la base de datos.
+        self._cache[guild_id] = (time.monotonic() - self._ttl + 5, data)
+        return data
 
     def get(self, guild_id, key=None):
         """

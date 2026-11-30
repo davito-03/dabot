@@ -597,7 +597,7 @@ async function openAddShopItemModal() {
         showCancelButton: true,
         confirmButtonText: "Guardar Artículo",
         cancelButtonText: "Cancelar",
-        confirmButtonColor: "#00ff88",
+        confirmButtonColor: "#ff5a36",
         cancelButtonColor: "#64748b",
         background: "#0f172a",
         color: "#fff",

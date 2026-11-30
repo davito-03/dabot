@@ -1,20 +1,21 @@
 // Sube el número al cambiar la lista: al activarse, el service worker borra la caché anterior
 // (si no, cada versión vieja de cada fichero se queda guardada en el navegador).
-const CACHE_NAME = 'dabot-pwa-v8';
+const CACHE_NAME = 'dabot-pwa-v9';
 const STATIC_ASSETS = [
   '/',
-  '/static/css/style.css?v=7.5',
-  '/static/img/dabot.png',
+  '/static/css/style.css?v=7.6',
+  '/static/css/dashboard.css?v=1',
+  '/static/img/dabot-128.webp',
   '/static/img/favicon.svg',
   '/static/js/i18n.js?v=5.7',
   '/static/js/cookies.js?v=2',
-  '/static/js/dashboard/core.js?v=9.1',
-  '/static/js/dashboard/moderation.js?v=9.0',
-  '/static/js/dashboard/tickets.js?v=9.0',
-  '/static/js/dashboard/discord.js?v=9.0',
-  '/static/js/dashboard/admin.js?v=9.0',
+  '/static/js/dashboard/core.js?v=9.2',
+  '/static/js/dashboard/moderation.js?v=9.1',
+  '/static/js/dashboard/tickets.js?v=9.1',
+  '/static/js/dashboard/discord.js?v=9.1',
+  '/static/js/dashboard/admin.js?v=9.1',
   '/static/js/dashboard/music.js?v=9.3',
-  '/static/js/dashboard/economy.js?v=9.0'
+  '/static/js/dashboard/economy.js?v=9.1'
 ];
 
 self.addEventListener('install', (event) => {
@@ -104,7 +105,7 @@ self.addEventListener('fetch', (event) => {
 
 // Push notification handling
 self.addEventListener('push', (event) => {
-  let data = { title: 'Dabot', body: 'Nueva actualización en Dabot.', icon: '/static/img/dabot.png' };
+  let data = { title: 'Dabot', body: 'Nueva actualización en Dabot.', icon: '/static/img/icon-192x192.png' };
   if (event.data) {
     try {
       data = event.data.json();
@@ -114,7 +115,7 @@ self.addEventListener('push', (event) => {
   }
   const options = {
     body: data.body,
-    icon: data.icon || '/static/img/dabot.png',
+    icon: data.icon || '/static/img/icon-192x192.png',
     badge: '/static/img/favicon.svg',
     vibrate: [100, 50, 100],
     data: { url: data.url || '/cuenta' }

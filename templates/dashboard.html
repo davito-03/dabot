@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <script src="/static/js/error-reporter.js?v=1"></script>
     <script src="/static/js/actions.js?v=1"></script>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title data-i18n-title="title.dashboard">Panel — Dabot</title>
     <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=20261022">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png?v=20261022">
@@ -12,125 +12,127 @@
     <link rel="icon" href="/static/img/favicon.ico?v=20261022">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=20261022">
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#ff5252">
+    <meta name="theme-color" content="#15100d">
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Dabot">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="/static/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
-    <link rel="stylesheet" href="/static/css/style.css?v=7.5">
+    <link rel="stylesheet" href="/static/css/style.css?v=7.6">
+    <link rel="stylesheet" href="/static/css/dashboard.css?v=1">
 </head>
 <body>
-    <div class="ambient"></div>
     <div class="app" id="app">
-        <aside class="sidebar glass" id="sidebar">
-            <a class="brand" href="/" style="margin: 4px 8px 18px;">
-                <img src="/static/img/dabot.png" alt=""> Dabot
-            </a>
-            
-            <div class="nav-section-title">PRINCIPAL</div>
-            <button class="nav-btn" id="nav-servers" data-onclick="showServers()"><i class="fas fa-server"></i> <span data-i18n="dash.nav.servers">Servidores</span></button>
-            <a class="nav-btn" href="/servers" target="_blank"><i class="fas fa-compass"></i> <span>Descubrimiento</span> <i class="fas fa-arrow-up-right-from-square" style="font-size:10px;margin-left:auto;opacity:0.5"></i></a>
-            <a class="nav-btn" href="/cuenta"><i class="fa-brands fa-spotify" style="color:#1DB954"></i> <span>Mi Música (Spotify)</span></a>
-
-            <div id="guild-nav" class="hidden">
-                <div id="sidebar-guild-card" class="sidebar-guild-card" data-onclick="showServers()" title="Volver a lista de servidores">
-                    <img id="sidebar-guild-icon" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="">
-                    <div style="min-width:0;flex:1">
-                        <div id="sidebar-guild-name" class="guild-title truncate">Servidor</div>
-                        <div class="guild-sub"><i class="fas fa-chevron-left"></i> Cambiar servidor</div>
-                    </div>
-                </div>
-
-                <!-- 1. GENERAL -->
-                <div class="nav-section-title"><i class="fas fa-chart-pie" style="font-size:10px;opacity:0.7;"></i> GENERAL</div>
-                <button class="nav-btn active" id="nav-overview" data-onclick="switchTab('overview')"><i class="fas fa-chart-line" style="color:#38bdf8"></i> <span data-i18n="dash.nav.overview">Resumen</span></button>
-
-                <!-- 2. CONFIGURACIÓN & MÓDULOS -->
-                <div class="nav-section-title"><i class="fas fa-sliders" style="font-size:10px;opacity:0.7;"></i> CONFIGURACIÓN</div>
-                <button class="nav-btn" id="nav-config" data-onclick="switchTab('config')"><i class="fas fa-cube" style="color:#a855f7"></i> <span data-i18n="dash.nav.config">Módulos del Bot</span></button>
-                <button class="nav-btn" id="nav-templates" data-onclick="switchTab('templates')"><i class="fas fa-layer-group" style="color:#f472b6"></i> <span data-i18n="dash.nav.templates">Plantillas</span></button>
-
-                <!-- 3. SEGURIDAD & MODERACIÓN -->
-                <div class="nav-section-title"><i class="fas fa-shield-halved" style="font-size:10px;opacity:0.7;"></i> SEGURIDAD & MOD</div>
-                <button class="nav-btn" id="nav-moderation" data-onclick="switchTab('moderation')"><i class="fas fa-gavel" style="color:#fb7185"></i> <span data-i18n="dash.nav.staffdesk">Mesa Staff & Sanciones</span></button>
-                <button class="nav-btn" id="nav-verifications" data-onclick="switchTab('verifications')"><i class="fas fa-user-shield" style="color:#4ade80"></i> <span data-i18n="dash.nav.verifications">Verificaciones Web</span></button>
-                <button class="nav-btn" id="nav-alts" data-onclick="switchTab('alts')"><i class="fas fa-fingerprint" style="color:#c084fc"></i> <span data-i18n="dash.nav.alts">Multicuentas</span></button>
-                <button class="nav-btn" id="nav-logs" data-onclick="switchTab('logs')"><i class="fas fa-clipboard-list" style="color:#60a5fa"></i> <span data-i18n="dash.nav.logs">Registros de Auditoría</span></button>
-                <button class="nav-btn hidden" id="nav-staff" data-onclick="switchTab('staff')"><i class="fas fa-users-gear" style="color:#fbbf24"></i> <span data-i18n="dash.nav.staff">Métricas Staff</span></button>
-
-                <!-- 4. COMUNIDAD & SOPORTE -->
-                <div class="nav-section-title"><i class="fas fa-comments" style="font-size:10px;opacity:0.7;"></i> COMUNIDAD & SOPORTE</div>
-                <button class="nav-btn" id="nav-tickets" data-onclick="switchTab('tickets')"><i class="fas fa-ticket" style="color:#00ff88"></i> <span data-i18n="dash.nav.tickets">Tickets</span></button>
-                <button class="nav-btn" id="nav-discord" data-onclick="switchTab('discord')"><i class="fab fa-discord" style="color:#5865f2"></i> <span data-i18n="dash.nav.discord">Mensajes & Embeds</span></button>
-
-                <!-- 5. ENTRETENIMIENTO & ACTIVIDAD -->
-                <div class="nav-section-title"><i class="fas fa-gamepad" style="font-size:10px;opacity:0.7;"></i> ENTRETENIMIENTO</div>
-                <button class="nav-btn" id="nav-music" data-onclick="switchTab('music')"><i class="fas fa-compact-disc" style="color:#1DB954"></i> <span>Música & Radios 24/7</span></button>
-                <button class="nav-btn" id="nav-ranking" data-onclick="switchTab('ranking')"><i class="fas fa-trophy" style="color:#facc15"></i> <span data-i18n="dash.nav.levels">Niveles & Rangos</span></button>
-                <button class="nav-btn" id="nav-economy" data-onclick="switchTab('economy')"><i class="fas fa-coins" style="color:#fbbf24"></i> <span data-i18n="dash.nav.economy">Economía</span></button>
-                <button class="nav-btn" id="nav-invites" data-onclick="switchTab('invites')"><i class="fas fa-user-plus" style="color:#38bdf8"></i> <span data-i18n="dash.nav.invites">Invitaciones</span></button>
+        <aside class="sidebar" id="sidebar" aria-label="Menú del panel">
+            <div class="side-head">
+                <a class="brand" href="/">
+                    <img src="/static/img/dabot-64.webp" width="36" height="36" alt="">
+                    <span class="brand-text"><b>Dabot<i>.</i></b><small>panel · dabot.davito.es</small></span>
+                </a>
+                <button type="button" class="icon-btn side-close" data-onclick="closeSidebar()" aria-label="Cerrar menú"><i class="fas fa-xmark"></i></button>
             </div>
 
-            <div class="nav-section-title">GESTIÓN</div>
-            <a class="nav-btn hidden" id="nav-admin" href="/admin"><i class="fas fa-crown" style="color:var(--gold,#fbbf24)"></i> <span data-i18n="dash.nav.admin">Admin global</span></a>
-            <button class="nav-btn" id="nav-suggest" data-onclick="showSuggest()"><i class="fas fa-lightbulb" style="color:#facc15"></i> Sugerir a Dabot</button>
-            
+            <nav class="side-scroll">
+                <div class="nav-section-title">principal</div>
+                <button class="nav-btn t-sea" id="nav-servers" data-onclick="showServers()"><i class="fas fa-server"></i> <span data-i18n="dash.nav.servers">Servidores</span></button>
+                <a class="nav-btn t-sun" href="/servers" target="_blank" rel="noopener"><i class="fas fa-compass"></i> <span>Descubrimiento</span> <i class="fas fa-arrow-up-right-from-square nav-ext"></i></a>
+                <a class="nav-btn t-spotify" href="/cuenta"><i class="fa-brands fa-spotify"></i> <span>Mi Música (Spotify)</span></a>
+
+                <div id="guild-nav" class="hidden">
+                    <div id="sidebar-guild-card" class="sidebar-guild-card" data-onclick="showServers()" title="Volver a la lista de servidores">
+                        <img id="sidebar-guild-icon" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="">
+                        <div style="min-width:0;flex:1">
+                            <div id="sidebar-guild-name" class="guild-title truncate">Servidor</div>
+                            <div class="guild-sub"><i class="fas fa-chevron-left"></i> cambiar de servidor</div>
+                        </div>
+                    </div>
+
+                    <div class="nav-section-title">general</div>
+                    <button class="nav-btn t-sea active" id="nav-overview" data-onclick="switchTab('overview')"><i class="fas fa-chart-line"></i> <span data-i18n="dash.nav.overview">Resumen</span></button>
+
+                    <div class="nav-section-title">configuración</div>
+                    <button class="nav-btn t-sun" id="nav-config" data-onclick="switchTab('config')"><i class="fas fa-cube"></i> <span data-i18n="dash.nav.config">Módulos del Bot</span></button>
+                    <button class="nav-btn t-sun" id="nav-templates" data-onclick="switchTab('templates')"><i class="fas fa-layer-group"></i> <span data-i18n="dash.nav.templates">Plantillas</span></button>
+
+                    <div class="nav-section-title">seguridad y moderación</div>
+                    <button class="nav-btn t-accent" id="nav-moderation" data-onclick="switchTab('moderation')"><i class="fas fa-gavel"></i> <span data-i18n="dash.nav.staffdesk">Mesa Staff & Sanciones</span></button>
+                    <button class="nav-btn t-accent" id="nav-verifications" data-onclick="switchTab('verifications')"><i class="fas fa-user-shield"></i> <span data-i18n="dash.nav.verifications">Verificaciones Web</span></button>
+                    <button class="nav-btn t-accent" id="nav-alts" data-onclick="switchTab('alts')"><i class="fas fa-fingerprint"></i> <span data-i18n="dash.nav.alts">Multicuentas</span></button>
+                    <button class="nav-btn t-accent" id="nav-logs" data-onclick="switchTab('logs')"><i class="fas fa-clipboard-list"></i> <span data-i18n="dash.nav.logs">Registros de Auditoría</span></button>
+                    <button class="nav-btn t-accent hidden" id="nav-staff" data-onclick="switchTab('staff')"><i class="fas fa-users-gear"></i> <span data-i18n="dash.nav.staff">Métricas Staff</span></button>
+
+                    <div class="nav-section-title">comunidad y soporte</div>
+                    <button class="nav-btn t-sea" id="nav-tickets" data-onclick="switchTab('tickets')"><i class="fas fa-ticket"></i> <span data-i18n="dash.nav.tickets">Tickets</span></button>
+                    <button class="nav-btn t-discord" id="nav-discord" data-onclick="switchTab('discord')"><i class="fab fa-discord"></i> <span data-i18n="dash.nav.discord">Mensajes & Embeds</span></button>
+
+                    <div class="nav-section-title">entretenimiento</div>
+                    <button class="nav-btn t-spotify" id="nav-music" data-onclick="switchTab('music')"><i class="fas fa-compact-disc"></i> <span>Música & Radios 24/7</span></button>
+                    <button class="nav-btn t-sun" id="nav-ranking" data-onclick="switchTab('ranking')"><i class="fas fa-trophy"></i> <span data-i18n="dash.nav.levels">Niveles & Rangos</span></button>
+                    <button class="nav-btn t-sun" id="nav-economy" data-onclick="switchTab('economy')"><i class="fas fa-coins"></i> <span data-i18n="dash.nav.economy">Economía</span></button>
+                    <button class="nav-btn t-sea" id="nav-invites" data-onclick="switchTab('invites')"><i class="fas fa-user-plus"></i> <span data-i18n="dash.nav.invites">Invitaciones</span></button>
+                </div>
+
+                <div class="nav-section-title">gestión</div>
+                <a class="nav-btn t-sun hidden" id="nav-admin" href="/admin"><i class="fas fa-crown"></i> <span data-i18n="dash.nav.admin">Admin global</span></a>
+                <button class="nav-btn t-sun" id="nav-suggest" data-onclick="showSuggest()"><i class="fas fa-lightbulb"></i> <span>Sugerir a Dabot</span></button>
+            </nav>
+
             <div class="sidebar-foot">
-                <a class="nav-btn" href="/help" target="_blank" style="color:var(--text);"><i class="fas fa-terminal" style="color:#00ff88"></i> <span data-i18n="dash.nav.help">Comandos</span> <span style="margin-left:auto;font-size:10px;background:rgba(0,255,136,0.15);color:#00ff88;padding:2px 7px;border-radius:6px;font-weight:700;">+90</span></a>
-                <a class="nav-btn" href="/logout"><i class="fas fa-right-from-bracket"></i> <span data-i18n="dash.nav.logout">Salir</span></a>
+                <a class="nav-btn t-accent" href="/help" target="_blank" rel="noopener"><i class="fas fa-terminal"></i> <span data-i18n="dash.nav.help">Comandos</span> <span class="nav-count">+90</span></a>
+                <a class="nav-btn t-violet" href="/logout"><i class="fas fa-right-from-bracket"></i> <span data-i18n="dash.nav.logout">Salir</span></a>
             </div>
         </aside>
         <div class="sidebar-backdrop" id="sidebar-backdrop" data-onclick="closeSidebar()"></div>
 
         <div class="content">
             <header class="topbar">
-                <div style="display:flex;align-items:center;gap:10px">
-                    <button class="btn btn-ghost btn-sm hamburger" data-onclick="document.getElementById('sidebar').classList.toggle('open')"><i class="fas fa-bars"></i></button>
-                    <div>
-                        <div class="h-title" id="top-title" style="font-size:1.1rem" data-i18n="dash.top.servers">Tus servidores</div>
-                        <div style="font-size:12px;color:var(--muted)" id="top-sub">dabot.davito.es</div>
-                    </div>
+                <button type="button" class="icon-btn hamburger" id="menu-toggle" data-onclick="openSidebar()" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false"><i class="fas fa-bars"></i></button>
+                <div class="top-heading">
+                    <div class="h-title" id="top-title" data-i18n="dash.top.servers">Tus servidores</div>
+                    <div class="top-sub" id="top-sub">dabot.davito.es</div>
                 </div>
-                <div style="display:flex;align-items:center;gap:12px">
-                    <a href="/cuenta" class="btn btn-ghost btn-sm" title="Música & Spotify" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;"><i class="fa-brands fa-spotify" style="color:#1DB954;font-size:1.05rem;"></i> <span>Música</span></a>
-                    <div class="lang-switch" role="group" aria-label="Language"><select data-lang-select><option value="es">ES</option><option value="en">EN</option><option value="fr">FR</option><option value="de">DE</option><option value="pt">PT</option><option value="it">IT</option><option value="ja">JA</option><option value="ko">KO</option><option value="zh">ZH</option></select></div>
-                    <div class="live-sync-badge" title="Sincronización en tiempo real con Dabot Gateway"><span class="pulse-ring"></span> <span class="sync-text">EN VIVO</span></div>
-                    <div class="status-pill" id="bot-status"><span class="dot"></span> <span data-i18n="dash.checking">Comprobando bot…</span></div>
-                    <div class="userchip">
+                <div class="top-actions">
+                    <a href="/cuenta" class="top-btn hide-sm" title="Música y Spotify"><i class="fa-brands fa-spotify"></i> <span class="top-btn-label">Música</span></a>
+                    <div class="lang-switch" role="group" aria-label="Language"><select data-lang-select aria-label="Idioma"><option value="es">ES</option><option value="en">EN</option><option value="fr">FR</option><option value="de">DE</option><option value="pt">PT</option><option value="it">IT</option><option value="ja">JA</option><option value="ko">KO</option><option value="zh">ZH</option></select></div>
+                    <div class="status-pill" id="bot-status" role="status"><span class="dot"></span> <span class="status-text" data-i18n="dash.checking">Comprobando bot…</span></div>
+                    <a class="userchip" href="/cuenta" title="Mi cuenta">
                         <img id="me-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="">
                         <div>
                             <div class="name" id="me-name">…</div>
                             <div class="role" id="me-role" data-i18n="dash.user">Usuario</div>
                         </div>
-                    </div>
+                    </a>
                 </div>
             </header>
 
             <main class="page">
                 <!-- SERVER LIST -->
                 <section id="view-servers">
+                    <div class="hello-card">
+                        <span class="dv-tape" aria-hidden="true"></span>
+                        <img id="welcome-avatar" class="hello-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png" width="64" height="64" alt="">
+                        <div style="min-width:0">
+                            <p class="hello-kicker">buenas,</p>
+                            <h3>¡Hola, <span id="welcome-name">Usuario</span>!</h3>
+                            <p>Aquí gestionas los servidores donde tienes permisos de administrador, o invitas a Dabot a otros nuevos.</p>
+                            <div class="hello-actions">
+                                <a href="/cuenta" class="btn btn-primary btn-sm"><i class="fas fa-user"></i> Mi cuenta</a>
+                                <a href="/help" class="btn btn-sm" target="_blank" rel="noopener"><i class="fas fa-terminal"></i> Comandos</a>
+                            </div>
+                        </div>
+                        <img class="hello-sticker" src="/static/img/langosta-256.webp" width="256" height="242" alt="" loading="lazy">
+                    </div>
                     <div class="toolbar">
                         <h2 class="h-title" data-i18n="dash.servers">Servidores</h2>
-                        <input class="search" id="server-search" data-i18n-placeholder="dash.search" placeholder="Buscar servidor…" data-oninput="filterServers(this.value)">
+                        <input class="search" id="server-search" type="search" data-i18n-placeholder="dash.search" placeholder="Buscar servidor…" data-oninput="filterServers(this.value)">
                     </div>
-                    
-                    <div class="panel glass" style="margin-bottom:24px; display:flex; align-items:center; gap:16px;">
-                        <img id="welcome-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png" style="width:64px;height:64px;border-radius:50%;border:2px solid var(--line);">
-                        <div>
-                            <h3 style="margin:0;">¡Hola, <span id="welcome-name">Usuario</span>!</h3>
-                            <p class="sub" style="margin:4px 0 0;">Aquí puedes gestionar los servidores donde tienes permisos de administrador, o invitar a Dabot a nuevos servidores.</p>
-                        </div>
-                        <a href="/cuenta" class="btn btn-secondary" style="margin-left:auto;"><i class="fas fa-user"></i> Mi Cuenta</a>
-                    </div>
-                    <h3 data-i18n="dash.servers.active">Servidores activos (con Dabot)</h3>
+                    <h3 class="section-title" data-i18n="dash.servers.active">Servidores activos (con Dabot)</h3>
                     <div class="cards" id="active-servers-grid"><div class="empty" data-i18n="dash.loading">Cargando servidores…</div></div>
-                    <h3 style="margin-top:28px" data-i18n="dash.servers.invite">Disponibles para añadir</h3>
+                    <h3 class="section-title" data-i18n="dash.servers.invite">Disponibles para añadir</h3>
                     <div class="cards" id="invitable-servers-grid"><div class="empty" data-i18n="dash.loading">Cargando…</div></div>
-                    <h3 style="margin-top:28px" data-i18n="dash.servers.member">Con rol de miembro</h3>
+                    <h3 class="section-title" data-i18n="dash.servers.member">Con rol de miembro</h3>
                     <div class="cards" id="regular-servers-grid"><div class="empty" data-i18n="dash.loading">Cargando…</div></div>
                 </section>
 
@@ -160,7 +162,7 @@
                             <div class="stat glass"><i class="fas fa-gavel" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--danger)"></i><b id="ov-infra">—</b><span data-i18n="dash.sanctions_stat">Sanciones</span></div>
                             <div class="stat glass"><i class="fas fa-user-plus" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--cyan)"></i><b id="ov-invites">—</b><span data-i18n="dash.nav.invites">Invites</span></div>
                             <div class="stat glass"><i class="fas fa-shield-halved" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--ok)"></i><b id="ov-verifies">—</b><span data-i18n="dash.nav.verifications">Verificados</span></div>
-                            <div class="stat glass"><i class="fas fa-ticket" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:#00ff88"></i><b id="ov-tickets-count">—</b><span>Tickets</span></div>
+                            <div class="stat glass"><i class="fas fa-ticket" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--sea)"></i><b id="ov-tickets-count">—</b><span>Tickets</span></div>
                             <div class="stat glass"><i class="fas fa-star" style="position:absolute;right:18px;top:18px;font-size:1.6rem;opacity:0.18;color:var(--gold)"></i><b id="ov-tickets-csat">—</b><span>Satisfacción Staff</span></div>
                         </div>
                         <div class="panel glass stack" id="health-panel">
@@ -182,9 +184,9 @@
                         </div>
 
                         <!-- Command Hub Quick Access -->
-                        <div class="panel glass" style="display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;border:1px solid rgba(0,255,136,0.2);background:linear-gradient(135deg, rgba(0,255,136,0.06), rgba(56,189,248,0.04));">
+                        <div class="panel glass cmd-hub" style="display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;">
                             <div style="display:flex;align-items:center;gap:16px;">
-                                <div style="width:48px;height:48px;border-radius:12px;background:rgba(0,255,136,0.15);display:flex;align-items:center;justify-content:center;color:#00ff88;font-size:1.4rem;">
+                                <div class="cmd-hub-icon" style="width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex:none;">
                                     <i class="fas fa-terminal"></i>
                                 </div>
                                 <div>
@@ -241,12 +243,12 @@
                         </div>
 
                         <!-- Main Music Player Panel -->
-                        <div class="panel glass" style="padding:24px;border:1px solid rgba(255,255,255,0.08);background:linear-gradient(145deg, rgba(20,24,33,0.9), rgba(13,16,23,0.95));border-radius:16px;">
+                        <div class="panel glass" style="padding:24px;">
                             <div style="display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:center;" class="music-player-grid">
                                 <!-- Album Art -->
                                 <div style="position:relative;width:240px;height:240px;margin:0 auto;border-radius:18px;overflow:hidden;box-shadow:0 14px 36px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.12);" id="music-np-art-wrap" class="music-art-wrap">
                                     <img id="music-np-art" src="https://davito.es/media/dabot.png" style="width:100%;height:100%;object-fit:cover;transition:all 0.3s ease;">
-                                    <div id="music-playing-indicator" style="position:absolute;bottom:12px;right:12px;background:rgba(8,12,24,0.85);backdrop-filter:blur(8px);padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,0.1);">
+                                    <div id="music-playing-indicator" style="position:absolute;bottom:12px;right:12px;background:rgba(21,16,13,0.88);padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,0.1);">
                                         <span class="dot" style="background:#1DB954;box-shadow:0 0 8px #1DB954;"></span> <span id="music-status-text">LISTO</span>
                                     </div>
                                 </div>
@@ -283,7 +285,7 @@
 
                                     <!-- Action Buttons -->
                                     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
-                                        <div style="display:flex;align-items:center;gap:10px;">
+                                        <div class="music-controls" style="display:flex;align-items:center;gap:10px;">
                                             <button class="btn btn-ghost" id="btn-music-shuffle" data-onclick="sendMusicCmd('shuffle')" title="Mezclar cola"><i class="fas fa-shuffle"></i></button>
                                             <button class="btn btn-secondary btn-icon" id="btn-music-prev" data-onclick="sendMusicCmd('seek', {position: 0})" title="Reiniciar canción"><i class="fas fa-backward-step"></i></button>
                                             <button class="btn btn-primary btn-icon" id="btn-music-playpause" data-onclick="toggleMusicPlayPause()" style="width:48px;height:48px;border-radius:50%;font-size:1.1rem;background:#1DB954;color:#000;border:none;"><i class="fas fa-play" id="icon-music-playpause"></i></button>
@@ -306,7 +308,7 @@
                         </div>
 
                         <!-- Radio Stations & 24/7 Mode Panel -->
-                        <div class="panel glass" style="padding:18px 24px;border:1px solid rgba(255,255,255,0.08);background:linear-gradient(145deg, rgba(20,24,33,0.85), rgba(13,16,23,0.9));border-radius:14px;">
+                        <div class="panel glass" style="padding:18px 24px;">
                             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;">
                                 <!-- Left: Radio Stations & Quick Lofi -->
                                 <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:1;min-width:300px;">
@@ -455,18 +457,18 @@
                         <div class="module-layout">
                             <div class="mod-nav glass">
                                 <button class="active" id="sub-nav-general" data-onclick="switchSubConfig('general')"><i class="fas fa-sliders" style="color:#38bdf8"></i> <span>General</span></button>
-                                <button id="sub-nav-welcome" data-onclick="switchSubConfig('welcome')" data-i18n="dash.btn.welcome"><i class="fas fa-door-open" style="color:#4ade80"></i> <span>Bienvenida</span></button>
-                                <button id="sub-nav-leveling" data-onclick="switchSubConfig('leveling')" data-i18n="nav.levels"><i class="fas fa-trophy" style="color:#facc15"></i> <span>Niveles</span></button>
+                                <button id="sub-nav-welcome" data-onclick="switchSubConfig('welcome')"><i class="fas fa-door-open" style="color:#4ade80"></i> <span data-i18n="dash.btn.welcome">Bienvenida</span></button>
+                                <button id="sub-nav-leveling" data-onclick="switchSubConfig('leveling')"><i class="fas fa-trophy" style="color:#facc15"></i> <span data-i18n="nav.levels">Niveles</span></button>
                                 <button id="sub-nav-chatbot" data-onclick="switchSubConfig('chatbot')"><i class="fas fa-brain" style="color:#c084fc"></i> <span>IA Chatbot</span></button>
                                 <button id="sub-nav-logs" data-onclick="switchSubConfig('logs')"><i class="fas fa-clipboard-list" style="color:#60a5fa"></i> <span>Logs</span></button>
-                                <button id="sub-nav-tickets" data-onclick="switchSubConfig('tickets')" data-i18n="dash.nav.tickets"><i class="fas fa-ticket" style="color:#00ff88"></i> <span>Tickets</span></button>
+                                <button id="sub-nav-tickets" data-onclick="switchSubConfig('tickets')"><i class="fas fa-ticket"></i> <span data-i18n="dash.nav.tickets">Tickets</span></button>
                                 <button id="sub-nav-automod" data-onclick="switchSubConfig('automod')"><i class="fas fa-shield-halved" style="color:#fb923c"></i> <span>AutoMod</span></button>
                                 <button id="sub-nav-antiraid" data-onclick="switchSubConfig('antiraid')"><i class="fas fa-user-shield" style="color:#f87171"></i> <span>Anti-raid</span></button>
                                 <button id="sub-nav-antinuke" data-onclick="switchSubConfig('antinuke')"><i class="fas fa-radiation" style="color:#f43f5e"></i> <span>Anti-Nuke</span></button>
                                 <button id="sub-nav-suggestions" data-onclick="switchSubConfig('suggestions')"><i class="fas fa-lightbulb" style="color:#eab308"></i> <span>Sugerencias</span></button>
                                 <button id="sub-nav-autoresponses" data-onclick="switchSubConfig('autoresponses')"><i class="fas fa-reply" style="color:#22d3ee"></i> <span>Auto-Respuestas</span></button>
                                 <button id="sub-nav-starboard" data-onclick="switchSubConfig('starboard')"><i class="fas fa-star" style="color:#fde047"></i> <span>Starboard</span></button>
-                                <button id="sub-nav-economy" data-onclick="switchSubConfig('economy')" data-i18n="dash.nav.economy"><i class="fas fa-coins" style="color:#eab308"></i> <span>Economía</span></button>
+                                <button id="sub-nav-economy" data-onclick="switchSubConfig('economy')"><i class="fas fa-coins" style="color:#eab308"></i> <span data-i18n="dash.nav.economy">Economía</span></button>
                                 <button id="sub-nav-moderation" data-onclick="switchSubConfig('moderation')"><i class="fas fa-gavel" style="color:#ec4899"></i> <span>Sanciones</span></button>
                                 <button id="sub-nav-backup" data-onclick="switchSubConfig('backup')"><i class="fas fa-database" style="color:#34d399"></i> <span>Backup</span></button>
                             </div>
@@ -623,13 +625,13 @@
                                     <div class="switch-row"><div><b>Auto-warn</b></div><input type="checkbox" class="toggle" id="cfg-automod-auto-warn"></div>
                                     <div class="switch-row"><div><b>Radar de secuestro</b><p data-i18n="dash.hijack.help">Imágenes de MrBeast / Nitro falso. No banea: silencia a la víctima y avisa al staff.</p></div><input type="checkbox" class="toggle" id="cfg-automod-hijack"></div>
                                     <div class="switch-row"><div><b>Timeout al detectar secuestro</b></div><input type="checkbox" class="toggle" id="cfg-automod-hijack-timeout"></div>
-                                    <div class="card p-3" style="background:rgba(0,255,136,0.04);border:1px solid rgba(0,255,136,0.2);border-radius:10px;margin:12px 0;">
+                                    <div class="card p-3" style="margin:12px 0;">
                                         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
                                             <div style="display:flex;align-items:center;gap:8px">
                                                 <i class="fas fa-shield-halved" style="color:var(--green);font-size:1.1rem"></i>
                                                 <b style="color:var(--text)">Protección Anti-Phishing & Secuestro</b>
                                             </div>
-                                            <span class="badge" style="background:rgba(0,255,136,0.15);color:var(--green);font-size:0.75rem">Blindaje Activo</span>
+                                            <span class="badge" style="background:var(--green-dim);color:var(--green);border-color:var(--green)">Blindaje Activo</span>
                                         </div>
                                         <p class="sub" style="font-size:0.85rem;margin-bottom:12px">
                                             Neutraliza enlaces maliciosos de token grabbers, Nitro falso, Steam phishing, Robux gratis, fake V-Bucks y homóglifos.
@@ -941,7 +943,7 @@
                                 <div class="field"><label>Miniatura (https)</label><input id="tp-thumb" placeholder="https://…"></div>
                             </div>
                             <div class="row">
-                                <div class="field"><label>Pie</label><input id="tp-footer" placeholder="Dabot · dabot.davito.es"></div>
+                                <div class="field"><label>Pie</label><input id="tp-footer" maxlength="2048" placeholder="Vacío = el panel sale sin pie"></div>
                                 <div class="field">
                                     <label><i class="fas fa-lock" style="color:var(--warn);margin-right:6px"></i>¿Quién puede cerrar los tickets?</label>
                                     <select id="tp-close-perm">
@@ -954,11 +956,19 @@
                                 <div><b>Enviar transcripción por DM</b><p>Al cerrar un ticket, envía al creador un archivo con la conversación completa.</p></div>
                                 <input type="checkbox" class="toggle" id="tp-transcript-dm">
                             </div>
+                            <div class="switch-row">
+                                <div><b>Enlace al registro web</b><p>Añade al final del panel «Registro: dabot.davito.es → Tickets». Los miembros no pueden abrir el registro (es del staff), así que viene apagado.</p></div>
+                                <input type="checkbox" class="toggle" id="tp-log-link">
+                            </div>
                             <div class="toolbar" style="margin:8px 0 0">
                                 <h3 style="margin:0">Opciones del desplegable</h3>
                                 <button type="button" class="btn btn-ghost btn-sm" data-onclick="addTicketType()" data-i18n="dash.ticket.add">+ Añadir opción</button>
                             </div>
                             <div id="ticket-type-cards" class="stack"></div>
+                            <div class="ticket-preview-wrap">
+                                <span class="tp-preview-label">así se verá en Discord ↓</span>
+                                <div id="ticket-preview"></div>
+                            </div>
                             <div class="row" style="margin-top:8px">
                                 <div class="field"><label>Canal donde publicar el panel</label><select id="tp-publish-channel"></select></div>
                                 <div style="display:flex;align-items:end;gap:8px;flex-wrap:wrap">
@@ -1067,7 +1077,7 @@
                                 <button id="d-nav-members" data-onclick="switchDiscord('members')">Miembros</button>
                                 <button id="d-nav-rules" data-onclick="switchDiscord('rules')" data-i18n="dash.raw.public_rules">Normas públicas</button>
                                 <button id="d-nav-webhooks" data-onclick="switchDiscord('webhooks')">Webhooks</button>
-                                <button id="d-nav-embeds" data-onclick="switchDiscord('embeds')"><i class="fas fa-palette" style="color:#00ff88;"></i> Creador de Embeds</button>
+                                <button id="d-nav-embeds" data-onclick="switchDiscord('embeds')"><i class="fas fa-palette" style="color:var(--accent);"></i> Creador de Embeds</button>
                             </div>
                             <div class="panel glass">
                                 <div id="d-pane-server" class="stack">
@@ -1166,7 +1176,7 @@
                                             <textarea id="d-wh-send-content" rows="3" placeholder="Mensaje de texto a enviar..."></textarea>
                                         </div>
                                         <details style="margin-bottom:12px;background:rgba(0,0,0,0.2);padding:8px 12px;border-radius:6px;">
-                                            <summary style="cursor:pointer; font-weight:600; color:var(--accent, #00ff88);">+ Añadir Embed personalizado (Opcional)</summary>
+                                            <summary style="cursor:pointer; font-weight:600; color:var(--accent);">+ Añadir Embed personalizado (Opcional)</summary>
                                             <div class="row" style="margin-top:8px;">
                                                 <div class="field">
                                                     <label>Título del Embed</label>
@@ -1191,7 +1201,7 @@
                                         <!-- Left: Editor Controls -->
                                         <div class="panel" style="padding:16px; background:rgba(255,255,255,0.03); border-radius:12px;">
                                             <h4 style="margin:0 0 12px 0; color:#fff; display:flex; align-items:center; gap:8px;">
-                                                <i class="fas fa-sliders" style="color:#00ff88;"></i> Ajustes del Embed
+                                                <i class="fas fa-sliders" style="color:var(--accent);"></i> Ajustes del Embed
                                             </h4>
                                             <div class="field" style="margin-bottom:10px;">
                                                 <label>Canal de destino *</label>
@@ -1281,7 +1291,7 @@
                                                 <i class="fab fa-discord" style="color:#5865F2;"></i> Vista Previa en Vivo (Discord)
                                             </div>
                                             <div class="discord-msg-preview" style="display:flex; gap:12px; font-family:'gg sans','Noto Sans','Helvetica Neue',sans-serif; font-size:0.95rem;">
-                                                <img src="/static/img/dabot.png" style="width:40px; height:40px; border-radius:50%; flex-shrink:0;" alt="Bot">
+                                                <img src="/static/img/dabot-128.webp" style="width:40px; height:40px; border-radius:50%; flex-shrink:0;" alt="Bot">
                                                 <div style="flex:1; min-width:0;">
                                                     <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
                                                         <span style="font-weight:600; color:#f2f3f5;">Dabot</span>
@@ -1475,7 +1485,7 @@
                                     </div>
                                 </div>
                                 <div style="display:flex;gap:8px;align-items:center;">
-                                    <button class="btn btn-ghost btn-sm" data-onclick="runSecurityAudit()"><i class="fas fa-arrows-rotate"></i> Analizar Servidor</button>
+                                    <button class="btn btn-ghost btn-sm" data-onclick="runSecurityAudit(true)"><i class="fas fa-arrows-rotate"></i> Analizar Servidor</button>
                                     <button id="btn-security-autofix" class="btn btn-primary btn-sm hidden" data-onclick="triggerSecurityAutoFix()" style="background:#22c55e;color:#000;font-weight:700;"><i class="fas fa-wrench"></i> Auto-Fix (⭐ Premium)</button>
                                 </div>
                             </div>
@@ -1710,7 +1720,7 @@
 
                         <!-- 10. Lotería Semanal y Bote -->
                         <div id="eco-section-lottery" class="eco-sub-section hidden">
-                            <div class="panel glass" style="border:1px solid rgba(245,158,11,0.25);background:linear-gradient(135deg, rgba(20,24,33,0.9), rgba(245,158,11,0.06));border-radius:16px;padding:24px;">
+                            <div class="panel glass" style="border-color:color-mix(in srgb, var(--sun) 40%, var(--line));padding:24px;">
                                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
                                     <div>
                                         <span class="badge" style="background:#f59e0b;color:#000;font-weight:700;margin-bottom:8px;">BOTE ACUMULATIVO</span>
@@ -1731,16 +1741,23 @@
             </main>
         </div>
     </div>
+    <nav class="m-tabbar" id="m-tabbar" aria-label="Accesos rápidos">
+        <button type="button" data-tab="overview" data-onclick="switchTab('overview')"><i class="fas fa-chart-line"></i><span data-i18n="dash.nav.overview">Resumen</span></button>
+        <button type="button" data-tab="config" data-onclick="switchTab('config')"><i class="fas fa-cube"></i><span>Módulos</span></button>
+        <button type="button" data-tab="tickets" data-onclick="switchTab('tickets')"><i class="fas fa-ticket"></i><span data-i18n="dash.nav.tickets">Tickets</span></button>
+        <button type="button" data-tab="moderation" data-onclick="switchTab('moderation')"><i class="fas fa-gavel"></i><span>Staff</span></button>
+        <button type="button" data-onclick="openSidebar()" aria-controls="sidebar"><i class="fas fa-bars"></i><span>Más</span></button>
+    </nav>
     <div id="loading-overlay" class="overlay hidden"><div class="spinner"></div></div>
     <script src="/static/js/i18n.js?v=5.7"></script>
     <script src="/static/js/cookies.js?v=2"></script>
-    <script src="/static/js/dashboard/core.js?v=9.1"></script>
-    <script src="/static/js/dashboard/moderation.js?v=9.0"></script>
-    <script src="/static/js/dashboard/tickets.js?v=9.0"></script>
-    <script src="/static/js/dashboard/discord.js?v=9.0"></script>
-    <script src="/static/js/dashboard/admin.js?v=9.0"></script>
+    <script src="/static/js/dashboard/core.js?v=9.2"></script>
+    <script src="/static/js/dashboard/moderation.js?v=9.1"></script>
+    <script src="/static/js/dashboard/tickets.js?v=9.1"></script>
+    <script src="/static/js/dashboard/discord.js?v=9.1"></script>
+    <script src="/static/js/dashboard/admin.js?v=9.1"></script>
     <script src="/static/js/dashboard/music.js?v=9.3"></script>
-    <script src="/static/js/dashboard/economy.js?v=9.0"></script>
+    <script src="/static/js/dashboard/economy.js?v=9.1"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
