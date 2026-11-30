@@ -31,6 +31,26 @@ try:
 except ImportError:
     HAS_TAVILY = False
 
+# Pausa máxima de un proveedor por cuota: la diaria de Gemini gratis vuelve en horas.
+MAX_PROVIDER_COOLDOWN = 24 * 3600
+_UNIT_SECONDS = {"h": 3600, "m": 60, "s": 1, "ms": 0.001}
+
+
+def _retry_after_seconds(text: str) -> float | None:
+    """Segundos de espera que pide un error 429, o None si no lo dice.
+
+    Gemini: «'retryDelay': '28502s'» y «Please retry in 7h55m2.03s»; Groq: «try again in 2m3.5s».
+    """
+    text = text.lower()
+    m = re.search(r"retrydelay\W*(\d+(?:\.\d+)?)s", text)
+    if m:
+        return float(m.group(1))
+    m = re.search(r"(?:retry|try again)(?: in| after)?\s*((?:\d+(?:\.\d+)?(?:h|ms|m|s))+)", text)
+    if not m:
+        return None
+    return sum(float(n) * _UNIT_SECONDS[u] for n, u in re.findall(r"(\d+(?:\.\d+)?)(h|ms|m|s)", m.group(1)))
+
+
 class AIEngine:
     """Wrapper to handle multiple AI models (Gemini, Groq, Cohere, OpenAI, OpenRouter, Pollinations, HuggingFace, Cloudflare) with smart routing and fallback."""
     def __init__(self, bot, gemini_key, groq_key, cohere_key, hf_token, cf_token, cf_account_id, openai_key=None, openrouter_key=None):
@@ -362,6 +382,8 @@ class AIEngine:
         # 1. Gemini (Balanced / Search)
         self.gemini_model = None
         self._gemini_cool: dict[tuple[int, str], float] = {}
+        # Pausa por límite de uso del resto de proveedores (Groq, OpenAI…): proveedor -> hasta cuándo.
+        self._provider_cool: dict[str, float] = {}
         self.gemini_models_list = [
             'models/gemini-2.5-flash',
             'models/gemini-2.5-flash-lite',
@@ -493,17 +515,20 @@ class AIEngine:
         text = str(err).lower()
         if not any(tok in text for tok in ("429", "resource_exhausted", "quota", "rate limit", "ratelimit", "too many requests")):
             return None
-        m = re.search(r"retry[\s\w]*?(\d+(?:\.\d+)?)\s*s", text)
-        if m:
-            return min(600, max(20, int(float(m.group(1))) + 8))
+        # Antes se leía «retry in 7h55m2s» como 2 s: la cuota diaria agotada se
+        # reintentaba cada 20 s en todas las claves durante horas.
+        seconds = _retry_after_seconds(text)
+        if seconds is not None:
+            return int(min(MAX_PROVIDER_COOLDOWN, max(20, seconds + 8)))
         return 180
 
     def _cool_gemini(self, key_index: int, model_name: str, seconds: int) -> None:
         until = time.time() + seconds
         self._gemini_cool[(key_index, model_name)] = until
+        pause = f"{seconds // 3600}h{seconds % 3600 // 60:02d}m" if seconds >= 3600 else f"{seconds}s"
         logging.getLogger('Dabot').warning(
-            "🧊 Gemini %s (key #%s) en pausa %ss por rate limit. Siguiente modelo hasta que se recupere.",
-            model_name, key_index + 1, seconds,
+            "🧊 Gemini %s (key #%s) en pausa %s por límite de uso. Siguiente modelo hasta que se recupere.",
+            model_name, key_index + 1, pause,
         )
 
     def _gemini_ready(self, key_index: int) -> list[str]:
@@ -527,6 +552,47 @@ class AIEngine:
         models = list(self.gemini_models_list or [])
         models.sort(key=lambda m: self._gemini_cool.get((key_index, m), 0))
         return models
+
+    def _backend(self, model_id: str):
+        """(proveedor, modelo) que atiende cada nombre del enjambre, o None si no hay clave."""
+        if ("openai" in model_id or "gpt-4o" in model_id) and self.openai_client:
+            return ("openai", "gpt-4o-mini")
+        if "openrouter" in model_id and self.openrouter_client:
+            return ("openrouter", None)
+        if ("groq" in model_id or "gpt-oss" in model_id or "llama" in model_id) and self.groq_client:
+            return ("groq", "openai/gpt-oss-120b")
+        if "qwen" in model_id and self.groq_client:
+            return ("groq", "qwen/qwen3.8-27b")
+        if "gemini" in model_id and self.gemini_keys:
+            return ("gemini", None)
+        if "command" in model_id and self.cohere_client:
+            return ("cohere", None)
+        if ("mistral" in model_id or "hf-" in model_id or "zephyr" in model_id) and self.hf_client:
+            return ("hf", None)
+        if "cloudflare" in model_id and self.cf_enabled:
+            return ("cloudflare", None)
+        if "pollinations" in model_id:
+            return ("pollinations", None)
+        return None
+
+    def _usable_models(self, models: list[str]) -> list[str]:
+        """Quita los modelos sin clave y los repetidos, y deja al final los que están en pausa por cuota.
+
+        Los que están en pausa solo se conservan si no queda ningún otro: mejor intentarlo que no contestar.
+        """
+        now = time.time()
+        seen, usable, paused = set(), [], []
+        for model_id in models:
+            backend = self._backend(model_id)
+            if backend is None or backend in seen:
+                continue
+            seen.add(backend)
+            if backend[0] == "gemini":
+                cooling = self._gemini_all_cooling()
+            else:
+                cooling = self._provider_cool.get(backend[0], 0) > now
+            (paused if cooling else usable).append(model_id)
+        return usable or paused
 
     def smart_route(self, message_content, is_premium=False):
         """Decides which model to use based on complexity, intent, and guild tier."""
@@ -614,98 +680,124 @@ class AIEngine:
 
         preferred_model = self.smart_route(last_user_msg, is_premium=is_premium)
 
-        # Build priority list based on tier
+        # Build priority list based on tier. groq-qwen y groq-gpt-oss usan el mismo modelo
+        # de Groq, así que basta uno. OpenRouter va al final: sus modelos gratis dan 404/429.
         priority_list = [preferred_model]
         if is_premium:
-            backups = ["openai-gpt4o", "groq-gpt-oss", "openrouter", "gemini-flash", "command-r", "groq-qwen", "pollinations"]
+            backups = ["openai-gpt4o", "groq-gpt-oss", "gemini-flash", "command-r", "openrouter", "pollinations"]
         else:
-            backups = ["gemini-flash", "openrouter", "groq-qwen", "groq-gpt-oss", "command-r", "openai-gpt4o", "pollinations"]
+            backups = ["gemini-flash", "groq-gpt-oss", "openai-gpt4o", "command-r", "openrouter", "pollinations"]
 
         for model in backups:
             if model != preferred_model and model not in priority_list:
                 priority_list.append(model)
 
-        # Con todas las claves de Gemini en pausa por cuota, llamarlo solo da otro 429
-        # (cientos a la semana en los logs). Se queda fuera hasta que alguna se recupere.
-        if self._gemini_all_cooling() and len(priority_list) > 1:
-            priority_list = [m for m in priority_list if m != "gemini-flash"]
+        # Fuera los proveedores sin clave, los repetidos y los que están en pausa por
+        # cuota (Gemini con todas sus claves agotadas solo devolvería otro 429).
+        priority_list = self._usable_models(priority_list)
 
         logging.getLogger('Dabot').info(f"🧠 Speculative Swarm Routing ({'Premium' if is_premium else 'Free'}): {priority_list}")
 
         MODEL_CALL_TIMEOUT = 18
         SWARM_TIMEOUT = 26
+        PRIMARY_HEDGE = 2.8  # lo que se espera al preferido antes de lanzar también el siguiente
+        BACKUP_HEDGE = 1.5
 
         async def _call_model(model_id):
+            backend = self._backend(model_id)
+
             async def _inner():
-                if ("openai" in model_id or "gpt-4o" in model_id) and self.openai_client:
-                    return await self._generate_openai(messages, "gpt-4o-mini", use_tools), model_id
-                elif "openrouter" in model_id and self.openrouter_client:
-                    return await self._generate_openrouter(messages, use_tools), model_id
-                elif ("groq" in model_id or "gpt-oss" in model_id or "llama" in model_id) and self.groq_client:
-                    groq_model = "openai/gpt-oss-120b" if "gpt-oss" in model_id or "groq" in model_id or "llama" in model_id else "qwen/qwen3.8-27b"
-                    return await self._generate_groq(messages, groq_model, use_tools), model_id
-                elif "qwen" in model_id and self.groq_client:
-                    return await self._generate_groq(messages, "qwen/qwen3.8-27b", use_tools), model_id
-                elif "gemini" in model_id and self.gemini_keys:
-                    return await self._generate_gemini(messages, use_tools, owner_tools=owner_tools), model_id
-                elif "command" in model_id and self.cohere_client:
-                    return await self._generate_cohere(messages, use_tools), model_id
-                elif ("mistral" in model_id or "hf-" in model_id or "zephyr" in model_id) and self.hf_client:
-                    return await self._generate_hf(messages, use_tools), model_id
-                elif "cloudflare" in model_id and self.cf_enabled:
-                    return await self._generate_cloudflare(messages, use_tools), model_id
-                elif "pollinations" in model_id:
-                    return await self._generate_pollinations(messages), model_id
-                return None, model_id
+                if backend is None:
+                    return None
+                provider, model = backend
+                if provider == "openai":
+                    return await self._generate_openai(messages, model, use_tools)
+                if provider == "openrouter":
+                    return await self._generate_openrouter(messages, use_tools)
+                if provider == "groq":
+                    return await self._generate_groq(messages, model, use_tools)
+                if provider == "gemini":
+                    return await self._generate_gemini(messages, use_tools, owner_tools=owner_tools)
+                if provider == "cohere":
+                    return await self._generate_cohere(messages, use_tools)
+                if provider == "hf":
+                    return await self._generate_hf(messages, use_tools)
+                if provider == "cloudflare":
+                    return await self._generate_cloudflare(messages, use_tools)
+                if provider == "pollinations":
+                    return await self._generate_pollinations(messages)
+                return None
 
             try:
-                return await asyncio.wait_for(_inner(), timeout=MODEL_CALL_TIMEOUT)
+                return await asyncio.wait_for(_inner(), timeout=MODEL_CALL_TIMEOUT), model_id
             except asyncio.TimeoutError:
                 logging.getLogger('Dabot').warning(f"⚠️ Model {model_id} timed out after {MODEL_CALL_TIMEOUT}s")
                 return None, model_id
             except Exception as e:
-                logging.getLogger('Dabot').warning(f"⚠️ Speculative model call to {model_id} failed: {e}")
+                wait = self._rate_limit_wait(e)
+                # Gemini lleva su propia pausa por clave y modelo.
+                if wait and backend and backend[0] != "gemini":
+                    self._provider_cool[backend[0]] = time.time() + wait
+                    logging.getLogger('Dabot').warning(f"🧊 {backend[0]} en pausa {wait}s por límite de uso.")
+                logging.getLogger('Dabot').warning(f"⚠️ Speculative model call to {model_id} failed: {str(e)[:300]}")
                 return None, model_id
 
         all_tasks = []
 
+        def _store(text):
+            if cache_key and text:
+                self._cache[cache_key] = (text, time.time(), 300)
+                if len(self._cache) > self._cache_max:
+                    self._cache.pop(next(iter(self._cache)), None)
+
         async def _swarm():
-            primary_model = priority_list[0]
-            primary_task = asyncio.create_task(_call_model(primary_model))
-            all_tasks.append(primary_task)
+            # En orden de prioridad: si el que está en marcha falla se lanza el siguiente
+            # al momento y, si tarda, otro en paralelo sin cancelar el primero. Antes, en
+            # cuanto fallaba el preferido se lanzaban todos a la vez y ganaba el más rápido,
+            # casi siempre Pollinations, que no recibe el prompt de sistema ni el historial.
+            # Pollinations (sin clave) queda como último recurso, cuando todo lo demás falló.
+            queue = [m for m in priority_list if m != "pollinations"]
+            last_resort = [m for m in priority_list if m == "pollinations"]
+            pending: dict[asyncio.Task, str] = {}
 
-            done, _pending = await asyncio.wait({primary_task}, timeout=2.8)
-            if primary_task in done:
-                try:
-                    result, m_id = primary_task.result()
+            def launch(model_id):
+                task = asyncio.create_task(_call_model(model_id))
+                all_tasks.append(task)
+                pending[task] = model_id
+
+            hedge = PRIMARY_HEDGE
+            while True:
+                if not pending:
+                    if queue:
+                        launch(queue.pop(0))
+                    elif last_resort:
+                        launch(last_resort.pop(0))
+                    else:
+                        break
+                done, _ = await asyncio.wait(
+                    set(pending), timeout=hedge if queue else None, return_when=asyncio.FIRST_COMPLETED
+                )
+                if not done:
+                    logging.getLogger('Dabot').info(
+                        f"⏳ {', '.join(pending.values())} tarda más de {hedge}s; lanzo también {queue[0]}"
+                    )
+                    launch(queue.pop(0))
+                    hedge = BACKUP_HEDGE
+                    continue
+                for task in done:
+                    model_id = pending.pop(task)
+                    result, _ = task.result()
                     if result and (result[0] or result[1]):
                         text, fc = result
-                        logging.getLogger('Dabot').info(f"✅ Primary Model {m_id} succeeded within 2.8s.")
-                        if cache_key and text:
-                            self._cache[cache_key] = (text, time.time(), 300)
-                        return text, fc, m_id
-                except Exception as e:
-                    logging.getLogger('Dabot').warning(f"⚠️ Primary Model {primary_model} failed: {e}")
-
-            logging.getLogger('Dabot').info(
-                f"⏳ Primary {primary_model} exceeded speculative threshold (2.8s). Racing backups in parallel..."
-            )
-            for model in priority_list[1:]:
-                all_tasks.append(asyncio.create_task(_call_model(model)))
-
-            for future in asyncio.as_completed(list(all_tasks)):
-                try:
-                    result, m_id = await future
-                    if result and (result[0] or result[1]):
-                        text, fc = result
-                        logging.getLogger('Dabot').info(f"⚡ Speculative Winner: {m_id}")
-                        if cache_key and text:
-                            self._cache[cache_key] = (text, time.time(), 300)
-                            if len(self._cache) > self._cache_max:
-                                self._cache.pop(next(iter(self._cache)), None)
-                        return text, fc, m_id
-                except Exception:
-                    pass
+                        if model_id == priority_list[0]:
+                            logging.getLogger('Dabot').info(f"✅ Primary Model {model_id} succeeded.")
+                        else:
+                            logging.getLogger('Dabot').info(f"⚡ Speculative Winner: {model_id}")
+                        _store(text)
+                        return text, fc, model_id
+                    if queue:
+                        launch(queue.pop(0))
+                hedge = BACKUP_HEDGE
             return "⏳ Los modelos de IA tardaron demasiado. Prueba otra vez.", None, "timeout"
 
         try:
@@ -761,12 +853,17 @@ class AIEngine:
             role="user", parts=[genai_types.Part.from_text(text=str(last_user_msg['parts'][0]))]
         ))
 
+        # Con alguna clave libre, las que están en pausa ni se intentan.
+        any_ready = any(self._gemini_ready(i) for i in range(len(self.gemini_keys)))
         for key_index, api_key in enumerate(self.gemini_keys):
+            models = self._gemini_ready(key_index) if any_ready else self._gemini_order(key_index)
+            if not models:
+                continue
             try:
                 client = self._genai_client(api_key)
 
                 # Prefer 2.5 Flash; skip models in rate-limit cooldown until they recover
-                for model_name in self._gemini_order(key_index)[:5]:
+                for model_name in models[:5]:
                     try:
                         response = await asyncio.wait_for(
                             client.aio.models.generate_content(model=model_name, contents=contents, config=config),
@@ -794,14 +891,13 @@ class AIEngine:
                         last_exception = e
                         wait = self._rate_limit_wait(e)
                         if wait:
+                            # La cuota gratuita es por proyecto y modelo: otro modelo de la
+                            # misma clave puede tener cupo todavía.
                             self._cool_gemini(key_index, model_name, wait)
-                            err_str = str(e).lower()
-                            if any(k in err_str for k in ("quota", "exceeded your current quota", "resource_exhausted")):
-                                logging.getLogger('Dabot').info(
-                                    f"🔑 Gemini Key #{key_index + 1} quota exhausted ({wait}s cooldown). Switching to next key..."
-                                )
-                                break
-                        logging.getLogger('Dabot').warning(f"⚠️ Gemini Key #{key_index + 1} - Model {model_name} failed: {e}. Trying next...")
+                            continue
+                        logging.getLogger('Dabot').warning(
+                            f"⚠️ Gemini Key #{key_index + 1} - Model {model_name} failed: {str(e)[:300]}. Trying next..."
+                        )
                         continue
             except Exception as e:
                  logging.getLogger('Dabot').warning(f"⚠️ Gemini Key #{key_index + 1} fatal error: {e}. Trying next key...")
@@ -1050,7 +1146,8 @@ class Chatbot(commands.Cog):
         else:
             self.tavily = None
 
-        self.chat_history = {} 
+        self.chat_history = {}
+        self._consolidated: dict[int, tuple] = {}  # user_id -> última conversación ya analizada por el agente de memoria
         self._max_chat_users = 500  # Max users to keep in memory
         
         # logger setup
@@ -2012,14 +2109,22 @@ class Chatbot(commands.Cog):
         """Asynchronously extracts and consolidates memories for users with active histories."""
         self.logger.info("🧠 Running Asynchronous Memory Consolidation Agent...")
         active_users = list(self.chat_history.keys())
+        self._consolidated = {u: f for u, f in self._consolidated.items() if u in self.chat_history}
         if not active_users:
             return
-            
+
         for user_id in active_users:
             history = self.chat_history.get(user_id, [])
             if len(history) < 4:
                 continue
-                
+            # Solo conversaciones con mensajes nuevos: repasar la misma cada 5 minutos
+            # gastaba unas 150 llamadas de IA al día por usuario (la cuota gratuita de Gemini
+            # es de 20 al día por modelo) y nunca encontraba nada nuevo.
+            fingerprint = (len(history), str(history[-1].get("content", ""))[:200])
+            if self._consolidated.get(user_id) == fingerprint:
+                continue
+            self._consolidated[user_id] = fingerprint
+
             chat_text = ""
             for msg in history[-8:]:
                 if msg['role'] == 'system':
@@ -2039,11 +2144,14 @@ class Chatbot(commands.Cog):
             
             try:
                 msgs = [{"role": "system", "content": "Eres un extractor de memoria conciso."}, {"role": "user", "content": prompt}]
-                extracted, _, _ = await asyncio.wait_for(
+                extracted, _, model_used = await asyncio.wait_for(
                     self.ai.generate_response(msgs, use_tools=False),
                     timeout=20,
                 )
-                
+                if model_used in ("timeout", "pollinations"):
+                    # Ni el aviso de «tardaron demasiado» ni Pollinations (no ve las instrucciones) son datos del usuario.
+                    continue
+
                 if extracted and "ninguno" not in extracted.lower() and "brains failed" not in extracted.lower():
                     lines = [line.strip().lstrip('- ').lstrip('* ') for line in extracted.split('\n') if line.strip()]
                     for fact in lines:
@@ -2093,8 +2201,10 @@ class Chatbot(commands.Cog):
         
         try:
             msgs = [{"role": "system", "content": "Eres un extractor de memoria conciso."}, {"role": "user", "content": prompt}]
-            extracted, _, _ = await self.ai.generate_response(msgs, use_tools=False)
-            
+            extracted, _, model_used = await self.ai.generate_response(msgs, use_tools=False)
+            if model_used in ("timeout", "pollinations"):
+                return
+
             if extracted and "ninguno" not in extracted.lower() and "brains failed" not in extracted.lower():
                 lines = [line.strip().lstrip('- ').lstrip('* ') for line in extracted.split('\n') if line.strip()]
                 for fact in lines:
