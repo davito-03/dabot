@@ -319,10 +319,12 @@ class Tickets(commands.Cog):
 
     @ticket_group.command(name="panel", description="Publica el panel para abrir tickets en este canal.")
     async def ticket_panel_slash(self, interaction: discord.Interaction):
-        log_ch = await self._get_log_channel(interaction.guild)
         extra = None
-        if log_ch:
-            extra = f"Los logs (nombre + enlace web) van a {log_ch.mention}."
+        panel_cfg = (self.bot.config.get(interaction.guild.id, "tickets") or {}).get("panel")
+        if isinstance(panel_cfg, dict) and panel_cfg.get("show_log_link"):
+            log_ch = await self._get_log_channel(interaction.guild)
+            if log_ch:
+                extra = f"Los logs (nombre + enlace web) van a {log_ch.mention}."
         embeds, view = make_ticket_panel(self.bot, interaction.guild.id, extra=extra)
         await interaction.response.send_message(embeds=embeds[:10], view=view)
 
@@ -1384,14 +1386,25 @@ def ticket_panel_payloads(tickets_cfg: dict | None, *, extra: str | None = None)
         desc = "Elige una opción en el **desplegable**. También puedes abrir ticket sin verificar."
     if extra:
         desc = extra.strip() + "\n\n" + desc
-    desc = desc + "\n\n" + "\n".join(lines) + f"\n\nRegistro: {DASHBOARD_URL} → Tickets"
+    parts = [desc]
+    if lines:
+        parts.append("\n".join(lines))
+    # El enlace al registro web es opcional: los miembros no pueden abrir el registro
+    # (es del staff) y muchos servidores no lo quieren en su panel público.
+    if panel.get("show_log_link"):
+        parts.append(f"Registro: {DASHBOARD_URL} → Tickets")
+    desc = "\n\n".join(parts)
     color = parse_embed_color(panel.get("color"))
     main = {
         "title": (panel.get("title") or "🎫 Tickets")[:256],
         "description": desc[:4096],
         "color": color,
-        "footer": {"text": (panel.get("footer") or "Dabot · dabot.davito.es")[:2048]},
     }
+    # Sin clave «footer» se usa el pie de Dabot; con «footer» vacío el panel sale sin pie.
+    footer = panel.get("footer")
+    footer = "Dabot · dabot.davito.es" if footer is None else str(footer).strip()
+    if footer:
+        main["footer"] = {"text": footer[:2048]}
     img = str(panel.get("image") or "").strip()
     if img.startswith("https://"):
         main["image"] = {"url": img[:400]}

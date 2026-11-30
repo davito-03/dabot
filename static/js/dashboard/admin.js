@@ -95,7 +95,7 @@ function toggleLiveLogsAuto(enable) {
         if (badge) {
             badge.innerText = "En vivo";
             badge.style.color = "var(--green)";
-            badge.style.background = "rgba(0,255,136,0.15)";
+            badge.style.background = "var(--green-dim)";
         }
         liveLogsInterval = setInterval(() => {
             const adminView = $("view-admin");

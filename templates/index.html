@@ -28,7 +28,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="/static/css/style.css?v=6.0">
+    <link rel="stylesheet" href="/static/css/style.css?v=7.6">
 
     <style>
         /* ==========================================================================
@@ -960,6 +960,12 @@
             .nav-menu {
                 display: none;
             }
+            /* En el móvil el logo se montaba encima de «Entrar con Discord» */
+            .floating-nav { gap: 8px; padding: 8px 10px 8px 12px; }
+            .brand-logo { font-size: 1.1rem; flex: none; }
+            .brand-logo > span { display: none; }
+            .nav-actions { gap: 6px; min-width: 0; }
+            .btn-cta-ghost, .btn-cta-primary { padding: 8px 12px; white-space: nowrap; }
             .fleet-stats-strip {
                 grid-template-columns: 1fr;
             }
@@ -984,7 +990,7 @@
         <div class="nav-wrapper">
             <header class="floating-nav">
                 <a class="brand-logo" href="/">
-                    <img src="/static/img/dabot.png" alt="Dabot">
+                    <img src="/static/img/dabot-128.webp" alt="Dabot">
                     <span>Dabot <span style="color:#ff5252;">🦞</span></span>
                 </a>
                 <nav class="nav-menu">
@@ -1248,7 +1254,7 @@
                     </div>
                 </div>
                 <div class="discord-message">
-                    <img class="discord-avatar" src="/static/img/dabot.png" alt="Dabot">
+                    <img class="discord-avatar" src="/static/img/dabot-128.webp" alt="Dabot">
                     <div class="discord-content">
                         <div class="discord-header">
                             <span class="discord-author">Dabot 🦞</span>
@@ -1313,7 +1319,7 @@
                     </div>
                 </div>
                 <div class="discord-message">
-                    <img class="discord-avatar" src="/static/img/dabot.png" alt="Dabot">
+                    <img class="discord-avatar" src="/static/img/dabot-128.webp" alt="Dabot">
                     <div class="discord-content">
                         <div class="discord-header">
                             <span class="discord-author">Dabot 🦞</span>
@@ -1334,7 +1340,7 @@
             <!-- TAB 4: TICKETS -->
             <div id="prev-tickets" class="discord-mockup" style="display:none;">
                 <div class="discord-message">
-                    <img class="discord-avatar" src="/static/img/dabot.png" alt="Dabot">
+                    <img class="discord-avatar" src="/static/img/dabot-128.webp" alt="Dabot">
                     <div class="discord-content">
                         <div class="discord-header">
                             <span class="discord-author">Dabot 🦞</span>
@@ -1492,7 +1498,7 @@
             <div class="footer-grid">
                 <div class="footer-brand">
                     <a class="brand-logo" href="/" style="font-size:1.2rem;">
-                        <img src="/static/img/dabot.png" alt="Dabot">
+                        <img src="/static/img/dabot-128.webp" alt="Dabot">
                         <span>Dabot 🦞</span>
                     </a>
                     <p>El ecosistema multi-bot más potente, original y completo para comunidades de Discord. Desarrollado con ❤️ para potenciar servidores de habla hispana e internacional.</p>

@@ -1173,17 +1173,24 @@ class Database:
         raise last_err
 
     async def execute_returning(self, query, *args):
-        """Run a write with RETURNING, commit, and return the first row."""
+        """Run a write with RETURNING, commit, and return the first row.
+
+        The statement is stepped to the end and closed in a single call to the
+        aiosqlite thread. With execute() + fetchone() it stayed open across an
+        await, and any other coroutine committing on the shared connection in that
+        gap failed with "cannot commit transaction - SQL statements in progress"
+        (achievements runs this on every message; ticket mirroring lost messages).
+        """
         params = self._normalize_args(args)
         self._invalidate_for_write(query)
         last_err = None
         for attempt in range(self._MAX_ATTEMPTS):
             try:
                 db = await self._get_conn()
-                async with db.execute(query, params) as cursor:
-                    row = await cursor.fetchone()
+                rows = await db.execute_fetchall(query, params)
                 await db.commit()
-                return row
+                rows = list(rows)
+                return rows[0] if rows else None
             except Exception as e:
                 last_err = e
                 if not self._is_transient(e) or attempt == self._MAX_ATTEMPTS - 1:

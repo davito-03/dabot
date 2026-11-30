@@ -58,7 +58,7 @@ async function loadInfractionsAndAppeals() {
 async function openApplySanctionModal() {
     const { value: formValues } = await Swal.fire({
         title: t("dash.raw.apply_sanction"),
-        background: "#111a30", color: "#fff", confirmButtonColor: "#fb7185",
+        background: "#1e1713", color: "#f5ead9", confirmButtonColor: "#fb7185",
         confirmButtonText: t("dash.sanction"),
         html: `<div class="stack" style="text-align:left">
             <label>${t("dash.user_id_label")}</label><input id="swal-user-id" class="swal2-input">
@@ -95,7 +95,7 @@ async function openApplySanctionModal() {
 async function openAppealModal(infractionId) {
     const { value: text } = await Swal.fire({
         title: `Apelar #${infractionId}`, input: "textarea",
-        showCancelButton: true, background: "#111a30", color: "#fff", confirmButtonColor: "#00ff88"
+        showCancelButton: true, background: "#1e1713", color: "#f5ead9", confirmButtonColor: "#ff5a36"
     });
     if (!text) return;
     try {
@@ -114,7 +114,7 @@ async function resolveAppeal(infractionId, action) {
         title: action === "approve" ? "Aprobar" : "Rechazar",
         input: "textarea", showCancelButton: true,
         background: "#111a30", color: "#fff",
-        confirmButtonColor: action === "approve" ? "#00ff88" : "#fb7185"
+        confirmButtonColor: action === "approve" ? "#ff5a36" : "#d03434"
     });
     if (responseText === undefined) return;
     try {
@@ -223,7 +223,7 @@ async function resolveAltCase(caseId, action, admin) {
         text: `Caso #${caseId}`,
         icon: action === "ban" ? "warning" : "question",
         showCancelButton: true,
-        confirmButtonColor: action === "ban" ? "#fb7185" : "#00ff88",
+        confirmButtonColor: action === "ban" ? "#d03434" : "#ff5a36",
         background: "#111a30",
         color: "#fff"
     });
@@ -735,19 +735,23 @@ function renderAntiNukeLogs(logs) {
     `;
 }
 
-async function runSecurityAudit() {
+// manual = pulsado en «Analizar servidor». Al abrir la pestaña se lanza sola y en silencio:
+// antes salía un diálogo bloqueante («Ejecutando auditoría…») cada vez que se entraba.
+async function runSecurityAudit(manual = false) {
     if (!currentGuildId) return;
     const scoreCircle = $("security-score-circle");
     const subtitle = $("security-audit-subtitle");
     const findingsBox = $("security-audit-findings");
     const autofixBtn = $("btn-security-autofix");
     if (scoreCircle) scoreCircle.textContent = "…";
-    toast("Ejecutando auditoría de seguridad del servidor...", "info");
+    if (manual) toast("Ejecutando auditoría de seguridad del servidor...", "info");
     try {
         const res = await fetch(`/api/guilds/${currentGuildId}/security/audit`);
         if (!res.ok) {
-            const err = await res.json();
-            toast(err.detail || "Error al auditar", "error");
+            const err = await res.json().catch(() => ({}));
+            if (scoreCircle) scoreCircle.textContent = "—";
+            if (subtitle) subtitle.textContent = err.detail || "No se pudo auditar el servidor.";
+            if (manual) toast(err.detail || "Error al auditar", "error");
             return;
         }
         const d = await res.json();
@@ -796,7 +800,8 @@ async function runSecurityAudit() {
             }
         }
     } catch (e) {
-        toast("Error al ejecutar auditoría", "error");
+        if (scoreCircle) scoreCircle.textContent = "—";
+        if (manual) toast("Error al ejecutar auditoría", "error");
     }
 }
 
