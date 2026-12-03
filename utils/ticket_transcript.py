@@ -487,24 +487,26 @@ async def generate_ticket_transcript_html(
   <title>Transcripción Ticket #{ticket_id} · {html.escape(g_name)}</title>
   <style>
     :root {{
-      --bg: #0f0d17;
-      --card-bg: #1c182b;
-      --card-bot: #231d38;
-      --border: #322b4a;
-      --accent: #00ff88;
-      --accent-rgb: 0, 255, 136;
-      --text: #f5edf3;
-      --text-muted: #a69bb0;
+      /* Colores de Dabot (dabot.css). Este HTML se descarga suelto: no puede cargar la hoja */
+      --bg: #100b09;
+      --card-bg: #19120f;
+      --card-bot: #1b1420;
+      --border: #302520;
+      --accent: #ff5a36;
+      --accent-rgb: 255, 90, 54;
+      --violet: #8b7bff;
+      --text: #f4ebdf;
+      --text-muted: #c0b0a0;
       --bot-border: #5865f2;
       --edited-badge: #f59e0b;
       --deleted-badge: #ef4444;
       --deleted-bg: rgba(239, 68, 68, 0.12);
       --deleted-border: #dc2626;
-      --code-bg: #11101d;
+      --code-bg: #0c0806;
     }}
     * {{ box-sizing: border-box; }}
     body {{
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
       margin: 0;
@@ -516,12 +518,13 @@ async def generate_ticket_transcript_html(
       margin: 0 auto;
     }}
     .header-card {{
-      background: linear-gradient(135deg, #1b2838 0%, #151126 100%);
-      border: 1px solid var(--border);
-      border-radius: 16px;
+      background: var(--card-bg);
+      border: 2px solid var(--text);
+      border-left: 8px solid var(--accent);
+      border-radius: 22px;
       padding: 24px 28px;
-      margin-bottom: 28px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+      margin-bottom: 30px;
+      box-shadow: 8px 8px 0 var(--violet);
     }}
     .header-title {{
       display: flex;
@@ -535,7 +538,8 @@ async def generate_ticket_transcript_html(
       margin: 0;
       font-size: 26px;
       color: var(--accent);
-      font-weight: 700;
+      font-weight: 800;
+      letter-spacing: -0.03em;
     }}
     .stats-pills {{
       display: flex;
@@ -565,8 +569,8 @@ async def generate_ticket_transcript_html(
     /* Mensajes */
     .msg {{
       background: var(--card-bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
+      border: 2px solid var(--border);
+      border-radius: 14px;
       padding: 14px 18px;
       margin: 12px 0;
       transition: border-color 0.2s;

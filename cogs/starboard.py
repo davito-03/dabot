@@ -39,7 +39,7 @@ class Starboard(commands.Cog):
         channel = guild.get_channel(payload.channel_id)
         try:
             message = await channel.fetch_message(payload.message_id)
-        except:
+        except (AttributeError, discord.HTTPException):
             return
             
         if message.author.bot or message.channel.is_nsfw():
@@ -78,9 +78,9 @@ class Starboard(commands.Cog):
                 try:
                     starboard_msg = await starboard_channel.fetch_message(starboard_msg_id)
                     await starboard_msg.edit(content=content, embed=embed)
-                except:
+                except discord.HTTPException:
                     # Message might be deleted, re-send?
-                    pass 
+                    pass
             else:
                 # Post new
                 starboard_msg = await starboard_channel.send(content=content, embed=embed)
@@ -114,15 +114,15 @@ class Starboard(commands.Cog):
             message = await channel.fetch_message(payload.message_id)
             reaction = discord.utils.get(message.reactions, emoji="⭐")
             count = reaction.count if reaction else 0
-        except:
-             count = 0 
-        
+        except (AttributeError, discord.HTTPException):
+            count = 0
+
         config = self.get_config(payload.guild_id)
         limit = config.get('limit', 3)
-        
+
         try:
             starboard_msg = await starboard_channel.fetch_message(starboard_msg_id)
-            
+
             if count < limit:
                 # Delete if below limit
                 await starboard_msg.delete()
@@ -131,7 +131,7 @@ class Starboard(commands.Cog):
                 # Update count
                 content = f"⭐ **{count}** | {channel.mention}"
                 await starboard_msg.edit(content=content)
-        except:
+        except discord.HTTPException:
             pass
 
     @commands.command(name="starboard", description="Setup or disable the starboard.")

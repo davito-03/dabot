@@ -8,6 +8,7 @@ import re
 import unicodedata
 from collections import defaultdict
 from typing import Optional
+from utils.slash_roots import PermissionGroup, attach_security_subgroup, detach_subgroup
 
 class AntiRaid(commands.Cog):
     """
@@ -25,18 +26,23 @@ class AntiRaid(commands.Cog):
         self.active_lockdowns: dict[int, bool] = {}
 
     async def cog_load(self):
+        attach_security_subgroup(self.bot, self, self.antiraid_group)
         try:
             await self.bot.db.execute("ALTER TABLE antiraid_config ADD COLUMN dehoist_enabled INTEGER DEFAULT 0")
         except Exception:
             pass
 
-    antiraid_group = app_commands.Group(
+    async def cog_unload(self):
+        detach_subgroup(self.bot, "security", "antiraid")
+
+    antiraid_group = PermissionGroup(
         name="antiraid",
         description="Anti-raid protection system.",
-        default_permissions=discord.Permissions(administrator=True)
+        required_perms={"manage_guild": True},
     )
 
     @antiraid_group.command(name="setup", description="Configure anti-raid protection.")
+    @app_commands.checks.has_permissions(administrator=True)
     @app_commands.describe(
         threshold="Number of joins to trigger raid detection (default: 10)",
         window="Time window in seconds (default: 10)",
@@ -69,6 +75,7 @@ class AntiRaid(commands.Cog):
         await interaction.followup.send(embed=embed, ephemeral=True)
 
     @antiraid_group.command(name="disable", description="Disable anti-raid protection.")
+    @app_commands.checks.has_permissions(administrator=True)
     async def antiraid_disable(self, interaction: discord.Interaction):
         await self.bot.db.execute(
             "UPDATE antiraid_config SET enabled = 0 WHERE guild_id = ?",
@@ -77,6 +84,7 @@ class AntiRaid(commands.Cog):
         await interaction.response.send_message("✅ Anti-raid disabled.", ephemeral=True)
 
     @antiraid_group.command(name="dehoist", description="Activa o desactiva la moderación y renombrado automático de apodos (por defecto desactivado).")
+    @app_commands.checks.has_permissions(administrator=True)
     @app_commands.describe(activar="True para activar moderación de apodos, False para desactivar")
     async def antiraid_dehoist(self, interaction: discord.Interaction, activar: bool):
         await self.bot.db.execute(
@@ -115,7 +123,7 @@ class AntiRaid(commands.Cog):
             interaction.guild.id
         )
         if not config:
-            await interaction.response.send_message("❌ Anti-raid not configured. Use `/antiraid setup`.", ephemeral=True)
+            await interaction.response.send_message("❌ Anti-raid not configured. Use `/security antiraid setup`.", ephemeral=True)
             return
 
         enabled = bool(config[0])
@@ -270,7 +278,7 @@ class AntiRaid(commands.Cog):
             "note": "",
         }
         if not config:
-            out["note"] = "No hay `/antiraid setup` en ese servidor. El drill no puede disparar lockdown."
+            out["note"] = "No hay `/security antiraid setup` en ese servidor. El drill no puede disparar lockdown."
             await self._post_drill_notice(guild, tester, triggered=False, extra=out["note"])
             return out
 
@@ -284,7 +292,7 @@ class AntiRaid(commands.Cog):
         out["injected"] = n
 
         if not enabled:
-            out["note"] = f"Anti-raid está DESACTIVADO. Con umbral {n}/{window}s SÍ se habría disparado. Actívalo con `/antiraid setup`."
+            out["note"] = f"Anti-raid está DESACTIVADO. Con umbral {n}/{window}s SÍ se habría disparado. Actívalo con `/security antiraid setup`."
             await self._post_drill_notice(guild, tester, triggered=False, extra=out["note"])
             self.join_tracker[guild.id].clear()
             return out
@@ -437,7 +445,7 @@ class AntiRaid(commands.Cog):
                     color=discord.Color.orange() if test else discord.Color.red(),
                     timestamp=datetime.datetime.now(),
                 )
-                embed.set_footer(text="Use /antiraid unlock to manually unlock")
+                embed.set_footer(text="Use /security antiraid unlock to manually unlock")
                 try:
                     await channel.send(embed=embed)
                 except Exception:
@@ -651,14 +659,14 @@ class AntiRaid(commands.Cog):
         return False
 
     # ══════════════════════════════════════════════════════════════════
-    #  Comandos Top-Level: /antiraid lockdown, /antiraid panic, /antiraid unlock
+    #  Comandos Top-Level: /security antiraid lockdown, /security antiraid panic, /security antiraid unlock
     # ══════════════════════════════════════════════════════════════════
     @antiraid_group.command(name="lockdown", description="Bloquea de emergencia los canales de texto del servidor.")
     @app_commands.describe(
         tiempo="Tiempo en minutos (ej: 10) o con unidad (ej: 15m, 1h). Opcional.",
         motivo="Motivo del estado de emergencia"
     )
-    @app_commands.default_permissions(manage_guild=True)
+    @app_commands.checks.has_permissions(manage_guild=True)
     async def slash_lockdown(
         self,
         interaction: discord.Interaction,
@@ -693,16 +701,16 @@ class AntiRaid(commands.Cog):
             color=discord.Color.red(),
             timestamp=datetime.datetime.now()
         )
-        embed.set_footer(text=f"Activado por {interaction.user.display_name} • Usa /antiraid unlock para desbloquear")
+        embed.set_footer(text=f"Activado por {interaction.user.display_name} • Usa /security antiraid unlock para desbloquear")
         await interaction.followup.send(embed=embed)
 
     @antiraid_group.command(name="panic", description="¡MODO PÁNICO! Silencia y bloquea inmediatamente el servidor completo.")
-    @app_commands.default_permissions(manage_guild=True)
+    @app_commands.checks.has_permissions(manage_guild=True)
     async def slash_panic(self, interaction: discord.Interaction):
-        await self.slash_lockdown(interaction, tiempo="10", motivo="MODO PÁNICO ACTIVADO")
+        await self.slash_lockdown.callback(self, interaction, tiempo="10", motivo="MODO PÁNICO ACTIVADO")
 
     @antiraid_group.command(name="unlock", description="Desbloquea los canales y levanta el estado de emergencia.")
-    @app_commands.default_permissions(manage_guild=True)
+    @app_commands.checks.has_permissions(manage_guild=True)
     async def slash_unlock(self, interaction: discord.Interaction):
         if not interaction.guild:
             await interaction.response.send_message("❌ Comando disponible solo en un servidor.", ephemeral=True)

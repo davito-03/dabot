@@ -1,6 +1,6 @@
 """
 Dabot AI Quota Manager — Free Tier vs Premium Tier
-Gestión y control de consumo para servicios de IA (Triage de Tickets, Auto-Mod Semántico, /resumen y Voz).
+Gestión y control de consumo para servicios de IA (Triage de Tickets, Auto-Mod Semántico, /ai recap y Voz).
 """
 from __future__ import annotations
 
@@ -36,8 +36,8 @@ QUOTA_LIMITS: Dict[str, Dict[str, Any]] = {
         "period_type": "daily",    # YYYY-MM-DD
         "free_limit": 3,
         "premium_limit": 100,
-        "name_es": "Resumen Inteligente de Chat (/resumen)",
-        "name_en": "Smart Chat Summary (/resumen)",
+        "name_es": "Resumen Inteligente de Chat (/ai recap)",
+        "name_en": "Smart Chat Summary (/ai recap)",
         "unit_es": "resúmenes",
         "unit_en": "summaries",
     },

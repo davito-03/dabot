@@ -11,6 +11,7 @@ import secrets
 import sqlite3
 from fastapi import Body, Depends, HTTPException
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 from utils import alt_intel, live_cache as live_cache_lib, premium as premium_lib, verify_log
 from utils.announcements import default_channel_name
 from fastapi import APIRouter
@@ -34,46 +35,48 @@ router = APIRouter()
 async def get_admin_diagnostics(user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     if user["user_id"] != core.SUPER_OWNER_ID:
         raise HTTPException(status_code=403, detail="Acceso denegado: Requiere permisos de Superusuario.")
-        
-    cursor = db.cursor()
-    
-    cursor.execute("SELECT COUNT(*) FROM premium_users")
-    p_users_count = cursor.fetchone()[0]
-    
-    cursor.execute("SELECT COUNT(*) FROM premium_guilds")
-    p_guilds_count = cursor.fetchone()[0]
-    
-    premium_lib.ensure_schema_sync(db)
-    try:
-        cursor.execute("SELECT user_id, tier, activated_at, expires_at, plan FROM premium_users")
-        premium_users = [premium_lib.serialize_user_row(r) for r in cursor.fetchall()]
-        cursor.execute("SELECT guild_id, activated_at, expires_at, plan FROM premium_guilds")
-        premium_guilds = [premium_lib.serialize_guild_row(r) for r in cursor.fetchall()]
-    except Exception:
-        cursor.execute("SELECT user_id, tier, activated_at, expires_at FROM premium_users")
-        premium_users = [premium_lib.serialize_user_row(r) for r in cursor.fetchall()]
-        cursor.execute("SELECT guild_id, activated_at, expires_at FROM premium_guilds")
-        premium_guilds = [premium_lib.serialize_guild_row(r) for r in cursor.fetchall()]
-    
-    cursor.execute("SELECT COUNT(*) FROM guild_levels")
-    total_levels = cursor.fetchone()[0]
-    
-    cursor.execute("SELECT COUNT(*) FROM invite_tracker")
-    total_invites = cursor.fetchone()[0]
 
-    alt_stats = alt_intel.overview_stats(db)
+    def _read_diagnostics():
+        cursor = db.cursor()
+        cursor.execute("SELECT COUNT(*) FROM premium_users")
+        p_users_count = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) FROM premium_guilds")
+        p_guilds_count = cursor.fetchone()[0]
+
+        premium_lib.ensure_schema_sync(db)
+        try:
+            cursor.execute("SELECT user_id, tier, activated_at, expires_at, plan FROM premium_users")
+            premium_users = [premium_lib.serialize_user_row(r) for r in cursor.fetchall()]
+            cursor.execute("SELECT guild_id, activated_at, expires_at, plan FROM premium_guilds")
+            premium_guilds = [premium_lib.serialize_guild_row(r) for r in cursor.fetchall()]
+        except Exception:
+            cursor.execute("SELECT user_id, tier, activated_at, expires_at FROM premium_users")
+            premium_users = [premium_lib.serialize_user_row(r) for r in cursor.fetchall()]
+            cursor.execute("SELECT guild_id, activated_at, expires_at FROM premium_guilds")
+            premium_guilds = [premium_lib.serialize_guild_row(r) for r in cursor.fetchall()]
+
+        cursor.execute("SELECT COUNT(*) FROM guild_levels")
+        total_levels = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) FROM invite_tracker")
+        total_invites = cursor.fetchone()[0]
+        alt_stats = alt_intel.overview_stats(db)
+        try:
+            v_stats = verify_log.stats_sync(db)
+        except Exception:
+            v_stats = {"people": 0, "events": 0, "today": 0, "pending": 0}
+        return (p_users_count, p_guilds_count, premium_users, premium_guilds,
+                total_levels, total_invites, alt_stats, v_stats)
+
+    (p_users_count, p_guilds_count, premium_users, premium_guilds,
+     total_levels, total_invites, alt_stats, v_stats) = await run_in_threadpool(_read_diagnostics)
     bot_guilds = await core.fetch_bot_guilds()
-    try:
-        v_stats = verify_log.stats_sync(db)
-    except Exception:
-        v_stats = {"people": 0, "events": 0, "today": 0, "pending": 0}
 
-    try:
+    def _read_sys_metrics():
         import os
         load1, _, _ = os.getloadavg()
         cores = os.cpu_count() or 1
-        cpu_pct = round((load1 / cores) * 100, 1)
-        
+        cpu_val = round((load1 / cores) * 100, 1)
+
         mem_total, mem_avail = 0, 0
         with open("/proc/meminfo", "r") as f:
             for line in f:
@@ -82,7 +85,11 @@ async def get_admin_diagnostics(user = Depends(core.get_current_user), db: sqlit
                 elif line.startswith("MemAvailable:"):
                     mem_avail = int(line.split()[1])
         mem_used = mem_total - mem_avail
-        ram_pct = round((mem_used / mem_total) * 100, 1) if mem_total else 0.0
+        ram_val = round((mem_used / mem_total) * 100, 1) if mem_total else 0.0
+        return cpu_val, ram_val
+
+    try:
+        cpu_pct, ram_pct = await run_in_threadpool(_read_sys_metrics)
     except Exception:
         cpu_pct, ram_pct = 0.0, 0.0
 
@@ -161,11 +168,14 @@ def _live_serialize_message(m: dict) -> dict:
 
 async def _live_assert_bot_channel(channel_id: int, db: sqlite3.Connection | None = None) -> dict:
     if db is not None:
-        live_cache_lib.ensure_schema_sync(db)
-        row = db.execute(
-            "SELECT channel_id, guild_id, name, type FROM cached_channels WHERE channel_id = ?",
-            (int(channel_id),),
-        ).fetchone()
+        def _read_cached_channel():
+            live_cache_lib.ensure_schema_sync(db)
+            return db.execute(
+                "SELECT channel_id, guild_id, name, type FROM cached_channels WHERE channel_id = ?",
+                (int(channel_id),),
+            ).fetchone()
+
+        row = await run_in_threadpool(_read_cached_channel)
         if row:
             ctype = int(row[3] if not hasattr(row, "keys") else row["type"])
             if ctype not in LIVE_CHANNEL_TYPES:
@@ -183,7 +193,7 @@ async def _live_assert_bot_channel(channel_id: int, db: sqlite3.Connection | Non
 @router.get("/api/admin/live/guilds/{guild_id}/channels")
 async def api_admin_live_channels(guild_id: int, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     core._require_super(user)
-    channels = live_cache_lib.list_channels_sync(db, guild_id)
+    channels = await run_in_threadpool(live_cache_lib.list_channels_sync, db, guild_id)
     if channels:
         return {"guild_id": str(guild_id), "channels": channels, "source": "cache"}
     bot_ids = set(await core.fetch_bot_guilds())
@@ -219,8 +229,11 @@ async def api_admin_live_watch(channel_id: int, user = Depends(core.get_current_
     core._require_super(user)
     ch = await _live_assert_bot_channel(channel_id, db)
     guild_id = ch.get("guild_id")
-    live_cache_lib.set_watch_sync(db, channel_id, guild_id=int(guild_id) if str(guild_id or "").isdigit() else None, user_id=user["user_id"])
-    db.commit()
+    def _save_watch():
+        live_cache_lib.set_watch_sync(db, channel_id, guild_id=int(guild_id) if str(guild_id or "").isdigit() else None, user_id=user["user_id"])
+        db.commit()
+
+    await run_in_threadpool(_save_watch)
     return {"status": "ok", "channel_id": str(channel_id)}
 
 
@@ -228,9 +241,12 @@ async def api_admin_live_watch(channel_id: int, user = Depends(core.get_current_
 async def api_admin_live_messages(channel_id: int, after: str | None = None, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     core._require_super(user)
     await _live_assert_bot_channel(channel_id, db)
-    live_cache_lib.set_watch_sync(db, channel_id, user_id=user["user_id"])
-    db.commit()
-    messages = live_cache_lib.list_messages_sync(db, channel_id, after=after)
+    def _read_messages():
+        live_cache_lib.set_watch_sync(db, channel_id, user_id=user["user_id"])
+        db.commit()
+        return live_cache_lib.list_messages_sync(db, channel_id, after=after)
+
+    messages = await run_in_threadpool(_read_messages)
     return {"channel_id": str(channel_id), "messages": messages, "source": "cache"}
 
 
@@ -249,20 +265,23 @@ async def api_admin_live_send(channel_id: int, payload: LiveSendModel, user = De
     serialized = _live_serialize_message(data)
     try:
         author = serialized.get("author") or {}
-        live_cache_lib.upsert_message_sync(
-            db,
-            message_id=int(serialized["id"]),
-            channel_id=channel_id,
-            guild_id=int(ch["guild_id"]) if str(ch.get("guild_id") or "").isdigit() else None,
-            author_id=int(author["id"]) if str(author.get("id") or "").isdigit() else None,
-            author_name=author.get("username") or "Dabot",
-            author_avatar=author.get("avatar"),
-            author_bot=True,
-            content=serialized.get("content") or content,
-            attachments=serialized.get("attachments") or [],
-            timestamp=serialized.get("timestamp"),
-        )
-        db.commit()
+        def _save_message():
+            live_cache_lib.upsert_message_sync(
+                db,
+                message_id=int(serialized["id"]),
+                channel_id=channel_id,
+                guild_id=int(ch["guild_id"]) if str(ch.get("guild_id") or "").isdigit() else None,
+                author_id=int(author["id"]) if str(author.get("id") or "").isdigit() else None,
+                author_name=author.get("username") or "Dabot",
+                author_avatar=author.get("avatar"),
+                author_bot=True,
+                content=serialized.get("content") or content,
+                attachments=serialized.get("attachments") or [],
+                timestamp=serialized.get("timestamp"),
+            )
+            db.commit()
+
+        await run_in_threadpool(_save_message)
     except Exception as e:
         core.logger.debug("live send cache write: %s", e)
     return {"status": "success", "message": serialized}
@@ -274,29 +293,31 @@ async def api_admin_bot_guilds(user = Depends(core.get_current_user), db: sqlite
         raise HTTPException(status_code=403, detail="Acceso denegado.")
 
     guilds = await core.fetch_bot_guild_objects()
-    cursor = db.cursor()
-    cursor.execute("SELECT guild_id, expires_at, plan FROM premium_guilds")
-    premium_ids = [
-        str(r[0]) for r in cursor.fetchall()
-        if premium_lib.is_active(r[1], r[2] if len(r) > 2 else None)
-    ]
-    cursor.execute(
-        "SELECT guild_id, COUNT(*) FROM alt_cases WHERE status = 'pending' GROUP BY guild_id"
-    )
-    pending_alts = {str(r[0]): int(r[1] or 0) for r in cursor.fetchall()}
-    network = alt_intel.network_guilds(db)
+    def _read_global_guild_data():
+        cursor = db.cursor()
+        cursor.execute("SELECT guild_id, expires_at, plan FROM premium_guilds")
+        premium_ids = {
+            str(r[0]) for r in cursor.fetchall()
+            if premium_lib.is_active(r[1], r[2] if len(r) > 2 else None)
+        }
+        cursor.execute(
+            "SELECT guild_id, COUNT(*) FROM alt_cases WHERE status = 'pending' GROUP BY guild_id"
+        )
+        pending_alts = {str(r[0]): int(r[1] or 0) for r in cursor.fetchall()}
+        network = alt_intel.network_guilds(db)
+        try:
+            cursor.execute("SELECT guild_id, COUNT(DISTINCT user_id) FROM guild_levels GROUP BY guild_id")
+            active_users = {str(row[0]): int(row[1] or 0) for row in cursor.fetchall()}
+        except Exception:
+            active_users = {}
+        return premium_ids, pending_alts, network, active_users
+
+    premium_ids, pending_alts, network, active_users_by_guild = await run_in_threadpool(_read_global_guild_data)
 
     result = []
     for g in guilds:
         g_id = str(g["id"])
-        try:
-            cursor.execute(
-                "SELECT COUNT(DISTINCT user_id) FROM guild_levels WHERE guild_id = ?",
-                (int(g_id),),
-            )
-            active_users = cursor.fetchone()[0]
-        except Exception:
-            active_users = 0
+        active_users = active_users_by_guild.get(g_id, 0)
         result.append({
             "id": g_id,
             "name": g.get("name") or "Servidor",
@@ -314,11 +335,18 @@ async def api_admin_bot_guilds(user = Depends(core.get_current_user), db: sqlite
     return result
 
 
-async def _announcement_channels(guild_id: int, db: sqlite3.Connection | None = None) -> list[dict]:
+async def _announcement_channels(
+    guild_id: int,
+    db: sqlite3.Connection | None = None,
+    cached_channels: list[dict] | None = None,
+) -> list[dict]:
     """Return only channels where Discord accepts normal bot messages."""
-    if db is not None:
+    if cached_channels is not None:
+        if cached_channels:
+            return [{"id": c["id"], "name": c["name"], "type": c["type"]} for c in cached_channels]
+    elif db is not None:
         try:
-            cached = live_cache_lib.list_channels_sync(db, guild_id)
+            cached = await run_in_threadpool(live_cache_lib.list_channels_sync, db, guild_id)
             if cached:
                 return [{"id": c["id"], "name": c["name"], "type": c["type"]} for c in cached]
         except Exception:
@@ -367,15 +395,29 @@ async def _discord_bot_edit(channel_id: int, message_id: int, content: str) -> s
 async def api_admin_announcements(user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     if user["user_id"] != core.SUPER_OWNER_ID:
         raise HTTPException(status_code=403, detail="Acceso denegado.")
-    cursor = db.cursor()
-    cursor.execute("SELECT guild_id, channel_id FROM announcement_config")
-    configured = {str(row[0]): (str(row[1]) if row[1] else None) for row in cursor.fetchall()}
     guilds = await core.fetch_bot_guild_objects()
+    guild_ids = [int(g["id"]) for g in guilds]
+
+    def _read_announcement_cache():
+        cursor = db.execute("SELECT guild_id, channel_id FROM announcement_config")
+        configured = {str(row[0]): (str(row[1]) if row[1] else None) for row in cursor.fetchall()}
+        cached_channels = {}
+        for guild_id in guild_ids:
+            try:
+                cached_channels[str(guild_id)] = live_cache_lib.list_channels_sync(db, guild_id)
+            except Exception:
+                # The endpoint used to fall back to Discord when an individual cache read failed.
+                cached_channels[str(guild_id)] = []
+        return configured, cached_channels
+
+    configured, cached_channels = await run_in_threadpool(_read_announcement_cache)
     sem = asyncio.Semaphore(3)
 
     async def _one(guild):
         async with sem:
-            channels = await _announcement_channels(int(guild["id"]), db)
+            channels = await _announcement_channels(
+                int(guild["id"]), cached_channels=cached_channels.get(str(guild["id"]), [])
+            )
         effective = _announcement_effective_channel(channels, configured.get(guild["id"]))
         return {
             "guild_id": guild["id"],
@@ -421,15 +463,18 @@ async def api_admin_announcement_config(guild_id: int, payload: AnnouncementConf
         stored_id = int(channel_id)
     else:
         stored_id = None
-    if stored_id is None:
-        db.execute("DELETE FROM announcement_config WHERE guild_id = ?", (guild_id,))
-    else:
-        db.execute(
-            """INSERT INTO announcement_config (guild_id, channel_id, updated_by, updated_at)
-               VALUES (?, ?, ?, ?) ON CONFLICT(guild_id) DO UPDATE SET channel_id=excluded.channel_id, updated_by=excluded.updated_by, updated_at=excluded.updated_at""",
-            (guild_id, stored_id, user["user_id"], datetime.datetime.now(datetime.timezone.utc).isoformat()),
-        )
-    db.commit()
+    def _save_announcement_config():
+        if stored_id is None:
+            db.execute("DELETE FROM announcement_config WHERE guild_id = ?", (guild_id,))
+        else:
+            db.execute(
+                """INSERT INTO announcement_config (guild_id, channel_id, updated_by, updated_at)
+                   VALUES (?, ?, ?, ?) ON CONFLICT(guild_id) DO UPDATE SET channel_id=excluded.channel_id, updated_by=excluded.updated_by, updated_at=excluded.updated_at""",
+                (guild_id, stored_id, user["user_id"], datetime.datetime.now(datetime.timezone.utc).isoformat()),
+            )
+        db.commit()
+
+    await run_in_threadpool(_save_announcement_config)
     return {"status": "success", "guild_id": str(guild_id), "channel_id": str(stored_id) if stored_id else None}
 
 
@@ -439,17 +484,20 @@ async def api_admin_announcement_send(payload: AnnouncementSendModel, user = Dep
         raise HTTPException(status_code=403, detail="Acceso denegado.")
     source_id = f"dashboard-{secrets.token_urlsafe(18)}"
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    db.execute(
-        """INSERT INTO announcement_messages (source_message_id, source_guild_id, source_channel_id, content, embeds, attachments, created_at)
-           VALUES (?, NULL, NULL, ?, '[]', '[]', ?)""",
-        (source_id, payload.content, now),
-    )
+
+    def _begin_announcement():
+        db.execute(
+            """INSERT INTO announcement_messages (source_message_id, source_guild_id, source_channel_id, content, embeds, attachments, created_at)
+               VALUES (?, NULL, NULL, ?, '[]', '[]', ?)""",
+            (source_id, payload.content, now),
+        )
+        cursor = db.execute("SELECT guild_id, channel_id FROM announcement_config")
+        return {str(row[0]): (str(row[1]) if row[1] else None) for row in cursor.fetchall()}
+
+    configured = await run_in_threadpool(_begin_announcement)
     delivered = 0
     failed = 0
     failures: list[dict] = []
-    cursor = db.cursor()
-    cursor.execute("SELECT guild_id, channel_id FROM announcement_config")
-    configured = {str(row[0]): (str(row[1]) if row[1] else None) for row in cursor.fetchall()}
     for guild in await core.fetch_bot_guild_objects():
         guild_id = int(guild["id"])
         channels = await _announcement_channels(guild_id, db)
@@ -476,21 +524,22 @@ async def api_admin_announcement_send(payload: AnnouncementSendModel, user = Dep
         if message_id and used:
             delivered += 1
             status = "sent"
-            db.execute(
-                """INSERT INTO announcement_deliveries (source_message_id, guild_id, channel_id, message_id, status, error, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (source_id, guild_id, int(used["id"]), message_id, status, None, now),
-            )
+            delivery = (source_id, guild_id, int(used["id"]), message_id, status, None, now)
         else:
             failed += 1
             failures.append({"guild_id": str(guild_id), "guild_name": guild.get("name"), "error": error})
+            delivery = (source_id, guild_id, None, None, "skipped" if not ordered else "failed", error, now)
+
+        def _save_delivery():
             db.execute(
                 """INSERT INTO announcement_deliveries (source_message_id, guild_id, channel_id, message_id, status, error, updated_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (source_id, guild_id, None, None, "skipped" if not ordered else "failed", error, now),
+                delivery,
             )
+
+        await run_in_threadpool(_save_delivery)
         await asyncio.sleep(0.35)
-    db.commit()
+    await run_in_threadpool(db.commit)
     return {
         "status": "success",
         "source_message_id": source_id,
@@ -520,25 +569,32 @@ async def api_admin_announcement_edit(source_message_id: str, payload: Announcem
         raise HTTPException(status_code=403, detail="Acceso denegado.")
     if not source_message_id.startswith("dashboard-"):
         raise HTTPException(status_code=400, detail="Los anuncios del canal fuente se editan directamente en Discord.")
-    if not db.execute("SELECT 1 FROM announcement_messages WHERE source_message_id = ?", (source_message_id,)).fetchone():
+    def _prepare_announcement_edit():
+        if not db.execute("SELECT 1 FROM announcement_messages WHERE source_message_id = ?", (source_message_id,)).fetchone():
+            return None
+        db.execute("UPDATE announcement_messages SET content = ? WHERE source_message_id = ?", (payload.content, source_message_id))
+        return db.execute(
+            "SELECT guild_id, channel_id, message_id FROM announcement_deliveries WHERE source_message_id = ? AND status = 'sent'",
+            (source_message_id,),
+        ).fetchall()
+
+    rows = await run_in_threadpool(_prepare_announcement_edit)
+    if rows is None:
         raise HTTPException(status_code=404, detail="Anuncio no encontrado.")
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    db.execute("UPDATE announcement_messages SET content = ? WHERE source_message_id = ?", (payload.content, source_message_id))
-    rows = db.execute(
-        "SELECT guild_id, channel_id, message_id FROM announcement_deliveries WHERE source_message_id = ? AND status = 'sent'",
-        (source_message_id,),
-    ).fetchall()
     edited = 0
     failed = 0
     for guild_id, channel_id, message_id in rows:
         error = await _discord_bot_edit(int(channel_id), int(message_id), payload.content)
         if error:
             failed += 1
-            db.execute("UPDATE announcement_deliveries SET status='failed', error=?, updated_at=? WHERE source_message_id=? AND guild_id=?", (error, now, source_message_id, guild_id))
+            update = ("UPDATE announcement_deliveries SET status='failed', error=?, updated_at=? WHERE source_message_id=? AND guild_id=?", (error, now, source_message_id, guild_id))
         else:
             edited += 1
-            db.execute("UPDATE announcement_deliveries SET error=NULL, updated_at=? WHERE source_message_id=? AND guild_id=?", (now, source_message_id, guild_id))
-    db.commit()
+            update = ("UPDATE announcement_deliveries SET error=NULL, updated_at=? WHERE source_message_id=? AND guild_id=?", (now, source_message_id, guild_id))
+
+        await run_in_threadpool(db.execute, update[0], update[1])
+    await run_in_threadpool(db.commit)
     return {"status": "success", "edited": edited, "failed": failed}
 
 
@@ -713,22 +769,24 @@ async def api_admin_alts(status: str | None = None, guild_id: int | None = None,
                 gid = probe
         except Exception:
             pass
-    cases = alt_intel.list_cases(
-        db, guild_id=gid, status=status or None, user_id=uid, limit=limit, show_full_ip=True,
-    )
+    def _read_alt_data():
+        cases = alt_intel.list_cases(
+            db, guild_id=gid, status=status or None, user_id=uid, limit=limit, show_full_ip=True,
+        )
+        dossier = alt_intel.user_dossier(db, uid, current_guild=None, viewer_id=user["user_id"]) if uid else None
+        alerts = alt_intel.recent_alerts(db, current_guild=0, viewer_id=user["user_id"], limit=40)
+        return cases, dossier, alerts, alt_intel.overview_stats(db)
+
+    cases, dossier, alerts, stats = await run_in_threadpool(_read_alt_data)
     guilds = await core.fetch_bot_guild_objects()
     names = core._guild_name_map(guilds)
     for c in cases:
         c["guild_name"] = names.get(c.get("guild_id") or "", c.get("guild_id") or "")
-    dossier = None
-    if uid:
-        dossier = alt_intel.user_dossier(db, uid, current_guild=None, viewer_id=user["user_id"])
-    alerts = alt_intel.recent_alerts(db, current_guild=0, viewer_id=user["user_id"], limit=40)
     for a in alerts:
         a["guild_name"] = names.get(a.get("guild_id") or "", a.get("guild_id") or "")
     return {
         "is_super_owner": True,
-        "stats": alt_intel.overview_stats(db),
+        "stats": stats,
         "cases": cases,
         "alerts": alerts,
         "dossier": dossier,
@@ -765,26 +823,31 @@ async def api_admin_verifications(
 ):
     if user["user_id"] != core.SUPER_OWNER_ID:
         raise HTTPException(status_code=403, detail="Solo el superusuario puede ver todas las verificaciones.")
-    verify_log.ensure_schema_sync(db)
-    events = verify_log.list_events_sync(
-        db,
-        guild_id=guild_id,
-        method=method or None,
-        status=status or None,
-        q=q,
-        limit=min(int(limit or 150), 400),
-        show_full_ip=True,
-    )
-    stats = verify_log.stats_sync(db, guild_id)
+    def _read_verifications():
+        verify_log.ensure_schema_sync(db)
+        events = verify_log.list_events_sync(
+            db,
+            guild_id=guild_id,
+            method=method or None,
+            status=status or None,
+            q=q,
+            limit=min(int(limit or 150), 400),
+            show_full_ip=True,
+        )
+        stats = verify_log.stats_sync(db, guild_id)
+        people = (
+            verify_log.list_people_sync(db, guild_id=int(guild_id), q=q, limit=200, show_full_ip=True)
+            if guild_id else []
+        )
+        return events, stats, people
+
+    events, stats, people = await run_in_threadpool(_read_verifications)
     guilds = await core.fetch_bot_guild_objects()
     names = core._guild_name_map(guilds)
     for e in events:
         e["guild_name"] = names.get(e.get("guild_id") or "", e.get("guild_id") or "")
-    people = []
-    if guild_id:
-        people = verify_log.list_people_sync(db, guild_id=int(guild_id), q=q, limit=200, show_full_ip=True)
-        for p in people:
-            p["guild_name"] = names.get(p.get("guild_id") or "", p.get("guild_id") or "")
+    for p in people:
+        p["guild_name"] = names.get(p.get("guild_id") or "", p.get("guild_id") or "")
     return {
         "is_super_owner": True,
         "stats": stats,
@@ -802,7 +865,7 @@ async def api_admin_verification_one(
 ):
     if user["user_id"] != core.SUPER_OWNER_ID:
         raise HTTPException(status_code=403, detail="Solo el superusuario puede ver el detalle completo.")
-    row = verify_log.get_event_sync(db, event_id, show_full_ip=True)
+    row = await run_in_threadpool(verify_log.get_event_sync, db, event_id, show_full_ip=True)
     if not row:
         raise HTTPException(status_code=404, detail="Verificación no encontrada.")
     names = core._guild_name_map(await core.fetch_bot_guild_objects())

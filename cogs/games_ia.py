@@ -88,7 +88,7 @@ class GamesIA(commands.Cog):
                 try:
                     font = ImageFont.truetype(font_name, font_size)
                     break
-                except:
+                except OSError:
                     pass
             if not font:
                 font = ImageFont.load_default()

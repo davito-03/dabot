@@ -12,7 +12,7 @@
     <link rel="icon" href="/static/img/favicon.ico?v=20261022">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=20261022">
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#15100d">
+    <meta name="theme-color" content="#100b09">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -21,7 +21,8 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
     <link rel="stylesheet" href="/static/css/style.css?v=7.6">
-    <link rel="stylesheet" href="/static/css/dashboard.css?v=1">
+    <link rel="stylesheet" href="/static/css/dabot.css?v=1">
+    <link rel="stylesheet" href="/static/css/dashboard.css?v=2">
 </head>
 <body>
     <div class="app" id="app">
@@ -111,10 +112,9 @@
                 <!-- SERVER LIST -->
                 <section id="view-servers">
                     <div class="hello-card">
-                        <span class="dv-tape" aria-hidden="true"></span>
                         <img id="welcome-avatar" class="hello-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png" width="64" height="64" alt="">
                         <div style="min-width:0">
-                            <p class="hello-kicker">buenas,</p>
+                            <p class="hello-kicker">panel</p>
                             <h3>¡Hola, <span id="welcome-name">Usuario</span>!</h3>
                             <p>Aquí gestionas los servidores donde tienes permisos de administrador, o invitas a Dabot a otros nuevos.</p>
                             <div class="hello-actions">
@@ -534,7 +534,7 @@
                                 </div>
                                 <div id="sub-config-leveling" class="sub-config-content hidden stack">
                                     <div class="switch-row"><div><b data-i18n="dash.leveling.title">Niveles</b><p data-i18n="dash.leveling.help">Desactivado por defecto. Actívalo aquí o con el panel.</p></div><input type="checkbox" class="toggle" id="cfg-leveling-enabled"></div>
-                                    <div class="switch-row"><div><b data-i18n="dash.achievements.title">Logros</b><p data-i18n="dash.achievements.help">Predefinidos; se pueden quitar con /achievements remove.</p></div><input type="checkbox" class="toggle" id="cfg-achievements-enabled"></div>
+                                    <div class="switch-row"><div><b data-i18n="dash.achievements.title">Logros</b><p data-i18n="dash.achievements.help">Predefinidos; se pueden quitar con !achievements remove.</p></div><input type="checkbox" class="toggle" id="cfg-achievements-enabled"></div>
                                     <div class="row">
                                         <div class="field"><label data-i18n="dash.leveling.text_xp">XP texto min–máx</label>
                                             <div style="display:flex;gap:8px"><input type="number" id="cfg-tx-min"><input type="number" id="cfg-tx-max"></div>

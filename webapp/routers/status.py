@@ -1,6 +1,8 @@
 """Public bot status. Isolated so dashboard_server.py is not the only entry."""
 from __future__ import annotations
 
+from starlette.concurrency import run_in_threadpool
+
 import asyncio
 import datetime
 import json
@@ -53,21 +55,26 @@ async def _probe_discord_live() -> dict:
 
 @router.get("/api/status")
 async def public_bot_status(db: sqlite3.Connection = Depends(get_db)):
-    cursor = db.cursor()
-    cursor.execute(
-        "SELECT latency_ms, guilds, users, commands, started_at, updated_at, version, username "
-        "FROM bot_runtime WHERE id = 1"
-    )
-    row = cursor.fetchone()
-
-    fleet = None
-    try:
-        cursor.execute(
-            "SELECT bot_id, name, bot_type, latency_ms, guild_count, member_count, guilds_json, updated_at "
-            "FROM bot_fleet_runtime"
+    def _read_runtime_data():
+        cursor = db.execute(
+            "SELECT latency_ms, guilds, users, commands, started_at, updated_at, version, username "
+            "FROM bot_runtime WHERE id = 1"
         )
-        fleet_rows = cursor.fetchall()
-        if fleet_rows:
+        row = cursor.fetchone()
+        try:
+            cursor = db.execute(
+                "SELECT bot_id, name, bot_type, latency_ms, guild_count, member_count, guilds_json, updated_at "
+                "FROM bot_fleet_runtime"
+            )
+            fleet_rows = cursor.fetchall()
+        except Exception:
+            fleet_rows = None
+        return row, fleet_rows
+
+    row, fleet_rows = await run_in_threadpool(_read_runtime_data)
+    fleet = None
+    if fleet_rows:
+        try:
             now_dt = datetime.datetime.now(datetime.timezone.utc)
             fleet_bots = []
             unique_guilds = {}
@@ -109,8 +116,8 @@ async def public_bot_status(db: sqlite3.Connection = Depends(get_db)):
                 "unique_users": sum(unique_guilds.values()) if unique_guilds else (row["users"] if row else 0),
                 "bots": fleet_bots,
             }
-    except Exception:
-        fleet = None
+        except Exception:
+            fleet = None
 
     now = time.monotonic()
     live = None

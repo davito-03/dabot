@@ -131,16 +131,16 @@
     "ko": "해금: **{unlocked}/{total}** ({v2}%)",
     "zh": "已解锁：**{unlocked}/{total}** ({v2}%)"
   },
-  "Usa `/roleshop buy <rol>` para comprar cualquiera de estos roles.": {
-    "es": "Usa `/roleshop buy <rol>` para comprar cualquiera de estos roles.",
-    "en": "Use `/roleshop buy <rol>` to buy any of these roles.",
-    "fr": "Utilise `/roleshop buy <rol>` pour acheter l'un de ces rôles.",
-    "de": "Nutze `/roleshop buy <rol>`, um eine dieser Rollen zu kaufen.",
-    "pt": "Usa `/roleshop buy <rol>` para comprar qualquer um destes cargos.",
-    "it": "Usa `/roleshop buy <rol>` per comprare uno di questi ruoli.",
-    "ja": "`/roleshop buy <rol>` でこれらのロールを購入できます。",
-    "ko": "`/roleshop buy <rol>`로 이 역할을 살 수 있습니다.",
-    "zh": "使用 `/roleshop buy <rol>` 购买这些身份组。"
+  "Usa `/roles tienda buy <rol>` para comprar cualquiera de estos roles.": {
+    "es": "Usa `/roles tienda buy <rol>` para comprar cualquiera de estos roles.",
+    "en": "Use `/roles tienda buy <rol>` to buy any of these roles.",
+    "fr": "Utilise `/roles tienda buy <rol>` pour acheter l'un de ces rôles.",
+    "de": "Nutze `/roles tienda buy <rol>`, um eine dieser Rollen zu kaufen.",
+    "pt": "Usa `/roles tienda buy <rol>` para comprar qualquer um destes cargos.",
+    "it": "Usa `/roles tienda buy <rol>` per comprare uno di questi ruoli.",
+    "ja": "`/roles tienda buy <rol>` でこれらのロールを購入できます。",
+    "ko": "`/roles tienda buy <rol>`로 이 역할을 살 수 있습니다.",
+    "zh": "使用 `/roles tienda buy <rol>` 购买这些身份组。"
   },
   "Usa este canal para TODOS los registros (mensajes, voz, joins, mods).": {
     "es": "Usa este canal para TODOS los registros (mensajes, voz, joins, mods).",
@@ -175,16 +175,16 @@
     "ko": "사용법: `/rr add <message_link> <role> [label] [emoji]`",
     "zh": "用法：`/rr add <message_link> <role> [label] [emoji]`"
   },
-  "Use /antiraid unlock to manually unlock": {
-    "es": "Usa /antiraid unlock para desbloquear a mano",
-    "en": "Use /antiraid unlock to manually unlock",
-    "fr": "Utilise /antiraid unlock pour déverrouiller à la main",
-    "de": "Nutze /antiraid unlock zum manuellen Entsperren",
-    "pt": "Usa /antiraid unlock para desbloquear à mão",
-    "it": "Usa /antiraid unlock per sbloccare a mano",
-    "ja": "/antiraid unlock で手動解除",
+  "Use /security antiraid unlock to manually unlock": {
+    "es": "Usa /security antiraid unlock para desbloquear a mano",
+    "en": "Use /security antiraid unlock to manually unlock",
+    "fr": "Utilise /security antiraid unlock pour déverrouiller à la main",
+    "de": "Nutze /security antiraid unlock zum manuellen Entsperren",
+    "pt": "Usa /security antiraid unlock para desbloquear à mão",
+    "it": "Usa /security antiraid unlock per sbloccare a mano",
+    "ja": "/security antiraid unlock で手動解除",
     "ko": "/antiraid unlock로 수동 잠금 해제",
-    "zh": "使用 /antiraid unlock 手动解锁"
+    "zh": "使用 /security antiraid unlock 手动解锁"
   },
   "Use /giveaway reroll to pick new winners": {
     "es": "Usa /giveaway reroll para elegir ganadores nuevos",

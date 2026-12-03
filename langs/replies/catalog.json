@@ -329,16 +329,16 @@
     "ko": "**🏁 기브어웨이 종료!**",
     "zh": "**🏁 抽奖已结束！**"
   },
-  "/achievements remove <id> para quitar uno de este servidor": {
-    "es": "/achievements remove <id> para quitar uno de este servidor",
-    "en": "/achievements remove <id> to remove one from this server",
-    "fr": "/achievements remove <id> pour en retirer un de ce serveur",
-    "de": "/achievements remove <id> um eines von diesem Server zu entfernen",
-    "pt": "/achievements remove <id> para remover um deste servidor",
-    "it": "/achievements remove <id> per rimuoverne uno da questo server",
-    "ja": "/achievements remove <id> でこのサーバーから1つ削除",
-    "ko": "/achievements remove <id>로 이 서버에서 하나 제거",
-    "zh": "/achievements remove <id> 可从此服务器移除一个"
+  "!achievements remove <id> para quitar uno de este servidor": {
+    "es": "!achievements remove <id> para quitar uno de este servidor",
+    "en": "!achievements remove <id> to remove one from this server",
+    "fr": "!achievements remove <id> pour en retirer un de ce serveur",
+    "de": "!achievements remove <id> um eines von diesem Server zu entfernen",
+    "pt": "!achievements remove <id> para remover um deste servidor",
+    "it": "!achievements remove <id> per rimuoverne uno da questo server",
+    "ja": "!achievements remove <id> でこのサーバーから1つ削除",
+    "ko": "!achievements remove <id>로 이 서버에서 하나 제거",
+    "zh": "!achievements remove <id> 可从此服务器移除一个"
   },
   "1. Panel web": {
     "es": "1. Panel web",
@@ -8931,16 +8931,16 @@
     "ko": "해금: **{unlocked}/{total}** ({v2}%)",
     "zh": "已解锁：**{unlocked}/{total}** ({v2}%)"
   },
-  "Usa `/roleshop buy <rol>` para comprar cualquiera de estos roles.": {
-    "es": "Usa `/roleshop buy <rol>` para comprar cualquiera de estos roles.",
-    "en": "Use `/roleshop buy <rol>` to buy any of these roles.",
-    "fr": "Utilise `/roleshop buy <rol>` pour acheter l'un de ces rôles.",
-    "de": "Nutze `/roleshop buy <rol>`, um eine dieser Rollen zu kaufen.",
-    "pt": "Usa `/roleshop buy <rol>` para comprar qualquer um destes cargos.",
-    "it": "Usa `/roleshop buy <rol>` per comprare uno di questi ruoli.",
-    "ja": "`/roleshop buy <rol>` でこれらのロールを購入できます。",
-    "ko": "`/roleshop buy <rol>`로 이 역할을 살 수 있습니다.",
-    "zh": "使用 `/roleshop buy <rol>` 购买这些身份组。"
+  "Usa `/roles tienda buy <rol>` para comprar cualquiera de estos roles.": {
+    "es": "Usa `/roles tienda buy <rol>` para comprar cualquiera de estos roles.",
+    "en": "Use `/roles tienda buy <rol>` to buy any of these roles.",
+    "fr": "Utilise `/roles tienda buy <rol>` pour acheter l'un de ces rôles.",
+    "de": "Nutze `/roles tienda buy <rol>`, um eine dieser Rollen zu kaufen.",
+    "pt": "Usa `/roles tienda buy <rol>` para comprar qualquer um destes cargos.",
+    "it": "Usa `/roles tienda buy <rol>` per comprare uno di questi ruoli.",
+    "ja": "`/roles tienda buy <rol>` でこれらのロールを購入できます。",
+    "ko": "`/roles tienda buy <rol>`로 이 역할을 살 수 있습니다.",
+    "zh": "使用 `/roles tienda buy <rol>` 购买这些身份组。"
   },
   "Usa este canal para TODOS los registros (mensajes, voz, joins, mods).": {
     "es": "Usa este canal para TODOS los registros (mensajes, voz, joins, mods).",
@@ -8975,16 +8975,16 @@
     "ko": "사용법: `/rr add <message_link> <role> [label] [emoji]`",
     "zh": "用法：`/rr add <message_link> <role> [label] [emoji]`"
   },
-  "Use /antiraid unlock to manually unlock": {
-    "es": "Usa /antiraid unlock para desbloquear a mano",
-    "en": "Use /antiraid unlock to manually unlock",
-    "fr": "Utilise /antiraid unlock pour déverrouiller à la main",
-    "de": "Nutze /antiraid unlock zum manuellen Entsperren",
-    "pt": "Usa /antiraid unlock para desbloquear à mão",
-    "it": "Usa /antiraid unlock per sbloccare a mano",
-    "ja": "/antiraid unlock で手動解除",
+  "Use /security antiraid unlock to manually unlock": {
+    "es": "Usa /security antiraid unlock para desbloquear a mano",
+    "en": "Use /security antiraid unlock to manually unlock",
+    "fr": "Utilise /security antiraid unlock pour déverrouiller à la main",
+    "de": "Nutze /security antiraid unlock zum manuellen Entsperren",
+    "pt": "Usa /security antiraid unlock para desbloquear à mão",
+    "it": "Usa /security antiraid unlock per sbloccare a mano",
+    "ja": "/security antiraid unlock で手動解除",
     "ko": "/antiraid unlock로 수동 잠금 해제",
-    "zh": "使用 /antiraid unlock 手动解锁"
+    "zh": "使用 /security antiraid unlock 手动解锁"
   },
   "Use /giveaway reroll to pick new winners": {
     "es": "Usa /giveaway reroll para elegir ganadores nuevos",
@@ -9899,16 +9899,16 @@
     "ko": "[스트림 보기]({url})",
     "zh": "[观看直播]({url})"
   },
-  "`/achievements view [user]` — View your achievements\n`/achievements progress <name>` — View progress towards an achievement\n`/achievements toggle <on/off>` — Enable or disable the achievements system\n`/achievements channel [channel]` — Set the channel for achievement announcements": {
-    "es": "`/achievements view [user]` — Ver tus logros\n`/achievements progress <name>` — Ver el progreso de un logro\n`/achievements toggle <on/off>` — Activar o desactivar logros\n`/achievements channel [channel]` — Canal de anuncios de logros",
-    "en": "`/achievements view [user]` — View your achievements\n`/achievements progress <name>` — View progress towards an achievement\n`/achievements toggle <on/off>` — Enable or disable the achievements system\n`/achievements channel [channel]` — Set the channel for achievement announcements",
-    "fr": "`/achievements view [user]` — Voir tes succès\n`/achievements progress <name>` — Voir la progression d'un succès\n`/achievements toggle <on/off>` — Activer ou désactiver les succès\n`/achievements channel [channel]` — Salon des annonces de succès",
-    "de": "`/achievements view [user]` — Deine Erfolge anzeigen\n`/achievements progress <name>` — Fortschritt zu einem Erfolg\n`/achievements toggle <on/off>` — Erfolge ein- oder ausschalten\n`/achievements channel [channel]` — Kanal für Erfolg-Ankündigungen",
-    "pt": "`/achievements view [user]` — Ver as tuas conquistas\n`/achievements progress <name>` — Ver o progresso de uma conquista\n`/achievements toggle <on/off>` — Ligar ou desligar conquistas\n`/achievements channel [channel]` — Canal de anúncios de conquistas",
-    "it": "`/achievements view [user]` — Mostra i tuoi obiettivi\n`/achievements progress <name>` — Progressi verso un obiettivo\n`/achievements toggle <on/off>` — Attiva o disattiva gli obiettivi\n`/achievements channel [channel]` — Canale degli annunci",
-    "ja": "`/achievements view [user]` — 実績を表示\n`/achievements progress <name>` — 実績の進捗\n`/achievements toggle <on/off>` — 実績システムのオン/オフ\n`/achievements channel [channel]` — 実績告知チャンネル",
-    "ko": "`/achievements view [user]` — 업적 보기\n`/achievements progress <name>` — 업적 진행도\n`/achievements toggle <on/off>` — 업적 시스템 켜기/끄기\n`/achievements channel [channel]` — 업적 알림 채널",
-    "zh": "`/achievements view [user]` — 查看你的成就\n`/achievements progress <name>` — 查看成就进度\n`/achievements toggle <on/off>` — 开启或关闭成就\n`/achievements channel [channel]` — 设置成就公告频道"
+  "`!achievements view [user]` — View your achievements\n`!achievements progress <name>` — View progress towards an achievement\n`!achievements toggle <on/off>` — Enable or disable the achievements system\n`!achievements channel [channel]` — Set the channel for achievement announcements": {
+    "es": "`!achievements view [user]` — Ver tus logros\n`!achievements progress <name>` — Ver el progreso de un logro\n`!achievements toggle <on/off>` — Activar o desactivar logros\n`!achievements channel [channel]` — Canal de anuncios de logros",
+    "en": "`!achievements view [user]` — View your achievements\n`!achievements progress <name>` — View progress towards an achievement\n`!achievements toggle <on/off>` — Enable or disable the achievements system\n`!achievements channel [channel]` — Set the channel for achievement announcements",
+    "fr": "`!achievements view [user]` — Voir tes succès\n`!achievements progress <name>` — Voir la progression d'un succès\n`!achievements toggle <on/off>` — Activer ou désactiver les succès\n`!achievements channel [channel]` — Salon des annonces de succès",
+    "de": "`!achievements view [user]` — Deine Erfolge anzeigen\n`!achievements progress <name>` — Fortschritt zu einem Erfolg\n`!achievements toggle <on/off>` — Erfolge ein- oder ausschalten\n`!achievements channel [channel]` — Kanal für Erfolg-Ankündigungen",
+    "pt": "`!achievements view [user]` — Ver as tuas conquistas\n`!achievements progress <name>` — Ver o progresso de uma conquista\n`!achievements toggle <on/off>` — Ligar ou desligar conquistas\n`!achievements channel [channel]` — Canal de anúncios de conquistas",
+    "it": "`!achievements view [user]` — Mostra i tuoi obiettivi\n`!achievements progress <name>` — Progressi verso un obiettivo\n`!achievements toggle <on/off>` — Attiva o disattiva gli obiettivi\n`!achievements channel [channel]` — Canale degli annunci",
+    "ja": "`!achievements view [user]` — 実績を表示\n`!achievements progress <name>` — 実績の進捗\n`!achievements toggle <on/off>` — 実績システムのオン/オフ\n`!achievements channel [channel]` — 実績告知チャンネル",
+    "ko": "`!achievements view [user]` — 업적 보기\n`!achievements progress <name>` — 업적 진행도\n`!achievements toggle <on/off>` — 업적 시스템 켜기/끄기\n`!achievements channel [channel]` — 업적 알림 채널",
+    "zh": "`!achievements view [user]` — 查看你的成就\n`!achievements progress <name>` — 查看成就进度\n`!achievements toggle <on/off>` — 开启或关闭成就\n`!achievements channel [channel]` — 设置成就公告频道"
   },
   "`/casino blackjack <bet>` — Play blackjack\n`/casino slots <bet>` — Slot machine\n`/casino roulette <bet> <choice>` — Roulette\n`/casino horserace <bet> <horse>` — Horse racing\n`/casino poker <bet>` — Video poker": {
     "es": "`/casino blackjack <bet>` — Blackjack\n`/casino slots <bet>` — Tragaperras\n`/casino roulette <bet> <choice>` — Ruleta\n`/casino horserace <bet> <horse>` — Carrera de caballos\n`/casino poker <bet>` — Video póker",
@@ -10988,38 +10988,38 @@
     "ko": "• 패널: 모듈, Discord, 제재, 백업, 템플릿\n• 인증: `/verify` + 다중 계정 추적\n• **티켓**: 기록은 웹에 있으며 기록 채널이 필요 없습니다\n• 전역 관리(제작자): 모든 서버와 alt 사건\n• Premium: [dabot.davito.es/premium](https://dabot.davito.es/premium)",
     "zh": "• 面板：模块、Discord、处罚、备份、模板\n• 验证：`/verify` + 多账号追踪\n• **工单**：记录在网站上，不需要记录频道\n• 全局管理（创建者）：全部服务器和小号案件\n• Premium：[dabot.davito.es/premium](https://dabot.davito.es/premium)"
   },
-  "• Panel: {DASHBOARD_URL}\n• Prefijo: `{v1}`\n• Idioma: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`": {
-    "es": "• Panel: {DASHBOARD_URL}\n• Prefijo: `{v1}`\n• Idioma: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "en": "• Dashboard: {DASHBOARD_URL}\n• Prefix: `{v1}`\n• Language: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "fr": "• Panel : {DASHBOARD_URL}\n• Préfixe : `{v1}`\n• Langue : `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "de": "• Panel: {DASHBOARD_URL}\n• Präfix: `{v1}`\n• Sprache: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "pt": "• Painel: {DASHBOARD_URL}\n• Prefixo: `{v1}`\n• Idioma: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "it": "• Pannello: {DASHBOARD_URL}\n• Prefisso: `{v1}`\n• Lingua: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "ja": "• パネル: {DASHBOARD_URL}\n• 接頭辞: `{v1}`\n• 言語: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "ko": "• 패널: {DASHBOARD_URL}\n• 접두사: `{v1}`\n• 언어: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "zh": "• 面板：{DASHBOARD_URL}\n• 前缀：`{v1}`\n• 语言：`{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`"
+  "• Panel: {DASHBOARD_URL}\n• Prefijo: `{v1}`\n• Idioma: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`": {
+    "es": "• Panel: {DASHBOARD_URL}\n• Prefijo: `{v1}`\n• Idioma: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "en": "• Dashboard: {DASHBOARD_URL}\n• Prefix: `{v1}`\n• Language: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "fr": "• Panel : {DASHBOARD_URL}\n• Préfixe : `{v1}`\n• Langue : `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "de": "• Panel: {DASHBOARD_URL}\n• Präfix: `{v1}`\n• Sprache: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "pt": "• Painel: {DASHBOARD_URL}\n• Prefixo: `{v1}`\n• Idioma: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "it": "• Pannello: {DASHBOARD_URL}\n• Prefisso: `{v1}`\n• Lingua: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "ja": "• パネル: {DASHBOARD_URL}\n• 接頭辞: `{v1}`\n• 言語: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "ko": "• 패널: {DASHBOARD_URL}\n• 접두사: `{v1}`\n• 언어: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "zh": "• 面板：{DASHBOARD_URL}\n• 前缀：`{v1}`\n• 语言：`{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`"
   },
-  "• `/radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n• `/verification setup` — verificación por navegador\n• `/antiraid setup` · AutoMod en el panel": {
-    "es": "• `/radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n• `/verification setup` — verificación por navegador\n• `/antiraid setup` · AutoMod en el panel",
-    "en": "• `/radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n• `/recovered` — after a hijack timeout, once you changed your password\n• `/verification setup` — browser verification\n• `/antiraid setup` · AutoMod in the dashboard",
-    "fr": "• `/radar status` — comptes piratés (MrBeast / Nitro). Clic droit → **Hijack check**\n• `/recovered` — après un timeout de piratage, une fois le mot de passe changé\n• `/verification setup` — vérification navigateur\n• `/antiraid setup` · AutoMod dans le panel",
-    "de": "• `/radar status` — gehackte Konten (MrBeast / Nitro). Rechtsklick → **Hijack check**\n• `/recovered` — nach Hijack-Timeout, wenn das Passwort geändert ist\n• `/verification setup` — Browser-Verifizierung\n• `/antiraid setup` · AutoMod im Panel",
-    "pt": "• `/radar status` — contas comprometidas (MrBeast / Nitro). Clique direito → **Hijack check**\n• `/recovered` — após timeout de sequestro, quando já mudaste a palavra-passe\n• `/verification setup` — verificação no navegador\n• `/antiraid setup` · AutoMod no painel",
-    "it": "• `/radar status` — account compromessi (MrBeast / Nitro). Clic destro → **Hijack check**\n• `/recovered` — dopo un timeout hijack, quando hai cambiato la password\n• `/verification setup` — verifica nel browser\n• `/antiraid setup` · AutoMod nel pannello",
-    "ja": "• `/radar status` — 乗っ取られたアカウント（MrBeast / Nitro）。右クリック → **Hijack check**\n• `/recovered` — 乗っ取りタイムアウト後、パスワード変更済みなら\n• `/verification setup` — ブラウザ認証\n• `/antiraid setup` · パネルの AutoMod",
-    "ko": "• `/radar status` — 탈취된 계정(MrBeast / Nitro). 우클릭 → **Hijack check**\n• `/recovered` — 탈취 타임아웃 후 비밀번호를 바꿨다면\n• `/verification setup` — 브라우저 인증\n• `/antiraid setup` · 패널의 AutoMod",
-    "zh": "• `/radar status` — 被盗账号（MrBeast / Nitro）。右键 → **Hijack check**\n• `/recovered` — 劫持禁言后，若已改密码\n• `/verification setup` — 浏览器验证\n• `/antiraid setup` · 面板中的 AutoMod"
+  "• `/security radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n• `/verification setup` — verificación por navegador\n• `/security antiraid setup` · AutoMod en el panel": {
+    "es": "• `/security radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n• `/verification setup` — verificación por navegador\n• `/security antiraid setup` · AutoMod en el panel",
+    "en": "• `/security radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n• `/recovered` — after a hijack timeout, once you changed your password\n• `/verification setup` — browser verification\n• `/security antiraid setup` · AutoMod in the dashboard",
+    "fr": "• `/security radar status` — comptes piratés (MrBeast / Nitro). Clic droit → **Hijack check**\n• `/recovered` — après un timeout de piratage, une fois le mot de passe changé\n• `/verification setup` — vérification navigateur\n• `/security antiraid setup` · AutoMod dans le panel",
+    "de": "• `/security radar status` — gehackte Konten (MrBeast / Nitro). Rechtsklick → **Hijack check**\n• `/recovered` — nach Hijack-Timeout, wenn das Passwort geändert ist\n• `/verification setup` — Browser-Verifizierung\n• `/security antiraid setup` · AutoMod im Panel",
+    "pt": "• `/security radar status` — contas comprometidas (MrBeast / Nitro). Clique direito → **Hijack check**\n• `/recovered` — após timeout de sequestro, quando já mudaste a palavra-passe\n• `/verification setup` — verificação no navegador\n• `/security antiraid setup` · AutoMod no painel",
+    "it": "• `/security radar status` — account compromessi (MrBeast / Nitro). Clic destro → **Hijack check**\n• `/recovered` — dopo un timeout hijack, quando hai cambiato la password\n• `/verification setup` — verifica nel browser\n• `/security antiraid setup` · AutoMod nel pannello",
+    "ja": "• `/security radar status` — 乗っ取られたアカウント（MrBeast / Nitro）。右クリック → **Hijack check**\n• `/recovered` — 乗っ取りタイムアウト後、パスワード変更済みなら\n• `/verification setup` — ブラウザ認証\n• `/security antiraid setup` · パネルの AutoMod",
+    "ko": "• `/security radar status` — 탈취된 계정(MrBeast / Nitro). 우클릭 → **Hijack check**\n• `/recovered` — 탈취 타임아웃 후 비밀번호를 바꿨다면\n• `/verification setup` — 브라우저 인증\n• `/security antiraid setup` · 패널의 AutoMod",
+    "zh": "• `/security radar status` — 被盗账号（MrBeast / Nitro）。右键 → **Hijack check**\n• `/recovered` — 劫持禁言后，若已改密码\n• `/verification setup` — 浏览器验证\n• `/security antiraid setup` · 面板中的 AutoMod"
   },
-  "• `/radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n• `/recovered` — after a hijack timeout, once you changed your password\n• `/verification setup` — browser verification\n• `/antiraid setup` · AutoMod in the dashboard": {
-    "es": "• `/radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n• `/verification setup` — verificación por navegador\n• `/antiraid setup` · AutoMod en el panel",
-    "en": "• `/radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n• `/recovered` — after a hijack timeout, once you changed your password\n• `/verification setup` — browser verification\n• `/antiraid setup` · AutoMod in the dashboard",
-    "fr": "• `/radar status` — comptes piratés (MrBeast / Nitro). Clic droit → **Hijack check**\n• `/recovered` — après un timeout de piratage, une fois le mot de passe changé\n• `/verification setup` — vérification navigateur\n• `/antiraid setup` · AutoMod dans le panel",
-    "de": "• `/radar status` — gehackte Konten (MrBeast / Nitro). Rechtsklick → **Hijack check**\n• `/recovered` — nach Hijack-Timeout, wenn das Passwort geändert ist\n• `/verification setup` — Browser-Verifizierung\n• `/antiraid setup` · AutoMod im Panel",
-    "pt": "• `/radar status` — contas comprometidas (MrBeast / Nitro). Clique direito → **Hijack check**\n• `/recovered` — após timeout de sequestro, quando já mudaste a palavra-passe\n• `/verification setup` — verificação no navegador\n• `/antiraid setup` · AutoMod no painel",
-    "it": "• `/radar status` — account compromessi (MrBeast / Nitro). Clic destro → **Hijack check**\n• `/recovered` — dopo un timeout hijack, quando hai cambiato la password\n• `/verification setup` — verifica nel browser\n• `/antiraid setup` · AutoMod nel pannello",
-    "ja": "• `/radar status` — 乗っ取られたアカウント（MrBeast / Nitro）。右クリック → **Hijack check**\n• `/recovered` — 乗っ取りタイムアウト後、パスワード変更済みなら\n• `/verification setup` — ブラウザ認証\n• `/antiraid setup` · パネルの AutoMod",
-    "ko": "• `/radar status` — 탈취된 계정(MrBeast / Nitro). 우클릭 → **Hijack check**\n• `/recovered` — 탈취 타임아웃 후 비밀번호를 바꿨다면\n• `/verification setup` — 브라우저 인증\n• `/antiraid setup` · 패널의 AutoMod",
-    "zh": "• `/radar status` — 被盗账号（MrBeast / Nitro）。右键 → **Hijack check**\n• `/recovered` — 劫持禁言后，若已改密码\n• `/verification setup` — 浏览器验证\n• `/antiraid setup` · 面板中的 AutoMod"
+  "• `/security radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n• `/recovered` — after a hijack timeout, once you changed your password\n• `/verification setup` — browser verification\n• `/security antiraid setup` · AutoMod in the dashboard": {
+    "es": "• `/security radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n• `/verification setup` — verificación por navegador\n• `/security antiraid setup` · AutoMod en el panel",
+    "en": "• `/security radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n• `/recovered` — after a hijack timeout, once you changed your password\n• `/verification setup` — browser verification\n• `/security antiraid setup` · AutoMod in the dashboard",
+    "fr": "• `/security radar status` — comptes piratés (MrBeast / Nitro). Clic droit → **Hijack check**\n• `/recovered` — après un timeout de piratage, une fois le mot de passe changé\n• `/verification setup` — vérification navigateur\n• `/security antiraid setup` · AutoMod dans le panel",
+    "de": "• `/security radar status` — gehackte Konten (MrBeast / Nitro). Rechtsklick → **Hijack check**\n• `/recovered` — nach Hijack-Timeout, wenn das Passwort geändert ist\n• `/verification setup` — Browser-Verifizierung\n• `/security antiraid setup` · AutoMod im Panel",
+    "pt": "• `/security radar status` — contas comprometidas (MrBeast / Nitro). Clique direito → **Hijack check**\n• `/recovered` — após timeout de sequestro, quando já mudaste a palavra-passe\n• `/verification setup` — verificação no navegador\n• `/security antiraid setup` · AutoMod no painel",
+    "it": "• `/security radar status` — account compromessi (MrBeast / Nitro). Clic destro → **Hijack check**\n• `/recovered` — dopo un timeout hijack, quando hai cambiato la password\n• `/verification setup` — verifica nel browser\n• `/security antiraid setup` · AutoMod nel pannello",
+    "ja": "• `/security radar status` — 乗っ取られたアカウント（MrBeast / Nitro）。右クリック → **Hijack check**\n• `/recovered` — 乗っ取りタイムアウト後、パスワード変更済みなら\n• `/verification setup` — ブラウザ認証\n• `/security antiraid setup` · パネルの AutoMod",
+    "ko": "• `/security radar status` — 탈취된 계정(MrBeast / Nitro). 우클릭 → **Hijack check**\n• `/recovered` — 탈취 타임아웃 후 비밀번호를 바꿨다면\n• `/verification setup` — 브라우저 인증\n• `/security antiraid setup` · 패널의 AutoMod",
+    "zh": "• `/security radar status` — 被盗账号（MrBeast / Nitro）。右键 → **Hijack check**\n• `/recovered` — 劫持禁言后，若已改密码\n• `/verification setup` — 浏览器验证\n• `/security antiraid setup` · 面板中的 AutoMod"
   },
   "⏭️ Skipped.": {
     "es": "⏭️ Skipped.",
@@ -12979,16 +12979,16 @@
     "ko": "❌ 예기치 않은 오류가 발생했습니다: {e}",
     "zh": "❌ 发生意外错误：{e}"
   },
-  "❌ Anti-raid not configured. Use `/antiraid setup`.": {
-    "es": "❌ Anti-raid no configurado. Usa `/antiraid setup`.",
-    "en": "❌ Anti-raid not configured. Use `/antiraid setup`.",
-    "fr": "❌ Anti-raid non configuré. Utilise `/antiraid setup`.",
-    "de": "❌ Anti-Raid nicht konfiguriert. Nutze `/antiraid setup`.",
-    "pt": "❌ Anti-raid não configurado. Usa `/antiraid setup`.",
-    "it": "❌ Anti-raid non configurato. Usa `/antiraid setup`.",
-    "ja": "❌ アンチレイド未設定です。`/antiraid setup` を使ってください。",
-    "ko": "❌ 안티레이드가 설정되지 않았습니다. `/antiraid setup`을 사용하세요.",
-    "zh": "❌ 未配置防突袭。请使用 `/antiraid setup`。"
+  "❌ Anti-raid not configured. Use `/security antiraid setup`.": {
+    "es": "❌ Anti-raid no configurado. Usa `/security antiraid setup`.",
+    "en": "❌ Anti-raid not configured. Use `/security antiraid setup`.",
+    "fr": "❌ Anti-raid non configuré. Utilise `/security antiraid setup`.",
+    "de": "❌ Anti-Raid nicht konfiguriert. Nutze `/security antiraid setup`.",
+    "pt": "❌ Anti-raid não configurado. Usa `/security antiraid setup`.",
+    "it": "❌ Anti-raid non configurato. Usa `/security antiraid setup`.",
+    "ja": "❌ アンチレイド未設定です。`/security antiraid setup` を使ってください。",
+    "ko": "❌ 안티레이드가 설정되지 않았습니다. `/security antiraid setup`을 사용하세요.",
+    "zh": "❌ 未配置防突袭。请使用 `/security antiraid setup`。"
   },
   "❌ Attach a `.yaml` file.": {
     "es": "❌ Attach a `.yaml` file.",

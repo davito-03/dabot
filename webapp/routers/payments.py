@@ -3,6 +3,7 @@
 Movido desde dashboard_server.py. Lo que sigue en el núcleo se usa como core.NOMBRE
 (se resuelve en cada llamada, así que los monkeypatch de los tests siguen valiendo).
 """
+from starlette.concurrency import run_in_threadpool
 import datetime
 import hashlib
 import hmac
@@ -101,7 +102,7 @@ async def stripe_webhook(request: Request, db: sqlite3.Connection = Depends(core
     try:
         event = json.loads(payload)
         event_type = event.get("type")
-        if not _claim_webhook_event(db, "stripe", event.get("id")):
+        if not await run_in_threadpool(_claim_webhook_event, db, "stripe", event.get("id")):
             return {"status": "duplicate"}
         
         if event_type in ["checkout.session.completed", "invoice.payment_succeeded"]:
@@ -113,31 +114,31 @@ async def stripe_webhook(request: Request, db: sqlite3.Connection = Depends(core
             guild_id = metadata.get("discord_guild_id")
             subscription_id = session.get("subscription")
             if event_type == "invoice.payment_succeeded" and subscription_id and not (user_id or guild_id):
-                cursor = db.cursor()
-                cursor.execute(
+                cursor = await run_in_threadpool(db.cursor)
+                await run_in_threadpool(cursor.execute, 
                     "SELECT user_id, guild_id, plan FROM premium_subscriptions WHERE subscription_id = ?",
                     (str(subscription_id),),
                 )
-                subscription = cursor.fetchone()
+                subscription = await run_in_threadpool(cursor.fetchone)
                 if subscription:
                     user_id = subscription[0]
                     guild_id = subscription[1]
                     metadata["plan"] = subscription[2]
             
-            cursor = db.cursor()
+            cursor = await run_in_threadpool(db.cursor)
             plan = _stripe_plan(session, metadata)
             if user_id:
-                rec = premium_lib.grant_user_sync(db, int(user_id), plan)
+                rec = await run_in_threadpool(premium_lib.grant_user_sync, db, int(user_id), plan)
                 core.logger.info(f"💳 Stripe webhook: Premium {rec['plan']} for User {user_id}")
             if guild_id:
-                rec = premium_lib.grant_guild_sync(db, int(guild_id), plan)
+                rec = await run_in_threadpool(premium_lib.grant_guild_sync, db, int(guild_id), plan)
                 core.logger.info(f"💳 Stripe webhook: Premium {rec['plan']} for Server {guild_id}")
             if subscription_id and (user_id or guild_id):
-                cursor.execute(
+                await run_in_threadpool(cursor.execute, 
                     "INSERT INTO premium_subscriptions (subscription_id, user_id, guild_id, plan, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(subscription_id) DO UPDATE SET user_id = excluded.user_id, guild_id = excluded.guild_id, plan = excluded.plan",
                     (str(subscription_id), int(user_id) if user_id else None, int(guild_id) if guild_id else None, plan, datetime.datetime.now().isoformat()),
                 )
-                db.commit()
+                await run_in_threadpool(db.commit)
                 
         return {"status": "success"}
     except Exception as e:
@@ -154,7 +155,7 @@ async def sellix_webhook(request: Request, db: sqlite3.Connection = Depends(core
         data = json.loads(payload)
         event = str(data.get("event") or request.headers.get("x-sellix-event") or "").lower()
         event_id = data.get("id") or request.headers.get("x-sellix-event-id")
-        if not _claim_webhook_event(db, "sellix", event_id):
+        if not await run_in_threadpool(_claim_webhook_event, db, "sellix", event_id):
             return {"status": "duplicate"}
         
         if event in {"order.paid", "order:paid", "order_paid"}:
@@ -172,10 +173,10 @@ async def sellix_webhook(request: Request, db: sqlite3.Connection = Depends(core
             
             plan = custom_fields.get("plan") or "monthly"
             if user_id:
-                rec = premium_lib.grant_user_sync(db, int(user_id), plan)
+                rec = await run_in_threadpool(premium_lib.grant_user_sync, db, int(user_id), plan)
                 core.logger.info(f"🛍️ Sellix webhook: Premium {rec['plan']} for User {user_id}")
             if guild_id:
-                rec = premium_lib.grant_guild_sync(db, int(guild_id), plan)
+                rec = await run_in_threadpool(premium_lib.grant_guild_sync, db, int(guild_id), plan)
                 core.logger.info(f"🛍️ Sellix webhook: Premium {rec['plan']} for Server {guild_id}")
                 
         return {"status": "success"}
@@ -203,26 +204,26 @@ async def discord_entitlements_webhook(request: Request, db: sqlite3.Connection 
             user_id = entitlement.get("user_id")
             guild_id = entitlement.get("guild_id")
             
-            cursor = db.cursor()
+            cursor = await run_in_threadpool(db.cursor)
             now = datetime.datetime.now()
             expires = now + datetime.timedelta(days=32)
             
             if user_id:
                 user_id = int(user_id)
-                cursor.execute(
+                await run_in_threadpool(cursor.execute, 
                     "INSERT INTO premium_users (user_id, tier, activated_at, expires_at) VALUES (?, 'premium', ?, ?) ON CONFLICT(user_id) DO UPDATE SET expires_at = excluded.expires_at",
                     (user_id, now.isoformat(), expires.isoformat())
                 )
-                db.commit()
+                await run_in_threadpool(db.commit)
                 core.logger.info(f"👾 Discord native entitlement: Premium granted to User {user_id}")
                 
             if guild_id:
                 guild_id = int(guild_id)
-                cursor.execute(
+                await run_in_threadpool(cursor.execute, 
                     "INSERT INTO premium_guilds (guild_id, activated_at, expires_at) VALUES (?, ?, ?) ON CONFLICT(guild_id) DO UPDATE SET expires_at = excluded.expires_at",
                     (guild_id, now.isoformat(), expires.isoformat())
                 )
-                db.commit()
+                await run_in_threadpool(db.commit)
                 core.logger.info(f"👾 Discord native entitlement: Premium granted to Server {guild_id}")
                 
         return {"status": "success"}

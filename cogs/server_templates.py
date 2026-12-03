@@ -617,7 +617,7 @@ async def _post_starter_messages(guild, tpl, slots, bot, logger):
         ch = guild.get_channel(autorole_id)
         if ch:
             try:
-                from cogs.roles import build_autorole_view
+                from utils.roles_ui import build_autorole_view
                 extra = [r for r in guild.roles if not r.is_default() and not r.managed and r.name not in ("Admin", "Moderador", "Moderator", "Helper", "No verificado", "Unverified", "Verificado", "Verified", "Silenciado", "Muted", "Bot")]
                 extra = [r for r in extra if not r.permissions.administrator][:10]
                 if extra:

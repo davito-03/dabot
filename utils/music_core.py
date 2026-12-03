@@ -1,10 +1,12 @@
 """
 Core music engine for Dabot:
 - Multi-platform metadata extraction (YouTube, Spotify, Deezer, Apple Music, SoundCloud)
-- yt-dlp integration with YouTube cookies and quickjs JS runtime
+- yt-dlp integration with YouTube cookies
 - Background pre-fetching and caching for gapless playback
 - Autocomplete suggestions via YouTube Suggest API
 - Autoplay recommendations based on YouTube mix/radio
+
+El audio (bajar, decodificar, encadenar) está en ``utils/audio_pipeline.py``, que comparten los DJ.
 """
 
 import asyncio
@@ -16,17 +18,47 @@ import re
 import shutil
 import time
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, asdict
 from typing import Optional, List, Dict, Any, Tuple, Union
 
 import aiohttp
 
-from utils import music_reco
+from utils import audio_pipeline, music_reco
 
 logger = logging.getLogger("Dabot.MusicCore")
 
 CACHE_DIR = "/tmp/dabot_music_cache"
 os.makedirs(CACHE_DIR, exist_ok=True)
+
+# Pocos hilos: cada uno conserva su extractor de YouTube ya caliente.
+_INFO_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ytinfo")
+_audio_cache: Optional[audio_pipeline.AudioCache] = None
+_info_store: Optional[audio_pipeline.InfoStore] = None
+_info_tasks: Dict[str, "asyncio.Task[Dict[str, Any]]"] = {}
+# Si YouTube hace esperar más que esto antes de dar el audio, se busca la pista de estudio.
+SLOW_VIDEO = 8.0
+REMOTE_COMPONENTS = "ejs:github"
+
+
+def audio_cache() -> audio_pipeline.AudioCache:
+    """Canciones en disco. Se crea al usarla: la API web importa este módulo y no la necesita."""
+    global _audio_cache
+    if _audio_cache is None or str(_audio_cache.root) != CACHE_DIR:
+        _audio_cache = audio_pipeline.AudioCache(
+            CACHE_DIR, remote_components=REMOTE_COMPONENTS, cookie_file=lambda _source: get_cookie_file()
+        )
+    return _audio_cache
+
+
+def info_store() -> audio_pipeline.InfoStore:
+    """Fichas de YouTube ya extraídas."""
+    global _info_store
+    if _info_store is None:
+        _info_store = audio_pipeline.InfoStore(
+            os.path.join(CACHE_DIR, "info"), cookies=get_cookie_file, remote_components=REMOTE_COMPONENTS
+        )
+    return _info_store
 
 
 _COOKIE_WORK_COPY = "/tmp/cookies.txt"
@@ -117,6 +149,16 @@ class MusicTrack:
     skipped: bool = False
     # La eligió el recomendador, que ya comprobó que es una canción suelta.
     vetted: bool = False
+    # Salió de una búsqueda por texto: vale cualquier versión de estudio de la misma canción.
+    from_search: bool = False
+
+    @property
+    def label(self) -> str:
+        """«Artista — Canción», sin repetir el artista si ya está en el título."""
+        artist = re.sub(r"\s*-\s*Topic$", "", self.uploader or "", flags=re.I).strip()
+        if self.platform == "radio" or not artist or artist.casefold() in self.title.casefold():
+            return self.title
+        return f"{artist} — {self.title}"
 
     @property
     def duration_formatted(self) -> str:
@@ -628,6 +670,15 @@ MAX_COLLECTION = 150
 
 async def _flat_search_track(query: str, req_id: int, req_name: str) -> Optional["MusicTrack"]:
     """Primer resultado de YouTube para un texto, sin extraer formatos (rápido)."""
+    try:
+        rows = await _search_youtubei(query, limit=1)
+        if rows:
+            row = rows[0]
+            return _youtube_track(
+                row["id"], row["title"], row["duration"], row["uploader"], req_id, req_name, from_search=True
+            )
+    except Exception as e:
+        logger.debug(f"Búsqueda rápida no disponible para '{query}': {e}")
     cmd = build_ytdlp_cmd(["--dump-json", "--flat-playlist", f"ytsearch1:{query}"])
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -718,17 +769,203 @@ async def _tracks_from_link_songs(songs: List[Any], req_id: int, req_name: str) 
     return tracks
 
 
-_AUDIO_FORMAT = "bestaudio[acodec=opus][abr>=160]/bestaudio[acodec=opus]/bestaudio[ext=webm]/bestaudio[acodec=aac]/bestaudio[ext=m4a]/bestaudio/best"
+YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be"}
+_VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
 
-def _cached_audio_file(video_id: str) -> Optional[str]:
-    if not video_id or not _SAFE_ID.match(video_id):
+def youtube_video_id(url: str) -> Optional[str]:
+    """El vídeo de un enlace de YouTube suelto. ``None`` si es una playlist u otra cosa."""
+    try:
+        parsed = urllib.parse.urlsplit(url.strip())
+    except ValueError:
         return None
-    for ext in ["webm", "opus", "m4a", "mp3"]:
-        candidate = os.path.join(CACHE_DIR, f"{video_id}.{ext}")
-        if os.path.exists(candidate) and os.path.getsize(candidate) > 1024:
-            return candidate
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme not in ("http", "https") or host not in YOUTUBE_HOSTS:
+        return None
+    query = urllib.parse.parse_qs(parsed.query)
+    playlist = (query.get("list") or [""])[0]
+    if playlist and not playlist.startswith(("RD", "UL", "LL")):
+        return None
+    if host.endswith("youtu.be"):
+        found = parsed.path.strip("/").split("/")[0]
+    elif parsed.path.startswith(("/shorts/", "/live/", "/embed/")):
+        found = parsed.path.split("/")[2] if len(parsed.path.split("/")) > 2 else ""
+    else:
+        found = (query.get("v") or [""])[0]
+    return found if _VIDEO_ID.match(found or "") else None
+
+
+def start_info(video_id: str) -> "asyncio.Task[Dict[str, Any]]":
+    """Pide la ficha en segundo plano. Si ya se está pidiendo, es la misma petición."""
+    task = _info_tasks.get(video_id)
+    if task is None or task.done():
+        loop = asyncio.get_running_loop()
+        task = asyncio.ensure_future(loop.run_in_executor(_INFO_EXECUTOR, info_store().fetch, video_id))
+        task.add_done_callback(lambda done: (done.cancelled() or done.exception(), _info_tasks.pop(video_id, None)))
+        _info_tasks[video_id] = task
+    return task
+
+
+def youtube_error(exc: BaseException) -> str:
+    """El error de YouTube, dicho para una persona."""
+    text = str(exc).strip() or type(exc).__name__
+    lowered = text.lower()
+    if audio_pipeline.needs_login(text):
+        refresh_cookie_file()
+        logger.critical("YouTube rechaza las cookies. Hay que renovar cookies.txt")
+        return "YouTube pide iniciar sesión (hay que renovar las cookies del bot)"
+    if "confirm your age" in lowered or ("age" in lowered and "restrict" in lowered):
+        return "el vídeo tiene restricción de edad"
+    if "private" in lowered:
+        return "el vídeo es privado"
+    if "unavailable" in lowered or "not available" in lowered or "removed" in lowered:
+        return "el vídeo no está disponible"
+    if "copyright" in lowered or "blocked" in lowered:
+        return "el vídeo está bloqueado"
+    if isinstance(exc, asyncio.TimeoutError):
+        return "YouTube tardó demasiado"
+    text = re.sub(r"^ERROR:\s*(\[[^\]]+\]\s*)?([\w-]{11}:\s*)?", "", text)
+    return text if len(text) <= 160 else text[:157] + "..."
+
+
+async def prepare_track(track: MusicTrack, timeout: float = 25.0) -> Optional[str]:
+    """Deja la pista lista para sonar. Devuelve el motivo si no se puede reproducir."""
+    if track.platform == "radio" or audio_cache().stored(track.id) is not None:
+        return None
+    page = track.webpage_url or ""
+    if not _VIDEO_ID.match(track.id or "") or not (page == "" or youtube_video_id(page)):
+        return None  # otra web: se encarga yt-dlp al bajarla
+    if info_store().get(track.id) is not None:
+        return None
+    try:
+        info = await asyncio.wait_for(asyncio.shield(start_info(track.id)), timeout=timeout)
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        reason = youtube_error(exc)
+        if audio_pipeline.is_permanent(str(exc)) or audio_pipeline.needs_login(str(exc)):
+            return reason
+        logger.info(f"No pude adelantar la ficha de {track.title}: {reason}")
+        return None  # puede ser pasajero: se intentará por el camino largo
+    if not track.duration:
+        track.duration = int(info.get("duration") or 0)
+    if track.from_search and audio_pipeline.announced_wait(info) > SLOW_VIDEO:
+        await _swap_for_studio(track, audio_pipeline.announced_wait(info))
     return None
+
+
+async def _swap_for_studio(track: MusicTrack, wait: float) -> None:
+    """Con algunos vídeos YouTube no da el audio hasta pasados 10 o 20 segundos (el anuncio).
+
+    Si la canción salió de una búsqueda, se usa su pista de estudio, que suele tardar dos.
+    """
+    clip = bool(_OFFICIAL_RE.search(track.title))
+    title, _, artist = suggestion_label(track.title, track.uploader or "").partition(" - ")
+    try:
+        found = await asyncio.wait_for(
+            music_reco.get_engine().find_song(title, artist or track.uploader or "", None if clip else track.duration), timeout=6
+        )
+    except Exception:
+        return
+    if found is None or found.video_id == track.id:
+        return
+    # Un videoclip puede durar más que la canción (presentación, créditos). Lo demás, no.
+    if not clip and track.duration and found.duration and abs(track.duration - found.duration) > 25:
+        return
+    try:
+        info = await asyncio.wait_for(asyncio.shield(start_info(found.video_id)), timeout=20)
+    except Exception:
+        return
+    if audio_pipeline.announced_wait(info) > wait - 4:
+        return
+    logger.info(f"{track.title} haría esperar {wait:.0f} s; uso la pista de estudio {found.video_id}")
+    track.id = found.video_id
+    track.url = track.webpage_url = found.url
+    track.duration = int(found.duration or info.get("duration") or track.duration or 0)
+
+
+def open_source(
+    track: MusicTrack, *, offset: float = 0.0, filter_name: Optional[str] = None, volume: float = 1.0
+) -> audio_pipeline.PcmSource:
+    """Abre la pista para sonar: del disco, según baja, en streaming o la emisora en directo."""
+    if track.platform == "radio":
+        return audio_pipeline.RadioSource(
+            track.url, audio_filter=audio_pipeline.filter_graph(filter_name), volume=volume
+        )
+    return audio_pipeline.open_track(
+        cache=audio_cache(),
+        video_id=track.id,
+        url=track.webpage_url or f"https://www.youtube.com/watch?v={track.id}",
+        label=track.label,
+        duration=track.duration,
+        offset=offset,
+        filter_name=filter_name,
+        volume=volume,
+        remote_components=REMOTE_COMPONENTS,
+        info_file=info_store().get(track.id),
+        cookie_file=lambda _source: get_cookie_file(),
+    )
+
+
+async def warm_up() -> None:
+    """Deja caliente el extractor de YouTube para que la primera canción no pague el arranque."""
+    started = time.monotonic()
+    try:
+        await asyncio.wait_for(asyncio.shield(start_info("jNQXAC9IVRw")), timeout=40)
+        logger.info(f"Extractor de YouTube listo ({time.monotonic() - started:.1f} s)")
+    except Exception as exc:
+        logger.warning(f"El extractor de YouTube no respondió al arrancar: {youtube_error(exc)}")
+
+
+async def _search_youtubei(query: str, limit: int = 1) -> List[Dict[str, Any]]:
+    """La búsqueda de YouTube, pedida directamente: décimas en vez de dos segundos."""
+    payload = {
+        "context": {"client": {"clientName": "WEB", "clientVersion": "2.20251001.00.00", "hl": "es", "gl": "ES"}},
+        "query": query,
+        "params": "EgIQAQ==",  # solo vídeos
+    }
+    timeout = aiohttp.ClientTimeout(total=4)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with session.post("https://www.youtube.com/youtubei/v1/search?prettyPrint=false", json=payload) as resp:
+            if resp.status != 200:
+                return []
+            data = await resp.json(content_type=None)
+    renderers: List[dict] = []
+    _collect_video_renderers(data, renderers)
+    rows: List[Dict[str, Any]] = []
+    for renderer in renderers:
+        vid = renderer.get("videoId")
+        title = _renderer_text(renderer.get("title"))
+        if not isinstance(vid, str) or not _VIDEO_ID.match(vid) or not title:
+            continue
+        rows.append({
+            "id": vid,
+            "title": title,
+            "uploader": _renderer_text(renderer.get("ownerText")) or "YouTube",
+            "duration": parse_time_str(_renderer_text(renderer.get("lengthText"))) or 0,
+        })
+        if len(rows) >= limit:
+            break
+    return rows
+
+
+def _youtube_track(
+    vid: str, title: str, duration: int, uploader: str, req_id: int, req_name: str, thumbnail: str = "", from_search: bool = False
+) -> MusicTrack:
+    page = f"https://www.youtube.com/watch?v={vid}"
+    return MusicTrack(
+        id=vid,
+        title=title or "Canción desconocida",
+        url=page,
+        webpage_url=page,
+        duration=int(duration or 0),
+        thumbnail=thumbnail or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+        uploader=uploader or "YouTube",
+        requester_id=req_id,
+        requester_name=req_name,
+        platform="youtube",
+        from_search=from_search,
+    )
 
 
 async def extract_track_info(query: str, requester: Any, *, predownload: bool = False) -> Tuple[List[MusicTrack], Optional[str]]:
@@ -736,9 +973,8 @@ async def extract_track_info(query: str, requester: Any, *, predownload: bool = 
     Given a query or URL, extract one or more MusicTrack objects.
     Returns (tracks, error_message).
 
-    Con ``predownload`` (no suena nada y la canción va a empezar ya) el mismo proceso de
-    yt-dlp que busca la canción baja también el audio: un arranque de proceso y una
-    extracción menos antes de que empiece a sonar.
+    Con ``predownload`` (no suena nada y la canción va a empezar ya) se adelanta también la ficha
+    completa, para no esperarla después.
     """
     req_id = getattr(requester, "id", 0)
     req_name = getattr(requester, "display_name", str(requester))
@@ -778,32 +1014,47 @@ async def extract_track_info(query: str, requester: Any, *, predownload: bool = 
     is_url = query.startswith("http://") or query.startswith("https://")
     if is_url and not await music_reco.is_public_http_url(query):
         return [], "Ese enlace no es válido."
-    search_target = query if is_url else f"ytsearch1:{query}"
 
-    # Extract JSON info via yt-dlp subprocess
-    is_playlist = is_url and ("playlist" in query.lower() or "list=" in query.lower())
-    predownload = predownload and not is_playlist
-    if predownload:
-        cmd = build_ytdlp_cmd([
-            "--dump-json",
-            "--no-simulate",
-            "-f", _AUDIO_FORMAT,
-            "-o", os.path.join(CACHE_DIR, "%(id)s.%(ext)s"),
-            "--max-filesize", "200M",
-            "--match-filter", "!is_live",
-            "--no-playlist",
-            "--no-progress",
-            "--default-search", "ytsearch",
-            search_target
-        ])
+    # Caminos rápidos: un vídeo suelto de YouTube y las búsquedas por texto.
+    if is_url:
+        video_id = youtube_video_id(query)
+        if video_id:
+            try:
+                info = await asyncio.wait_for(asyncio.shield(start_info(video_id)), timeout=30.0)
+                return [_youtube_track(
+                    video_id, info.get("title") or "", info.get("duration") or 0,
+                    info.get("artist") or info.get("uploader") or info.get("channel") or "", req_id, req_name,
+                    info.get("thumbnail") or "",
+                )], None
+            except Exception as exc:
+                reason = youtube_error(exc)
+                if audio_pipeline.is_permanent(str(exc)) or audio_pipeline.needs_login(str(exc)):
+                    return [], f"No se puede reproducir: {reason}."
+                logger.info(f"La ficha rápida de {video_id} falló ({reason}); pruebo con yt-dlp")
     else:
-        cmd = build_ytdlp_cmd([
-            "--dump-json",
-            "--skip-download",
-            *(["--flat-playlist", "--playlist-end", str(MAX_COLLECTION)] if is_playlist else ["--no-playlist"]),
-            "--default-search", "ytsearch",
-            search_target
-        ])
+        try:
+            rows = await _search_youtubei(query, limit=1)
+        except Exception as exc:
+            rows = []
+            logger.info(f"Búsqueda rápida no disponible ({exc or type(exc).__name__}); uso yt-dlp")
+        if rows:
+            row = rows[0]
+            if predownload:
+                start_info(row["id"])
+            return [_youtube_track(
+                row["id"], row["title"], row["duration"], row["uploader"], req_id, req_name, from_search=True
+            )], None
+
+    # El camino de siempre: yt-dlp (playlists, otras webs y lo que falle por los rápidos).
+    search_target = query if is_url else f"ytsearch1:{query}"
+    is_playlist = is_url and ("playlist" in query.lower() or "list=" in query.lower())
+    cmd = build_ytdlp_cmd([
+        "--dump-json",
+        "--skip-download",
+        *(["--flat-playlist", "--playlist-end", str(MAX_COLLECTION)] if is_playlist else ["--no-playlist"]),
+        "--default-search", "ytsearch",
+        search_target
+    ])
 
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -811,23 +1062,19 @@ async def extract_track_info(query: str, requester: Any, *, predownload: bool = 
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE
         )
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=75.0 if predownload else 35.0)
+        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=35.0)
     except asyncio.TimeoutError:
-        return [], "La búsqueda tardó demasiado tiempo en responder (Timeout)."
+        proc.kill()
+        return [], "La búsqueda tardó demasiado tiempo en responder."
     except Exception as e:
         return [], f"Error al ejecutar yt-dlp: {e}"
-
-    if proc.returncode != 0 and not stdout and predownload:
-        # Con «--match-filter !is_live» un directo no devuelve nada: se repite solo la búsqueda.
-        return await extract_track_info(query, requester)
 
     if proc.returncode != 0 and not stdout:
         err_msg = stderr.decode("utf-8", errors="ignore").strip()
         logger.warning(f"yt-dlp extract failed: {err_msg}")
-        if "Sign in to confirm" in err_msg:
-            refresh_cookie_file()
-        if "--impersonate" in cmd:
-            cmd_fallback = [c for i, c in enumerate(cmd) if c != "chrome" and c != "--impersonate"]
+        reason = youtube_error(RuntimeError(err_msg))
+        if "--impersonate" in cmd and not audio_pipeline.is_permanent(err_msg):
+            cmd_fallback = [c for c in cmd if c not in ("chrome", "--impersonate")]
             try:
                 proc = await asyncio.create_subprocess_exec(
                     *cmd_fallback,
@@ -838,7 +1085,7 @@ async def extract_track_info(query: str, requester: Any, *, predownload: bool = 
             except Exception:
                 pass
         if proc.returncode != 0 and not stdout:
-            return [], "No se encontraron resultados o el video está restringido."
+            return [], f"No se encontraron resultados: {reason}."
 
     tracks: List[MusicTrack] = []
     lines = stdout.decode("utf-8", errors="ignore").strip().splitlines()
@@ -848,7 +1095,7 @@ async def extract_track_info(query: str, requester: Any, *, predownload: bool = 
             continue
         try:
             info = json.loads(line)
-            _save_track_info(info, line)
+            info_store().put(info)
             # If it's a playlist entry, resolve fields
             vid_id = info.get("id") or info.get("url") or ""
             webpage = info.get("webpage_url") or (f"https://www.youtube.com/watch?v={vid_id}" if vid_id else "")
@@ -874,11 +1121,6 @@ async def extract_track_info(query: str, requester: Any, *, predownload: bool = 
                 requester_name=req_name,
                 platform="youtube",
             )
-            if predownload:
-                ready = _cached_audio_file(vid_id)
-                if ready:
-                    track.file_path = ready
-                    track.is_downloaded = True
             tracks.append(track)
         except Exception as e:
             logger.warning(f"Error parsing yt-dlp JSON line: {e}")
@@ -889,164 +1131,42 @@ async def extract_track_info(query: str, requester: Any, *, predownload: bool = 
     return tracks, None
 
 
-_INFO_MAX_AGE = 3 * 3600  # las URL de audio de YouTube caducan a las pocas horas
-_SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{6,32}$")
-
-
-def _info_path(video_id: str) -> Optional[str]:
-    if not video_id or not _SAFE_ID.match(video_id):
-        return None
-    return os.path.join(CACHE_DIR, f"{video_id}.info.json")
-
-
-def _save_track_info(info: dict, raw_line: str) -> None:
-    """Guarda la ficha completa de yt-dlp para que la descarga no repita la extracción.
-
-    Buscar y luego descargar eran dos extracciones seguidas contra YouTube. Con la
-    ficha guardada la descarga empieza directamente.
-    """
-    if not isinstance(info, dict) or not info.get("formats") or info.get("is_live"):
-        return
-    path = _info_path(str(info.get("id") or ""))
-    if not path:
-        return
-    try:
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            fh.write(raw_line)
-        os.replace(tmp, path)
-    except OSError as e:
-        logger.debug(f"Could not save track info: {e}")
-
-
-def _fresh_info_file(video_id: str) -> Optional[str]:
-    path = _info_path(video_id)
-    if not path or not os.path.exists(path):
-        return None
-    try:
-        if time.time() - os.path.getmtime(path) > _INFO_MAX_AGE:
-            os.remove(path)
-            return None
-    except OSError:
-        return None
-    return path
-
-
-_download_tasks: Dict[str, "asyncio.Task[Optional[str]]"] = {}
-
-
 async def download_track_file(track: MusicTrack) -> Optional[str]:
-    """Baja el audio de la pista (una sola descarga por canción aunque la pidan dos a la vez)."""
-    key = track.id or track.webpage_url
-    if track.platform == "radio" or not key:
-        return await _download_track_file(track)
-    task = _download_tasks.get(key)
-    if task is None or task.done():
-        task = asyncio.ensure_future(_download_track_file(track))
-        task.add_done_callback(lambda done: done.cancelled() or done.exception())
-        _download_tasks[key] = task
-    try:
-        path = await asyncio.shield(task)
-    finally:
-        if task.done() and _download_tasks.get(key) is task:
-            _download_tasks.pop(key, None)
-    if path and not track.file_path:
-        track.file_path = path
-        track.is_downloaded = True
-    return path
+    """Baja el audio de la pista al disco y devuelve dónde está (``None`` si no se pudo).
 
-
-async def _download_track_file(track: MusicTrack) -> Optional[str]:
-    """
-    Download the audio stream of a track to local CACHE_DIR.
-    Returns the absolute path to the downloaded file.
+    Una sola descarga por canción, aunque la pidan dos a la vez o ya esté sonando según baja.
     """
     if track.platform == "radio":
         track.is_downloaded = True
         track.file_path = track.url
         return track.url
-
     if track.file_path and os.path.exists(track.file_path):
         track.is_downloaded = True
         return track.file_path
-
-    out_template = os.path.join(CACHE_DIR, f"{track.id}.%(ext)s")
-    # Check if already cached from a previous play
-    for ext in ["webm", "opus", "m4a", "mp3"]:
-        existing = os.path.join(CACHE_DIR, f"{track.id}.{ext}")
-        if os.path.exists(existing) and os.path.getsize(existing) > 1024:
-            track.file_path = existing
-            track.is_downloaded = True
-            return existing
-
-    track.is_downloading = True
-    base_args = [
-        "-f", _AUDIO_FORMAT,
-        "-o", out_template,
-        "--audio-quality", "0",
-        "--buffer-size", "64k",
-        "--no-playlist",
-        "--quiet",
-        "--no-warnings",
-    ]
-    page_url = track.webpage_url or f"https://www.youtube.com/watch?v={track.id}"
-    cmd = build_ytdlp_cmd(base_args + [page_url])
-    info_file = _fresh_info_file(track.id)
-
-    try:
-        proc = None
-        stderr = b""
-        if info_file:
-            # Camino rápido: la ficha ya extraída. Si falla (URL caducada) se sigue por el normal.
-            proc = await asyncio.create_subprocess_exec(
-                *build_ytdlp_cmd(base_args + ["--load-info-json", info_file]),
-                stdout=asyncio.subprocess.DEVNULL,
-                stderr=asyncio.subprocess.PIPE
-            )
-            _, stderr = await asyncio.wait_for(proc.communicate(), timeout=90.0)
-            try:
-                os.remove(info_file)
-            except OSError:
-                pass
-        if proc is None or proc.returncode != 0:
-            proc = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.DEVNULL,
-                stderr=asyncio.subprocess.PIPE
-            )
-            _, stderr = await asyncio.wait_for(proc.communicate(), timeout=90.0)
-        track.is_downloading = False
-
-        if proc.returncode != 0 and "--impersonate" in cmd:
-            cmd_fallback = [c for i, c in enumerate(cmd) if c != "chrome" and c != "--impersonate"]
-            try:
-                proc = await asyncio.create_subprocess_exec(
-                    *cmd_fallback,
-                    stdout=asyncio.subprocess.DEVNULL,
-                    stderr=asyncio.subprocess.PIPE
-                )
-                _, stderr = await asyncio.wait_for(proc.communicate(), timeout=90.0)
-            except Exception:
-                pass
-
-        if proc.returncode != 0 and b"Sign in to confirm" in (stderr or b""):
-            # La copia de trabajo de las cookies se estropeó: la próxima parte del original.
-            refresh_cookie_file()
-
-        if proc.returncode == 0:
-            for ext in ["webm", "opus", "m4a", "mp3"]:
-                candidate = os.path.join(CACHE_DIR, f"{track.id}.{ext}")
-                if os.path.exists(candidate) and os.path.getsize(candidate) > 1024:
-                    track.file_path = candidate
-                    track.is_downloaded = True
-                    return candidate
-        else:
-            logger.warning(f"yt-dlp download returned {proc.returncode}: {stderr.decode('utf-8', errors='ignore')}")
-    except Exception as e:
-        track.is_downloading = False
-        logger.error(f"Error downloading audio for track {track.id}: {e}")
-
-    return None
+    cache = audio_cache()
+    path = cache.stored(track.id)
+    if path is None:
+        if not track.duration or track.duration > audio_pipeline.MAX_CACHED_SECONDS:
+            return None  # un directo o algo larguísimo: se oye en streaming
+        track.is_downloading = True
+        try:
+            if await prepare_track(track) is not None:
+                return None
+            page = track.webpage_url or f"https://www.youtube.com/watch?v={track.id}"
+            cache.remember(track.id, page, None, track.label, info_file=info_store().get(track.id))
+            # Se espera preguntando, no en un hilo: si cancelan (un salto), no queda nada ocupado.
+            deadline = time.monotonic() + 120.0
+            while cache.pending(track.id) and time.monotonic() < deadline:
+                await asyncio.sleep(0.1)
+            path = cache.stored(track.id)
+        finally:
+            track.is_downloading = False
+    if path is None:
+        logger.warning(f"No pude bajar {track.title}: {cache.failure(track.id) or 'sin detalle'}")
+        return None
+    track.file_path = str(path)
+    track.is_downloaded = True
+    return track.file_path
 
 
 def is_valid_music_track(
@@ -1313,14 +1433,29 @@ async def _legacy_autoplay_candidates(
     return candidates
 
 
-def clean_old_cache(max_age_hours: int = 12):
-    """Remove cache files older than max_age_hours to prevent disk buildup."""
-    now = time.time()
-    cutoff = now - (max_age_hours * 3600)
+# Tope de disco para canciones guardadas: pasado esto se borran las más antiguas.
+CACHE_MAX_BYTES = 1500 * 1024 * 1024
+
+
+def clean_old_cache(max_age_hours: int = 12, max_bytes: int = CACHE_MAX_BYTES):
+    """Remove cache files older than max_age_hours (and the oldest ones over max_bytes)."""
+    cutoff = time.time() - (max_age_hours * 3600)
+    files = []
     try:
         for f in os.listdir(CACHE_DIR):
             fpath = os.path.join(CACHE_DIR, f)
-            if os.path.isfile(fpath) and os.path.getmtime(fpath) < cutoff:
+            if not os.path.isfile(fpath):
+                continue
+            stat = os.stat(fpath)
+            if stat.st_mtime < cutoff:
                 os.remove(fpath)
+            else:
+                files.append((stat.st_mtime, stat.st_size, fpath))
+        total = sum(size for _, size, _ in files)
+        for _, size, fpath in sorted(files):
+            if total <= max_bytes:
+                break
+            os.remove(fpath)
+            total -= size
     except Exception as e:
         logger.debug(f"Error cleaning music cache: {e}")

@@ -161,6 +161,14 @@ async def update_economy_settings(guild_id: int, payload: dict = Body(...), user
                      work_max = excluded.work_max""",
                 (guild_id, cfg.currency_name, cfg.daily_reward, cfg.work_min, cfg.work_max)
             )
+            if "enabled" in updates:
+                row = db.execute("SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,)).fetchone()
+                if row and row[0]:
+                    import json as _json
+                    gc = _json.loads(row[0])
+                    if isinstance(gc, dict):
+                        gc.setdefault("economy", {})["enabled"] = bool(cfg.enabled)
+                        db.execute("UPDATE guild_configs SET config_json = ? WHERE guild_id = ?", (_json.dumps(gc), guild_id))
             db.commit()
         except Exception:
             pass
@@ -719,12 +727,16 @@ async def get_economy_missions(guild_id: int, user=Depends(core.get_current_user
 async def get_guild_lottery(guild_id: int, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     gid = int(guild_id)
     await core.require_guild_member(user, gid)
-    cur = db.cursor()
-    cur.execute("SELECT pot, last_draw FROM lottery WHERE guild_id = ?", (str(gid),))
-    row = cur.fetchone()
+
+    def _read_lottery():
+        cur = db.cursor()
+        cur.execute("SELECT pot, last_draw FROM lottery WHERE guild_id = ?", (str(gid),))
+        row = cur.fetchone()
+        cur.execute("SELECT inventory, wallet FROM economy WHERE guild_id = ? AND user_id = ?", (str(gid), str(user["user_id"])))
+        return row, cur.fetchone()
+
+    row, erow = await run_in_threadpool(_read_lottery)
     pot = row["pot"] if row else 0
-    cur.execute("SELECT inventory, wallet FROM economy WHERE guild_id = ? AND user_id = ?", (str(gid), str(user["user_id"])))
-    erow = cur.fetchone()
     user_tickets = 0
     balance = 0
     if erow:
@@ -787,36 +799,33 @@ async def buy_guild_lottery_tickets(guild_id: int, req: LotteryBuyRequest, user 
 
 @router.get("/api/guilds/{guild_id}/shop")
 async def api_get_guild_shop(guild_id: int, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
-    cursor = db.cursor()
-    cursor.execute("""
-        SELECT item_name, price, description
-        FROM guild_shop
-        WHERE guild_id = ?
-        ORDER BY price ASC
-    """, (guild_id,))
-    rows = cursor.fetchall()
+    def _read_shop():
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT item_name, price, description
+            FROM guild_shop
+            WHERE guild_id = ?
+            ORDER BY price ASC
+        """, (guild_id,))
+        rows = cursor.fetchall()
+        if rows:
+            return rows, True
+        try:
+            cursor.execute("SELECT item_name, price, description FROM shop ORDER BY price ASC LIMIT 10")
+            return cursor.fetchall(), False
+        except Exception:
+            return [], False
+
+    rows, is_custom = await run_in_threadpool(_read_shop)
 
     items = []
     for r in rows:
         items.append({
             "name": r[0],
             "price": r[1],
-            "description": r[2] or "Sin descripción.",
-            "is_custom": True,
+            "description": r[2] or ("Sin descripción." if is_custom else "Artículo estándar del sistema."),
+            "is_custom": is_custom,
         })
-
-    if not items:
-        try:
-            cursor.execute("SELECT item_name, price, description FROM shop ORDER BY price ASC LIMIT 10")
-            for r in cursor.fetchall():
-                items.append({
-                    "name": r[0],
-                    "price": r[1],
-                    "description": r[2] or "Artículo estándar del sistema.",
-                    "is_custom": False,
-                })
-        except Exception:
-            pass
 
     return {"status": "ok", "guild_id": str(guild_id), "shop": items, "total": len(items)}
 
@@ -833,17 +842,18 @@ async def api_add_shop_item(guild_id: int, payload: ShopItemModel, user = Depend
     if payload.price <= 0:
         raise HTTPException(status_code=400, detail="El precio debe ser un número positivo.")
 
-    cursor = db.cursor()
-    cursor.execute("""
-        INSERT INTO guild_shop (guild_id, item_name, price, description)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(guild_id, item_name) DO UPDATE SET
-            price = excluded.price,
-            description = excluded.description
-    """, (guild_id, name, payload.price, payload.description or ""))
-    db.commit()
+    def _save_shop_item():
+        db.execute("""
+            INSERT INTO guild_shop (guild_id, item_name, price, description)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(guild_id, item_name) DO UPDATE SET
+                price = excluded.price,
+                description = excluded.description
+        """, (guild_id, name, payload.price, payload.description or ""))
+        db.commit()
+        core.log_web_audit(db, guild_id, "shop_item_upsert", user["user_id"], f"Artículo '{name}' añadido/modificado por {payload.price} langostitas")
 
-    core.log_web_audit(db, guild_id, "shop_item_upsert", user["user_id"], f"Artículo '{name}' añadido/modificado por {payload.price} langostitas")
+    await run_in_threadpool(_save_shop_item)
     return {"status": "success", "message": f"Artículo '{name}' guardado correctamente en la tienda."}
 
 
@@ -853,13 +863,17 @@ async def api_delete_shop_item(guild_id: int, item_name: str, user = Depends(cor
     if not perm_data["is_admin"] and "manage_economy" not in perm_data["permissions"]:
         raise HTTPException(status_code=403, detail="No tienes permisos para gestionar la tienda del servidor.")
 
-    cursor = db.cursor()
-    cursor.execute("DELETE FROM guild_shop WHERE guild_id = ? AND item_name = ?", (guild_id, item_name))
-    deleted = cursor.rowcount
-    db.commit()
+    def _delete_shop_item():
+        cursor = db.execute("DELETE FROM guild_shop WHERE guild_id = ? AND item_name = ?", (guild_id, item_name))
+        deleted = cursor.rowcount
+        db.commit()
+        if deleted:
+            core.log_web_audit(db, guild_id, "shop_item_delete", user["user_id"], f"Artículo '{item_name}' eliminado de la tienda")
+        return deleted
+
+    deleted = await run_in_threadpool(_delete_shop_item)
 
     if deleted == 0:
         raise HTTPException(status_code=404, detail="Artículo no encontrado en la tienda de este servidor.")
 
-    core.log_web_audit(db, guild_id, "shop_item_delete", user["user_id"], f"Artículo '{item_name}' eliminado de la tienda")
     return {"status": "success", "message": f"Artículo '{item_name}' eliminado correctamente."}

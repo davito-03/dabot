@@ -4,6 +4,7 @@ from discord import app_commands
 import logging
 import traceback
 import datetime
+from utils.slash_roots import PermissionGroup, attach_security_subgroup, detach_subgroup
 
 log = logging.getLogger("Dabot.NativeMod")
 
@@ -23,7 +24,17 @@ class DiscordAutoMod(commands.Cog):
             log.warning(f"Failed to get log channel for guild {guild.id}: {e}")
         return None
 
-    nativemod = app_commands.Group(name="nativemod", description="Gestiona el AutoMod nativo de Discord")
+    nativemod = PermissionGroup(
+        name="nativemod",
+        description="Gestiona el AutoMod nativo de Discord",
+        required_perms={"manage_guild": True},
+    )
+
+    async def cog_load(self):
+        attach_security_subgroup(self.bot, self, self.nativemod)
+
+    async def cog_unload(self):
+        detach_subgroup(self.bot, "security", "nativemod")
 
     async def rule_autocomplete(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
         try:

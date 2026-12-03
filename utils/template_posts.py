@@ -119,7 +119,7 @@ def commands_payload(tpl: dict, lang: str, slots: dict) -> dict:
             },
             {
                 "name": "🎮  Games" if is_en else "🎮  Juegos",
-                "value": "`/game rps` — rock paper lizard Spock\n`/minigame battle` · wordle · hangman",
+                "value": "`/game rps` — rock paper lizard Spock\n`/game battle` · wordle · hangman",
                 "inline": True,
             },
             {

@@ -3,6 +3,7 @@
 Movido desde dashboard_server.py. Lo que sigue en el núcleo se usa como core.NOMBRE
 (se resuelve en cada llamada, así que los monkeypatch de los tests siguen valiendo).
 """
+from starlette.concurrency import run_in_threadpool
 import aiohttp
 import asyncio
 import datetime
@@ -35,8 +36,8 @@ async def get_radar_domains(guild_id: int, user = Depends(core.get_current_user)
         raise HTTPException(status_code=403, detail="No autorizado para gestionar este servidor.")
 
     from utils import hijack as H
-    cursor = db.cursor()
-    cursor.execute(
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, 
         """CREATE TABLE IF NOT EXISTS hijack_bad_domains (
             guild_id INTEGER NOT NULL DEFAULT 0,
             domain TEXT NOT NULL,
@@ -46,11 +47,11 @@ async def get_radar_domains(guild_id: int, user = Depends(core.get_current_user)
             PRIMARY KEY (guild_id, domain)
         )"""
     )
-    cursor.execute(
+    await run_in_threadpool(cursor.execute, 
         "SELECT domain, reason, added_by, added_at FROM hijack_bad_domains WHERE guild_id = ? ORDER BY added_at DESC",
         (guild_id,)
     )
-    rows = cursor.fetchall()
+    rows = await run_in_threadpool(cursor.fetchall)
     domains = [{"domain": r[0], "reason": r[1] or "", "added_by": r[2] or "", "added_at": r[3]} for r in rows]
 
     return {
@@ -82,8 +83,8 @@ async def add_radar_domain(guild_id: int, request: Request, user = Depends(core.
         return {"status": "info", "message": f"El dominio {clean_d} ya está bloqueado en la lista global inmutable."}
 
     now = datetime.datetime.utcnow().isoformat()
-    cursor = db.cursor()
-    cursor.execute(
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, 
         """CREATE TABLE IF NOT EXISTS hijack_bad_domains (
             guild_id INTEGER NOT NULL DEFAULT 0,
             domain TEXT NOT NULL,
@@ -93,12 +94,12 @@ async def add_radar_domain(guild_id: int, request: Request, user = Depends(core.
             PRIMARY KEY (guild_id, domain)
         )"""
     )
-    cursor.execute(
+    await run_in_threadpool(cursor.execute, 
         """INSERT OR REPLACE INTO hijack_bad_domains (guild_id, domain, reason, added_by, added_at)
            VALUES (?, ?, ?, ?, ?)""",
         (guild_id, clean_d, "Bloqueado desde Dashboard", f"{user.get('username', 'Admin')} ({user['user_id']})", now)
     )
-    db.commit()
+    await run_in_threadpool(db.commit)
     H.add_custom_phish_domain(clean_d, guild_id)
     return {"status": "success", "domain": clean_d}
 
@@ -117,9 +118,9 @@ async def delete_radar_domain(guild_id: int, domain: str, user = Depends(core.ge
             detail="Este dominio pertenece a la lista negra global inmutable de malware y no puede ser desbloqueado por ningún servidor."
         )
 
-    cursor = db.cursor()
-    cursor.execute("DELETE FROM hijack_bad_domains WHERE guild_id = ? AND domain = ?", (guild_id, clean_d))
-    db.commit()
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, "DELETE FROM hijack_bad_domains WHERE guild_id = ? AND domain = ?", (guild_id, clean_d))
+    await run_in_threadpool(db.commit)
     H.remove_custom_phish_domain(clean_d, guild_id)
     return {"status": "success", "domain": clean_d}
 
@@ -128,16 +129,16 @@ async def delete_radar_domain(guild_id: int, domain: str, user = Depends(core.ge
 async def get_infractions(guild_id: int, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     perm_data = await core.get_user_permissions(user, guild_id, db)
     has_mod_view = any(p in perm_data["permissions"] for p in ["admin", "ban", "kick", "warn", "timeout", "view_infractions"])
-    cursor = db.cursor()
+    cursor = await run_in_threadpool(db.cursor)
     
     sql_all = "SELECT id, user_id, moderator_id, type, reason, timestamp, status, staff_note FROM infractions WHERE guild_id = ? ORDER BY id DESC"
     sql_mine = "SELECT id, user_id, moderator_id, type, reason, timestamp, status, staff_note FROM infractions WHERE guild_id = ? AND user_id = ? ORDER BY id DESC"
     try:
         if has_mod_view or perm_data["is_admin"]:
-            cursor.execute(sql_all, (guild_id,))
+            await run_in_threadpool(cursor.execute, sql_all, (guild_id,))
         else:
-            cursor.execute(sql_mine, (guild_id, user["user_id"]))
-        rows = cursor.fetchall()
+            await run_in_threadpool(cursor.execute, sql_mine, (guild_id, user["user_id"]))
+        rows = await run_in_threadpool(cursor.fetchall)
         return [{
             "id": r[0], "user_id": str(r[1]), "moderator_id": str(r[2]), "type": r[3],
             "reason": r[4], "timestamp": r[5], "status": r[6],
@@ -145,10 +146,10 @@ async def get_infractions(guild_id: int, user = Depends(core.get_current_user), 
         } for r in rows]
     except Exception:
         if has_mod_view or perm_data["is_admin"]:
-            cursor.execute("SELECT id, user_id, moderator_id, type, reason, timestamp, status FROM infractions WHERE guild_id = ? ORDER BY id DESC", (guild_id,))
+            await run_in_threadpool(cursor.execute, "SELECT id, user_id, moderator_id, type, reason, timestamp, status FROM infractions WHERE guild_id = ? ORDER BY id DESC", (guild_id,))
         else:
-            cursor.execute("SELECT id, user_id, moderator_id, type, reason, timestamp, status FROM infractions WHERE guild_id = ? AND user_id = ? ORDER BY id DESC", (guild_id, user["user_id"]))
-        return [{"id": r[0], "user_id": str(r[1]), "moderator_id": str(r[2]), "type": r[3], "reason": r[4], "timestamp": r[5], "status": r[6], "staff_note": None} for r in cursor.fetchall()]
+            await run_in_threadpool(cursor.execute, "SELECT id, user_id, moderator_id, type, reason, timestamp, status FROM infractions WHERE guild_id = ? AND user_id = ? ORDER BY id DESC", (guild_id, user["user_id"]))
+        return [{"id": r[0], "user_id": str(r[1]), "moderator_id": str(r[2]), "type": r[3], "reason": r[4], "timestamp": r[5], "status": r[6], "staff_note": None} for r in await run_in_threadpool(cursor.fetchall)]
 
 
 @router.post("/api/guilds/{guild_id}/infractions")
@@ -159,7 +160,7 @@ async def add_infraction(guild_id: int, payload: InfractionPayload, user = Depen
     if required_perm not in perm_data["permissions"] and not perm_data["is_admin"]:
         raise HTTPException(status_code=403, detail=f"No tienes el permiso específico de '{required_perm}' para esta acción.")
         
-    cursor = db.cursor()
+    cursor = await run_in_threadpool(db.cursor)
     now = datetime.datetime.now().isoformat()
     
     async with aiohttp.ClientSession(timeout=core._DISCORD_TIMEOUT) as session:
@@ -189,11 +190,11 @@ async def add_infraction(guild_id: int, payload: InfractionPayload, user = Depen
                 if res.status not in (200, 201, 204):
                     raise HTTPException(status_code=400, detail=f"Discord rechazó el timeout ({res.status}).")
             
-    cursor.execute(
+    await run_in_threadpool(cursor.execute, 
         "INSERT INTO infractions (user_id, guild_id, moderator_id, type, reason, timestamp, status) VALUES (?, ?, ?, ?, ?, ?, 'active')",
         (payload.user_id, guild_id, user["user_id"], payload.type, payload.reason, now)
     )
-    db.commit()
+    await run_in_threadpool(db.commit)
     return {"status": "success"}
 
 
@@ -201,10 +202,10 @@ async def add_infraction(guild_id: int, payload: InfractionPayload, user = Depen
 async def get_appeals(guild_id: int, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     perm_data = await core.get_user_permissions(user, guild_id, db)
     has_mod_view = perm_data["is_admin"] or "resolve_appeals" in perm_data["permissions"]
-    cursor = db.cursor()
+    cursor = await run_in_threadpool(db.cursor)
     
     if has_mod_view:
-        cursor.execute(
+        await run_in_threadpool(cursor.execute, 
             """SELECT a.infraction_id, a.user_id, a.appeal_reason, a.status, a.mod_response, a.timestamp, i.type, i.reason 
                FROM infraction_appeals a
                JOIN infractions i ON a.infraction_id = i.id
@@ -212,7 +213,7 @@ async def get_appeals(guild_id: int, user = Depends(core.get_current_user), db: 
             (guild_id,)
         )
     else:
-        cursor.execute(
+        await run_in_threadpool(cursor.execute, 
             """SELECT a.infraction_id, a.user_id, a.appeal_reason, a.status, a.mod_response, a.timestamp, i.type, i.reason 
                FROM infraction_appeals a
                JOIN infractions i ON a.infraction_id = i.id
@@ -229,7 +230,7 @@ async def get_appeals(guild_id: int, user = Depends(core.get_current_user), db: 
         "timestamp": r[5],
         "infraction_type": r[6],
         "infraction_reason": r[7]
-    } for r in cursor.fetchall()]
+    } for r in await run_in_threadpool(cursor.fetchall)]
 
 
 @router.post("/api/guilds/{guild_id}/appeals")
@@ -257,9 +258,9 @@ async def resolve_appeal(guild_id: int, infraction_id: int, payload: AppealResol
     if "resolve_appeals" not in perm_data["permissions"] and not perm_data["is_admin"]:
         raise HTTPException(status_code=403, detail="No tienes permisos para resolver apelaciones.")
         
-    cursor = db.cursor()
-    cursor.execute("SELECT user_id, type FROM infractions WHERE id = ? AND guild_id = ?", (infraction_id, guild_id))
-    inf = cursor.fetchone()
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, "SELECT user_id, type FROM infractions WHERE id = ? AND guild_id = ?", (infraction_id, guild_id))
+    inf = await run_in_threadpool(cursor.fetchone)
     if not inf:
         raise HTTPException(status_code=404, detail="Infracción no encontrada.")
         
@@ -288,12 +289,12 @@ async def resolve_appeal(guild_id: int, infraction_id: int, payload: AppealResol
                     if res.status not in (200, 201, 204):
                         raise HTTPException(status_code=400, detail=f"Discord rechazó la retirada del timeout ({res.status}).")
                 
-    cursor.execute("UPDATE infractions SET status = ? WHERE id = ? AND guild_id = ?", (new_inf_status, infraction_id, guild_id))
-    cursor.execute(
+    await run_in_threadpool(cursor.execute, "UPDATE infractions SET status = ? WHERE id = ? AND guild_id = ?", (new_inf_status, infraction_id, guild_id))
+    await run_in_threadpool(cursor.execute, 
         "UPDATE infraction_appeals SET status = ?, mod_response = ? WHERE infraction_id = ? AND guild_id = ?",
         (new_appeal_status, payload.response, infraction_id, guild_id)
     )
-    db.commit()
+    await run_in_threadpool(db.commit)
 
     # Notify user via DM asynchronously
     try:
@@ -333,10 +334,10 @@ async def mod_queue(guild_id: int, user=Depends(core.get_current_user), db: sqli
     perm_data = await core.get_user_permissions(user, guild_id, db)
     if not perm_data["is_admin"] and not any(p in perm_data["permissions"] for p in ("ban", "kick", "warn", "timeout", "resolve_appeals")):
         raise HTTPException(status_code=403, detail="Sin permiso de mesa.")
-    cursor = db.cursor()
+    cursor = await run_in_threadpool(db.cursor)
     out = {"appeals": [], "tickets": [], "alts": [], "hijacks": []}
     try:
-        cursor.execute(
+        await run_in_threadpool(cursor.execute, 
             """SELECT a.infraction_id, a.user_id, a.appeal_reason, a.timestamp, i.type, i.reason
                FROM infraction_appeals a JOIN infractions i ON a.infraction_id = i.id
                WHERE a.guild_id = ? AND a.status = 'pending' ORDER BY a.timestamp DESC LIMIT 20""",
@@ -345,32 +346,32 @@ async def mod_queue(guild_id: int, user=Depends(core.get_current_user), db: sqli
         out["appeals"] = [
             {"infraction_id": r[0], "user_id": str(r[1]), "appeal_reason": r[2], "timestamp": r[3],
              "infraction_type": r[4], "infraction_reason": r[5]}
-            for r in cursor.fetchall()
+            for r in await run_in_threadpool(cursor.fetchall)
         ]
     except Exception:
         pass
     try:
-        cursor.execute(
+        await run_in_threadpool(cursor.execute, 
             "SELECT id, opener_id, status, created_at FROM tickets WHERE guild_id = ? AND status = 'open' ORDER BY id DESC LIMIT 20",
             (guild_id,),
         )
-        out["tickets"] = [{"id": r[0], "user_id": str(r[1]), "status": r[2], "created_at": r[3]} for r in cursor.fetchall()]
+        out["tickets"] = [{"id": r[0], "user_id": str(r[1]), "status": r[2], "created_at": r[3]} for r in await run_in_threadpool(cursor.fetchall)]
     except Exception:
         pass
     try:
-        cursor.execute(
+        await run_in_threadpool(cursor.execute, 
             "SELECT id, user_id, risk, status, created_at FROM alt_cases WHERE guild_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 20",
             (guild_id,),
         )
-        out["alts"] = [{"id": r[0], "user_id": str(r[1]), "risk": r[2], "status": r[3], "created_at": r[4]} for r in cursor.fetchall()]
+        out["alts"] = [{"id": r[0], "user_id": str(r[1]), "risk": r[2], "status": r[3], "created_at": r[4]} for r in await run_in_threadpool(cursor.fetchall)]
     except Exception:
         pass
     try:
-        cursor.execute(
+        await run_in_threadpool(cursor.execute, 
             "SELECT id, user_id, kind, created_at FROM hijack_events WHERE guild_id = ? ORDER BY id DESC LIMIT 10",
             (guild_id,),
         )
-        out["hijacks"] = [{"id": r[0], "user_id": str(r[1]), "kind": r[2], "created_at": r[3]} for r in cursor.fetchall()]
+        out["hijacks"] = [{"id": r[0], "user_id": str(r[1]), "kind": r[2], "created_at": r[3]} for r in await run_in_threadpool(cursor.fetchall)]
     except Exception:
         pass
     return out
@@ -380,12 +381,12 @@ async def mod_queue(guild_id: int, user=Depends(core.get_current_user), db: sqli
 async def preview_sanction(guild_id: int, action: str = "warn", reason: str = "Motivo de ejemplo",
                            user=Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     await core.get_user_permissions(user, guild_id, db)
-    cfg = core._guild_config_dict(db, guild_id)
+    cfg = await run_in_threadpool(core._guild_config_dict, db, guild_id)
     template = (cfg.get("messages") or {}).get(action) or f"Has recibido una sanción ({action}) en {{server}}. Motivo: {{reason}}"
     try:
-        cursor = db.cursor()
-        cursor.execute("SELECT 1 FROM verified_guilds WHERE guild_id = ?", (guild_id,))
-        verified = bool(cursor.fetchone())
+        cursor = await run_in_threadpool(db.cursor)
+        await run_in_threadpool(cursor.execute, "SELECT 1 FROM verified_guilds WHERE guild_id = ?", (guild_id,))
+        verified = bool(await run_in_threadpool(cursor.fetchone))
     except Exception:
         verified = False
     body = template.format(user="Usuario", guild="{server}", server="{server}", reason=reason, duration="10m")
@@ -410,15 +411,15 @@ async def infractions_csv(guild_id: int, user=Depends(core.get_current_user), db
     if not perm_data["is_admin"] and not any(p in perm_data["permissions"] for p in ("ban", "kick", "warn")):
         raise HTTPException(status_code=403, detail="Sin permiso.")
     import csv, io
-    cursor = db.cursor()
-    cursor.execute(
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, 
         "SELECT id, user_id, moderator_id, type, reason, timestamp, status FROM infractions WHERE guild_id = ? ORDER BY id",
         (guild_id,),
     )
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["id", "user_id", "moderator_id", "type", "reason", "timestamp", "status"])
-    w.writerows(cursor.fetchall())
+    w.writerows(await run_in_threadpool(cursor.fetchall))
     return Response(content=buf.getvalue(), media_type="text/csv",
                     headers={"Content-Disposition": f"attachment; filename=sanciones_{guild_id}.csv"})
 
@@ -462,14 +463,14 @@ async def get_guild_audit(guild_id: int, user = Depends(core.get_current_user), 
     if not perm_data["is_admin"] and "view_infractions" not in perm_data["permissions"]:
         raise HTTPException(status_code=403, detail="Forbidden")
     limit = max(1, min(limit, 100))
-    cursor = db.cursor()
+    cursor = await run_in_threadpool(db.cursor)
     if type:
-        cursor.execute(
+        await run_in_threadpool(cursor.execute, 
             "SELECT id, event_type, actor_id, target_id, channel_id, summary, timestamp FROM audit_events WHERE guild_id = ? AND event_type = ? ORDER BY id DESC LIMIT ?",
             (guild_id, type, limit),
         )
     else:
-        cursor.execute(
+        await run_in_threadpool(cursor.execute, 
             "SELECT id, event_type, actor_id, target_id, channel_id, summary, timestamp FROM audit_events WHERE guild_id = ? ORDER BY id DESC LIMIT ?",
             (guild_id, limit),
         )
@@ -484,7 +485,7 @@ async def get_guild_audit(guild_id: int, user = Depends(core.get_current_user), 
                 "summary": r[5],
                 "timestamp": r[6],
             }
-            for r in cursor.fetchall()
+            for r in await run_in_threadpool(cursor.fetchall)
         ]
     }
 
@@ -493,16 +494,16 @@ async def get_guild_audit(guild_id: int, user = Depends(core.get_current_user), 
 async def api_guild_antinuke(guild_id: int, user=Depends(core.get_current_user),
                              db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["manage_config"])
-    cur = db.cursor()
-    cur.execute("SELECT * FROM antinuke_config WHERE guild_id = ?", (guild_id,))
-    cfg_row = cur.fetchone()
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "SELECT * FROM antinuke_config WHERE guild_id = ?", (guild_id,))
+    cfg_row = await run_in_threadpool(cur.fetchone)
     config = dict(cfg_row) if cfg_row else {
         "guild_id": str(guild_id), "enabled": 0, "max_channel_deletes": 3,
         "max_role_deletes": 3, "max_bans": 5, "max_kicks": 5,
         "window_seconds": 10, "action": "strip_roles", "log_channel_id": None
     }
-    cur.execute("SELECT * FROM antinuke_logs WHERE guild_id = ? ORDER BY id DESC LIMIT 20", (guild_id,))
-    logs = [dict(r) for r in cur.fetchall()]
+    await run_in_threadpool(cur.execute, "SELECT * FROM antinuke_logs WHERE guild_id = ? ORDER BY id DESC LIMIT 20", (guild_id,))
+    logs = [dict(r) for r in await run_in_threadpool(cur.fetchall)]
     return {"config": config, "logs": logs}
 
 
@@ -510,7 +511,7 @@ async def api_guild_antinuke(guild_id: int, user=Depends(core.get_current_user),
 async def api_guild_antinuke_save(guild_id: int, payload: dict = Body(...),
                                  user=Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["manage_config"])
-    cur = db.cursor()
+    cur = await run_in_threadpool(db.cursor)
     enabled = 1 if payload.get("enabled") else 0
     action = str(payload.get("action") or "strip_roles")
     if action not in ["strip_roles", "quarantine", "ban"]:
@@ -523,7 +524,7 @@ async def api_guild_antinuke_save(guild_id: int, payload: dict = Body(...),
     raw_log_ch = payload.get("log_channel_id")
     log_channel_id = int(raw_log_ch) if raw_log_ch and str(raw_log_ch).strip() else None
 
-    cur.execute("""
+    await run_in_threadpool(cur.execute, """
         INSERT INTO antinuke_config (guild_id, enabled, max_channel_deletes, max_role_deletes, max_bans, max_kicks, window_seconds, action, log_channel_id)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(guild_id) DO UPDATE SET
@@ -536,7 +537,7 @@ async def api_guild_antinuke_save(guild_id: int, payload: dict = Body(...),
             action = excluded.action,
             log_channel_id = excluded.log_channel_id
     """, (guild_id, enabled, max_channels, max_roles, max_bans, max_kicks, window_seconds, action, log_channel_id))
-    db.commit()
+    await run_in_threadpool(db.commit)
     return {"ok": True}
 
 
@@ -545,12 +546,12 @@ async def get_antiraid(guild_id: int, user = Depends(core.get_current_user), db:
     perm_data = await core.get_user_permissions(user, guild_id, db)
     if not perm_data["is_admin"] and "manage_config" not in perm_data["permissions"]:
         raise HTTPException(status_code=403, detail="Forbidden")
-    cursor = db.cursor()
-    cursor.execute(
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, 
         "SELECT enabled, join_threshold, window_seconds, alert_channel_id, lockdown_minutes FROM antiraid_config WHERE guild_id = ?",
         (guild_id,)
     )
-    row = cursor.fetchone()
+    row = await run_in_threadpool(cursor.fetchone)
     if not row:
         return {
             "enabled": False,
@@ -574,8 +575,8 @@ async def save_antiraid(guild_id: int, payload: AntiraidPayload, user = Depends(
     if not perm_data["is_admin"] and "manage_config" not in perm_data["permissions"]:
         raise HTTPException(status_code=403, detail="Forbidden")
     channel_id = int(payload.alert_channel_id) if payload.alert_channel_id and str(payload.alert_channel_id).isdigit() else None
-    cursor = db.cursor()
-    cursor.execute(
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, 
         """INSERT INTO antiraid_config
            (guild_id, enabled, join_threshold, window_seconds, alert_channel_id, lockdown_minutes)
            VALUES (?, ?, ?, ?, ?, ?)
@@ -588,7 +589,7 @@ async def save_antiraid(guild_id: int, payload: AntiraidPayload, user = Depends(
         (guild_id, 1 if payload.enabled else 0, payload.join_threshold,
          payload.window_seconds, channel_id, payload.lockdown_minutes)
     )
-    db.commit()
+    await run_in_threadpool(db.commit)
     return {"status": "success"}
 
 
@@ -596,12 +597,12 @@ async def save_antiraid(guild_id: int, payload: AntiraidPayload, user = Depends(
 async def ban_member(guild_id: int, user_id: str, payload: KickBanPayload, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, ["ban"])
     await core.discord_bot("PUT", f"/guilds/{guild_id}/bans/{user_id}", {"delete_message_seconds": 0, "reason": payload.reason})
-    cursor = db.cursor()
-    cursor.execute(
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, 
         "INSERT INTO infractions (user_id, guild_id, moderator_id, type, reason, timestamp, status) VALUES (?, ?, ?, 'ban', ?, ?, 'active')",
         (int(user_id), guild_id, user["user_id"], payload.reason, datetime.datetime.now().isoformat()),
     )
-    db.commit()
+    await run_in_threadpool(db.commit)
     return {"status": "success"}
 
 
@@ -612,7 +613,7 @@ async def get_guild_security_audit(guild_id: int, user = Depends(core.get_curren
     if not perm_data.get("is_admin"):
         raise HTTPException(status_code=403, detail="Se requieren permisos de administrador.")
     
-    is_premium = core._is_premium_guild(db, gid, user["user_id"])
+    is_premium = await run_in_threadpool(core._is_premium_guild, db, gid, user["user_id"])
     roles = await core.fetch_guild_roles(gid)
     
     score = 100
@@ -660,9 +661,9 @@ async def get_guild_security_audit(guild_id: int, user = Depends(core.get_curren
             "remediation": "Consolidar los accesos en un número reducido de roles de staff dedicados."
         })
         
-    cur = db.cursor()
-    cur.execute("SELECT enabled FROM antiraid_config WHERE guild_id = ?", (gid,))
-    arow = cur.fetchone()
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "SELECT enabled FROM antiraid_config WHERE guild_id = ?", (gid,))
+    arow = await run_in_threadpool(cur.fetchone)
     if not arow or not arow[0]:
         score -= 15
         findings.append({
@@ -720,7 +721,7 @@ async def post_guild_security_autofix(guild_id: int, user = Depends(core.get_cur
     perm_data = await core.get_user_permissions(user, gid, db)
     if not perm_data.get("is_admin"):
         raise HTTPException(status_code=403, detail="Se requieren permisos de administrador.")
-    if not core._is_premium_guild(db, gid, user["user_id"]):
+    if not await run_in_threadpool(core._is_premium_guild, db, gid, user["user_id"]):
         raise HTTPException(status_code=403, detail="Auto-Fix de Seguridad es una función exclusiva de Dabot Premium ⭐.")
     
     roles = await core.fetch_guild_roles(gid)
@@ -743,24 +744,25 @@ async def post_guild_security_autofix(guild_id: int, user = Depends(core.get_cur
 async def get_appeal_messages_staff(guild_id: int, infraction_id: int, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     gid = int(guild_id)
     await core.require_guild_staff(user, gid, db, extra=["view_infractions", "manage_config"])
-    cur = db.cursor()
-    cur.execute("SELECT id, infraction_id, sender_id, sender_name, sender_role, message, created_at FROM appeal_messages WHERE infraction_id = ? ORDER BY id ASC", (infraction_id,))
-    rows = cur.fetchall()
-    return {"messages": [dict(r) for r in rows], "is_premium": core._is_premium_guild(db, gid, user["user_id"])}
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "SELECT id, infraction_id, sender_id, sender_name, sender_role, message, created_at FROM appeal_messages WHERE infraction_id = ? ORDER BY id ASC", (infraction_id,))
+    rows = await run_in_threadpool(cur.fetchall)
+    is_premium = await run_in_threadpool(core._is_premium_guild, db, gid, user["user_id"])
+    return {"messages": [dict(r) for r in rows], "is_premium": is_premium}
 
 
 @router.post("/api/guilds/{guild_id}/appeals/{infraction_id}/messages")
 async def post_appeal_message_staff(guild_id: int, infraction_id: int, req: AppealMessageRequest, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     gid = int(guild_id)
     await core.require_guild_staff(user, gid, db, extra=["view_infractions", "manage_config"])
-    if not core._is_premium_guild(db, gid, user["user_id"]):
+    if not await run_in_threadpool(core._is_premium_guild, db, gid, user["user_id"]):
         raise HTTPException(status_code=403, detail="El chat interactivo en apelaciones es una función exclusiva de Dabot Premium ⭐.")
-    cur = db.cursor()
-    cur.execute(
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, 
         "INSERT INTO appeal_messages (infraction_id, sender_id, sender_name, sender_role, message, created_at) VALUES (?, ?, ?, 'moderator', ?, ?)",
         (infraction_id, user["user_id"], user.get("username", "Staff"), req.message.strip(), datetime.datetime.now().isoformat())
     )
-    db.commit()
+    await run_in_threadpool(db.commit)
     return {"ok": True, "message": "Mensaje enviado al hilo de apelación."}
 
 
@@ -781,9 +783,9 @@ async def live_moderation_stream(
         last_infraction_id = 0
         # Obtener id inicial
         try:
-            cur = db.cursor()
-            cur.execute("SELECT MAX(id) FROM infractions WHERE guild_id = ?", (guild_id,))
-            row = cur.fetchone()
+            cur = await run_in_threadpool(db.cursor)
+            await run_in_threadpool(cur.execute, "SELECT MAX(id) FROM infractions WHERE guild_id = ?", (guild_id,))
+            row = await run_in_threadpool(cur.fetchone)
             if row and row[0]:
                 last_infraction_id = row[0]
         except Exception:
@@ -797,15 +799,15 @@ async def live_moderation_stream(
                 break
 
             try:
-                cur = db.cursor()
-                cur.execute(
+                cur = await run_in_threadpool(db.cursor)
+                await run_in_threadpool(cur.execute, 
                     """SELECT id, user_id, action, reason, moderator_id, timestamp
                        FROM infractions
                        WHERE guild_id = ? AND id > ?
                        ORDER BY id ASC LIMIT 10""",
                     (guild_id, last_infraction_id)
                 )
-                rows = cur.fetchall()
+                rows = await run_in_threadpool(cur.fetchall)
                 for r in rows:
                     last_infraction_id = max(last_infraction_id, r["id"])
                     payload = {

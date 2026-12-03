@@ -14,6 +14,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.economy_db import EconomyDB
+from utils.economy.cog_guards import EconomyCogMixin
 
 def n(amount: int | float, guild_id: Optional[int | str] = None) -> str:
     if guild_id is not None:
@@ -38,8 +39,10 @@ CRIMES_LIST = [
 IMMUNE_USER_ID = "600041740124160011"
 
 
-class Crimen(commands.Cog):
+class Crimen(EconomyCogMixin, commands.Cog):
     """Cog para delitos menores, carterismo, ciberataques bancarios y extorsión."""
+
+    economy_module_label = "crimen"
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
@@ -99,7 +102,7 @@ class Crimen(commands.Cog):
             )
             return
 
-        await self.economy_db.set_cooldown(gid, uid, "crime", 480)
+        await self.economy_db.set_cooldown(gid, uid, "crime", duration_seconds=480)
         crime = random.choice(CRIMES_LIST)
         is_immune = str(uid) == IMMUNE_USER_ID
 
@@ -166,7 +169,7 @@ class Crimen(commands.Cog):
             await interaction.response.send_message(embed=discord.Embed(title="⏳ Espera", description=f"Los basureros están vacíos. Vuelve en **{mins} minuto(s)**.", color=discord.Color.orange()), ephemeral=True)
             return
 
-        await self.economy_db.set_cooldown(gid, uid, "scavenge", 300)
+        await self.economy_db.set_cooldown(gid, uid, "scavenge", duration_seconds=300)
 
         if random.random() * 100 < 55:
             gain = random.randint(20, 120)
@@ -216,7 +219,7 @@ class Crimen(commands.Cog):
             )
             return
 
-        await self.economy_db.set_cooldown(gid, uid, "rob", 720)
+        await self.economy_db.set_cooldown(gid, uid, "rob", duration_seconds=720)
 
         # Target protection: Candado
         has_candado = await self.economy_db.take_item(gid, usuario.id, "candado", 1)
@@ -314,7 +317,7 @@ class Crimen(commands.Cog):
             )
             return
 
-        await self.economy_db.set_cooldown(gid, uid, "hack", 900)
+        await self.economy_db.set_cooldown(gid, uid, "hack", duration_seconds=900)
 
         # Target protection: VPN
         has_vpn = await self.economy_db.take_item(gid, usuario.id, "vpn", 1)
@@ -412,7 +415,7 @@ class Crimen(commands.Cog):
             await interaction.response.send_message(embed=discord.Embed(title="💨 Sin fondos", description="Ese usuario no tiene suficientes fondos bancarios (mínimo 200 🪙).", color=discord.Color.orange()), ephemeral=True)
             return
 
-        await self.economy_db.set_cooldown(gid, uid, "extort", 900)
+        await self.economy_db.set_cooldown(gid, uid, "extort", duration_seconds=900)
 
         if random.random() * 100 < 28:
             pct = random.randint(8, 18) / 100.0

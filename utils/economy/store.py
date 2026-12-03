@@ -633,11 +633,14 @@ def give_user_item(
     quantity: int = 1,
 ) -> dict[str, Any]:
     """Grant items directly to a user's inventory (reward, quest, drop)."""
+    from utils.economy.ledger import ensure_account
+
     gid = validate_guild_context(guild_id)
     uid = str(user_id)
     if quantity <= 0:
         return {}
     now_ms = int(time.time() * 1000)
+    ensure_account(con, gid, uid, now_ms=now_ms)
     if not getattr(con, "in_transaction", False):
         con.execute("BEGIN IMMEDIATE")
     try:
@@ -656,7 +659,234 @@ def give_user_item(
     except Exception:
         con.rollback()
         raise
-    return {"guild_id": gid, "user_id": uid, "item_id": item_id, "quantity": quantity}
+    return get_inventory_map(con, gid, uid)
+
+
+def get_inventory_map(con: sqlite3.Connection, guild_id: Any, user_id: Any) -> dict[str, int]:
+    """Return `{item_id: quantity}` without seeding default shop catalog items."""
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+
+    try:
+        rel_rows = con.execute(
+            "SELECT item_id, quantity FROM user_inventory WHERE guild_id = ? AND user_id = ? AND quantity > 0",
+            (gid, uid),
+        ).fetchall()
+        if rel_rows:
+            return {r[0]: int(r[1]) for r in rel_rows}
+    except Exception:
+        pass
+
+    row = con.execute(
+        "SELECT inventory FROM economy WHERE guild_id = ? AND user_id = ?",
+        (gid, uid),
+    ).fetchone()
+    if not row or not row[0]:
+        return {}
+    try:
+        data = json.loads(row[0])
+        if isinstance(data, dict):
+            return {str(k): int(v) for k, v in data.items() if int(v) > 0}
+        if isinstance(data, list):
+            res: dict[str, int] = {}
+            for item in data:
+                iid = item.get("id") or item.get("item_id")
+                qty = item.get("qty") or item.get("quantity", 1)
+                if iid and int(qty) > 0:
+                    res[str(iid)] = res.get(str(iid), 0) + int(qty)
+            return res
+    except Exception:
+        return {}
+    return {}
+
+
+def take_user_item(
+    con: sqlite3.Connection,
+    guild_id: Any,
+    user_id: Any,
+    item_id: str,
+    quantity: int = 1,
+) -> bool:
+    """Deduct item(s) atomically from relational & JSON inventory."""
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+    if quantity <= 0:
+        raise InvalidAmountError("La cantidad debe ser mayor que cero.")
+
+    sync_inventory_from_json(con, gid, uid)
+    inv = get_inventory_map(con, gid, uid)
+    if inv.get(item_id, 0) < quantity:
+        return False
+
+    now_ms = int(time.time() * 1000)
+    if not getattr(con, "in_transaction", False):
+        con.execute("BEGIN IMMEDIATE")
+    try:
+        cur = con.execute(
+            """UPDATE user_inventory SET quantity = quantity - ?, updated_at = ?
+               WHERE guild_id = ? AND user_id = ? AND item_id = ? AND quantity >= ?""",
+            (quantity, now_ms, gid, uid, item_id, quantity),
+        )
+        if cur.rowcount == 0:
+            con.rollback()
+            return False
+        con.execute(
+            "DELETE FROM user_inventory WHERE guild_id = ? AND user_id = ? AND item_id = ? AND quantity <= 0",
+            (gid, uid, item_id),
+        )
+        sync_inventory_to_json(con, gid, uid)
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    return True
+
+
+def get_shop_catalog_merged(
+    con: sqlite3.Connection,
+    guild_id: Any,
+    include_hidden: bool = False,
+) -> list[dict[str, Any]]:
+    """Return guild shop items merged with `shop_overrides` without auto-seeding defaults."""
+    gid = validate_guild_context(guild_id)
+    items_rows = con.execute(
+        """SELECT item_id, name, price, description, type, role_id, unique_own
+           FROM shop_items WHERE guild_id = ?""",
+        (gid,),
+    ).fetchall()
+    overrides_rows = con.execute(
+        "SELECT item_id, price, hidden FROM shop_overrides WHERE guild_id = ?",
+        (gid,),
+    ).fetchall()
+    overrides = {r[0]: {"price": r[1], "hidden": bool(r[2])} for r in overrides_rows}
+
+    catalog = []
+    for r in items_rows:
+        item_id = r[0]
+        ov = overrides.get(item_id)
+        is_hidden = ov["hidden"] if ov else False
+        if is_hidden and not include_hidden:
+            continue
+        price = ov["price"] if (ov and ov["price"] is not None) else r[2]
+        catalog.append({
+            "item_id": item_id,
+            "name": r[1],
+            "price": price,
+            "description": r[3] or "",
+            "type": r[4] or "item",
+            "role_id": r[5],
+            "unique_own": bool(r[6]),
+            "hidden": is_hidden,
+        })
+    return catalog
+
+
+def buy_item_merged(
+    con: sqlite3.Connection,
+    guild_id: Any,
+    user_id: Any,
+    item_id: str,
+    quantity: int = 1,
+) -> dict[str, Any]:
+    """Purchase shop item from merged catalog (`shop_items` + `shop_overrides`)."""
+    if quantity <= 0:
+        raise InvalidAmountError("Quantity must be positive")
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+
+    catalog = get_shop_catalog_merged(con, gid, include_hidden=True)
+    item = next((i for i in catalog if i["item_id"] == item_id), None)
+    if not item:
+        raise ItemNotFoundError(item_id)
+
+    total_cost = int(item["price"]) * quantity
+    now_ms = int(time.time() * 1000)
+    date_key = get_current_date_key()
+
+    if not getattr(con, "in_transaction", False):
+        con.execute("BEGIN IMMEDIATE")
+    try:
+        modify_balance(
+            con,
+            gid,
+            uid,
+            cash_delta=-total_cost,
+            bank_delta=0,
+            source=f"shop_buy:{item_id}x{quantity}",
+            allow_negative=False,
+            check_jail=False,
+            auto_commit=False,
+        )
+        con.execute(
+            """INSERT INTO user_inventory (guild_id, user_id, item_id, quantity, updated_at)
+               VALUES (?, ?, ?, ?, ?)
+               ON CONFLICT(guild_id, user_id, item_id) DO UPDATE SET
+                   quantity = quantity + excluded.quantity,
+                   updated_at = excluded.updated_at""",
+            (gid, uid, item_id, quantity, now_ms),
+        )
+        sync_inventory_to_json(con, gid, uid)
+        con.execute(
+            """INSERT INTO item_daily_purchases (guild_id, user_id, item_id, date_key, count, amount, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(guild_id, user_id, item_id, date_key) DO UPDATE SET
+                   count = count + excluded.count,
+                   amount = amount + excluded.amount,
+                   updated_at = excluded.updated_at""",
+            (gid, uid, item_id, date_key, quantity, quantity, now_ms),
+        )
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+
+    return {
+        "success": True,
+        "item_id": item_id,
+        "quantity": quantity,
+        "total_cost": total_cost,
+        "inventory": get_inventory_map(con, gid, uid),
+    }
+
+
+def sell_item_merged(
+    con: sqlite3.Connection,
+    guild_id: Any,
+    user_id: Any,
+    item_id: str,
+    quantity: int = 1,
+) -> dict[str, Any]:
+    """Sell owned item at 50% of merged catalog price."""
+    if quantity <= 0:
+        raise InvalidAmountError("Quantity must be positive")
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+
+    if not take_user_item(con, gid, uid, item_id, quantity):
+        raise InsufficientFundsError(f"User does not have {quantity}x '{item_id}' to sell")
+
+    catalog = get_shop_catalog_merged(con, gid, include_hidden=True)
+    item = next((i for i in catalog if i["item_id"] == item_id), None)
+    price = int(item["price"]) if item else 100
+    total_revenue = max(1, int(price * 0.5)) * quantity
+
+    new_bal = modify_balance(
+        con,
+        gid,
+        uid,
+        cash_delta=total_revenue,
+        bank_delta=0,
+        source=f"shop_sell:{item_id}x{quantity}",
+        allow_negative=False,
+        check_jail=False,
+    )
+    return {
+        "success": True,
+        "item_id": item_id,
+        "quantity": quantity,
+        "revenue": total_revenue,
+        "wallet": new_bal["wallet"],
+    }
 
 
 get_store_catalog = get_shop_items

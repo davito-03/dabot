@@ -253,3 +253,31 @@ class VerificationSettingsPayload(BaseModel):
 
 class AltCaseActionPayload(BaseModel):
     action: str
+
+
+class GuildConfigModel(BaseModel):
+    prefix: str
+    language: str
+    leveling_enabled: bool
+    text_xp_min: int
+    text_xp_max: int
+    voice_xp_min: int
+    voice_xp_max: int
+    level_up_channel: str | None = None
+    leaderboard_channel: str | None = None
+
+
+class ChannelPayload(BaseModel):
+    name: str | None = None
+    type: int = 0
+    topic: str | None = None
+    parent_id: str | None = None
+    nsfw: bool | None = None
+    rate_limit_per_user: int | None = None
+    bitrate: int | None = None
+    user_limit: int | None = None
+    position: int | None = None
+
+
+class RulesPayload(BaseModel):
+    rules: str

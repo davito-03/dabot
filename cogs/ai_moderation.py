@@ -9,6 +9,7 @@ import json
 import time
 from collections import defaultdict
 from utils import ai_quota
+from utils.slash_roots import PermissionGroup, attach_security_subgroup, detach_subgroup
 
 # Pre-filter keywords to save on HTTP requests (optional, but good for performance)
 TOXICITY_KEYWORDS = [
@@ -92,10 +93,16 @@ class AIModeration(commands.Cog):
         if not self.safebrowsing_key:
             self.logger.warning("⚠️ GOOGLE_SAFE_BROWSING_KEY not found. Link scanning will be disabled.")
 
-    aimod_group = app_commands.Group(
+    async def cog_load(self):
+        attach_security_subgroup(self.bot, self, self.aimod_group)
+
+    async def cog_unload(self):
+        detach_subgroup(self.bot, "security", "aimod")
+
+    aimod_group = PermissionGroup(
         name="aimod",
         description="🛡️ AI-powered security and moderation settings.",
-        default_permissions=discord.Permissions(administrator=True)
+        required_perms={"administrator": True},
     )
 
     @aimod_group.command(name="enable", description="Activa la moderación inteligente con IA.")
@@ -265,13 +272,13 @@ class AIModeration(commands.Cog):
                 try:
                     await message.delete()
                     deleted = True
-                except:
+                except discord.HTTPException:
                     deleted = False
                 
                 # Warn the user
                 try:
                     await message.channel.send(f"⚠️ {message.author.mention}, you sent a malicious link. The message has been deleted.", delete_after=10)
-                except:
+                except discord.HTTPException:
                     pass
 
                 # Alert the admins

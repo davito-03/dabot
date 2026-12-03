@@ -403,7 +403,7 @@ def _create_level_card_sync(avatar_bytes, background, background_source, member_
             avatar_top = avatar_y - avatar_size[1] // 2
             background.paste(ring, (avatar_left - 7, avatar_top - 7), ring)
             background.paste(avatar_image, (avatar_left, avatar_top), avatar_image)
-        except:
+        except Exception:
             pass
 
     font_large = get_font(82)

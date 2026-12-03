@@ -5,6 +5,7 @@ import sqlite3
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from webapp.deps import get_db
 
@@ -15,7 +16,7 @@ router = APIRouter()
 @router.get("/api/healthz")
 async def healthcheck(db: sqlite3.Connection = Depends(get_db)):
     try:
-        db.execute("SELECT 1")
+        await run_in_threadpool(lambda: db.execute("SELECT 1").fetchone())
         db_status = "connected"
     except Exception as e:
         return JSONResponse(

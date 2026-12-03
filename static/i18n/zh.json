@@ -243,7 +243,7 @@
   "dash.leveling.title": "等级",
   "dash.leveling.help": "默认关闭。在此处或面板中启用。",
   "dash.achievements.title": "成就",
-  "dash.achievements.help": "预置；可用 /achievements remove 移除。",
+  "dash.achievements.help": "预置；可用 !achievements remove 移除。",
   "dash.leveling.text_xp": "文字 XP 最小–最大",
   "dash.leveling.voice_xp": "语音 XP 最小–最大 / 分钟",
   "dash.leveling.channel": "升级频道",

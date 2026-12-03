@@ -32,3 +32,11 @@ configs/*.yaml
 
 # Cookies de YouTube (secreto: sesión de cuenta)
 cookies.txt
+
+# Propio de esta máquina
+*.bak
+.deployed-commit
+.deploy-manifest
+.agents/
+vault
+dabot/

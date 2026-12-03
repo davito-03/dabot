@@ -16,6 +16,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.economy_db import EconomyDB
+from utils.economy.cog_guards import EconomyCogMixin
 
 def n(amount: int | float) -> str:
     return f"🪙 **{int(amount):,}** nexocoin"
@@ -433,8 +434,10 @@ class HeistQteView(discord.ui.View):
         await interaction.response.defer()
 
 
-class Asalto(commands.Cog):
+class Asalto(EconomyCogMixin, commands.Cog):
     """Cog para asaltos cooperativos tácticos, niveles de seguridad de objetivos y reliquias."""
+
+    economy_module_label = "asaltos"
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot

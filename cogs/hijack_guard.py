@@ -21,6 +21,7 @@ from PIL import Image
 from utils.helpers import DASHBOARD_URL, guild_lang
 from utils import hijack as H
 from utils import gemini_client
+from utils.slash_roots import PermissionGroup, attach_security_subgroup, detach_subgroup
 
 log = logging.getLogger("Dabot.Hijack")
 
@@ -119,18 +120,20 @@ class HijackGuard(commands.Cog):
             self.bot.tree.add_command(self.ctx_menu)
         except Exception:
             pass
+        attach_security_subgroup(self.bot, self, self.radar)
         self._ready = True
 
     async def cog_unload(self):
+        detach_subgroup(self.bot, "security", "radar")
         try:
             self.bot.tree.remove_command(self.ctx_menu.name, type=self.ctx_menu.type)
         except Exception:
             pass
 
-    radar = app_commands.Group(
+    radar = PermissionGroup(
         name="radar",
         description="Hijacked-account radar (MrBeast / Nitro scam images).",
-        default_permissions=discord.Permissions(manage_guild=True),
+        required_perms={"manage_guild": True},
     )
 
     def _cfg(self, guild_id: int) -> dict:

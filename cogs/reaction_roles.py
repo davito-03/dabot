@@ -17,7 +17,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from utils.economy_db import (
+from utils.reaction_roles_db import (
     get_all_monitored_messages,
     delete_reaction_roles_for_message,
     delete_reaction_roles_for_role,
@@ -25,6 +25,8 @@ from utils.economy_db import (
     add_reaction_role,
     delete_reaction_role_by_emoji,
 )
+from utils.roles_ui import handle_role_selection
+from utils.slash_roots import attach_subgroup, detach_subgroup
 
 logger = logging.getLogger("Dabot.ReactionRoles")
 
@@ -61,7 +63,14 @@ class ReactionRoles(commands.Cog):
         self._monitored_messages: set[int] = set()
 
     async def cog_load(self):
-        """Hydrate L1 cache with all message IDs monitored across all guilds."""
+        """Hydrate L1 cache with monitored message IDs and attach /roles autoroles subgroup."""
+        attach_subgroup(
+            self.bot,
+            self,
+            self.autoroles_group,
+            root_name="roles",
+            root_description="Paneles de auto-roles y tienda de roles del servidor.",
+        )
         try:
             self._monitored_messages = await get_all_monitored_messages(self.bot.db)
             logger.info(f"Hydrated reaction-role L1 cache with {len(self._monitored_messages)} messages.")
@@ -419,16 +428,18 @@ class ReactionRoles(commands.Cog):
 
         custom_id = interaction.data.get("custom_id", "")
 
-        # 1. Manejo de botones de rol: dabot:btnrole:<role_id>
-        if custom_id.startswith("dabot:btnrole:"):
+        # 1. Manejo de botones de rol: dabot:btnrole:<id>, rr_<id>, dabot:role:<id>
+        role_id: Optional[int] = None
+        if custom_id.startswith("dabot:btnrole:") or custom_id.startswith("dabot:role:"):
             parts = custom_id.split(":")
-            if len(parts) < 3:
-                return
-            try:
-                role_id = int(parts[2])
-            except ValueError:
-                return
+            if parts[-1].isdigit():
+                role_id = int(parts[-1])
+        elif custom_id.startswith("rr_"):
+            raw_id = custom_id[3:]
+            if raw_id.isdigit():
+                role_id = int(raw_id)
 
+        if role_id is not None:
             guild = interaction.guild
             if not guild:
                 return
@@ -465,7 +476,12 @@ class ReactionRoles(commands.Cog):
                 except Exception as e:
                     await interaction.response.send_message(f"❌ Error al asignar el rol: {e}", ephemeral=True)
 
-        # 2. Manejo de select menu de roles: dabot:selectrole
+        # 2. Manejo de select menu de roles heredado (utils/roles_ui.py)
+        elif custom_id.startswith("dabot:roleselect"):
+            values = interaction.data.get("values", [])
+            await handle_role_selection(interaction, values)
+
+        # 3. Manejo de select menu de roles: dabot:selectrole
         elif custom_id == "dabot:selectrole":
             values = interaction.data.get("values", [])
             guild = interaction.guild
@@ -501,14 +517,17 @@ class ReactionRoles(commands.Cog):
                 lines.append(f"❌ Retirados: **{', '.join(removed)}**")
             await interaction.response.send_message("\n".join(lines) or "Sin cambios de roles.", ephemeral=True)
 
-    # Grupo de comandos /autoroles
+    # Subgrupo /roles autoroles
     autoroles_group = app_commands.Group(
         name="autoroles",
         description="Crea paneles de auto-asignación de roles por botones o menús desplegables.",
-        default_permissions=discord.Permissions(manage_roles=True),
     )
 
+    async def cog_unload(self):
+        detach_subgroup(self.bot, "roles", "autoroles")
+
     @autoroles_group.command(name="botones", description="Crea un mensaje con botones para que los miembros elijan sus roles.")
+    @app_commands.checks.has_permissions(manage_roles=True)
     @app_commands.describe(
         titulo="Título del panel (ej: Roles de Notificaciones)",
         descripcion="Descripción o instrucciones para los miembros",
@@ -553,6 +572,7 @@ class ReactionRoles(commands.Cog):
         await interaction.response.send_message("✅ Panel de auto-roles por botones creado con éxito.", ephemeral=True)
 
     @autoroles_group.command(name="menu", description="Crea un mensaje con un menú desplegable para elegir roles.")
+    @app_commands.checks.has_permissions(manage_roles=True)
     @app_commands.describe(
         titulo="Título del panel (ej: Elige tus Juegos)",
         descripcion="Descripción o instrucciones",

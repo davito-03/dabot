@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, AsyncMock
 import sqlite3
 import sys
 
-sys.path.insert(0, "/root/dabot")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from utils.economy.schema import ensure_economy_schema
 from utils.economy.config import _CACHE, get_guild_config, update_guild_config

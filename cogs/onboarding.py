@@ -1,7 +1,12 @@
+import asyncio
+import os
+import sqlite3
+
 import discord
 from discord import app_commands
 from discord.ext import commands
 from utils.helpers import DASHBOARD_URL, DABOT_GREEN
+from utils.economy.config import resolve_db_path, update_guild_config
 
 
 class Onboarding(commands.Cog):
@@ -51,10 +56,23 @@ class Onboarding(commands.Cog):
             return
 
         if choice == "leveling":
-            self.bot.config.set_config(guild_id, "leveling.enabled", False)
+            self.bot.config.set_config(guild_id, "leveling.enabled", True)
             msg = "Sistema de niveles **activado**. XP por texto y voz. Configura canales de anuncio en el panel."
         elif choice == "economy":
             self.bot.config.set_config(guild_id, "economy.enabled", True)
+            db_path = getattr(getattr(self.bot, "db", None), "db_name", None) or resolve_db_path()
+
+            def _enable_eco():
+                con = sqlite3.connect(db_path, timeout=5.0)
+                try:
+                    update_guild_config(con, str(guild_id), enabled=True)
+                finally:
+                    con.close()
+
+            try:
+                await asyncio.to_thread(_enable_eco)
+            except Exception:
+                pass
             msg = "Economía **activada**. Los miembros pueden usar `/eco balance` y `/eco work`."
         elif choice == "automod":
             self.bot.config.set_config(guild_id, "automod.enabled", True)
@@ -81,13 +99,19 @@ class Onboarding(commands.Cog):
             color=DABOT_GREEN
         )
         health_bits = []
-        try:
-            import sqlite3, os
+        db_path = getattr(getattr(self.bot, "db", None), "db_name", None) or resolve_db_path()
+
+        def _eval_health():
             from utils.health import evaluate
-            conn = sqlite3.connect(os.environ.get("DATABASE_PATH", "dabot.db"))
-            conn.row_factory = sqlite3.Row
-            h = evaluate(conn, guild_id, cfg)
-            conn.close()
+            conn = sqlite3.connect(db_path, timeout=5.0)
+            try:
+                conn.row_factory = sqlite3.Row
+                return evaluate(conn, guild_id, cfg)
+            finally:
+                conn.close()
+
+        try:
+            h = await asyncio.to_thread(_eval_health)
             health_bits.append(f"Salud **{h['score']}%** ({h['done']}/{h['total']})")
             for m in (h.get("missing") or [])[:6]:
                 health_bits.append(f"{flag(False)} {m['label']}")
@@ -114,7 +138,7 @@ class Onboarding(commands.Cog):
                 f"• Panel: {DASHBOARD_URL}\n"
                 f"• Prefijo: `{cfg.get('prefix', '!')}`\n"
                 f"• Idioma: `{cfg.get('lang', 'es-ES')}`\n"
-                f"• `/welcome setup` · `/antiraid setup` · `/verification setup`"
+                f"• `/welcome setup` · `/security antiraid setup` · `/verification setup`"
             ),
             inline=True
         )

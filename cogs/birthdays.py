@@ -149,20 +149,23 @@ class Birthdays(commands.Cog):
 
     @cumple_group.command(name="proximos", description="Muestra los próximos cumpleaños en este servidor.")
     async def cumple_proximos(self, interaction: discord.Interaction):
-        if not interaction.guild:
-            await interaction.response.send_message("❌ Comando disponible solo en un servidor.", ephemeral=True)
+        await self._send_upcoming(interaction.guild, interaction.response.send_message)
+
+    async def _send_upcoming(self, guild, send):
+        if not guild:
+            await send("❌ Comando disponible solo en un servidor.", ephemeral=True)
             return
 
         birthdays = await self.bot.db.fetch_all("SELECT user_id, day, month FROM birthdays ORDER BY month, day")
         if not birthdays:
-            await interaction.response.send_message("ℹ️ No hay cumpleaños registrados.", ephemeral=True)
+            await send("ℹ️ No hay cumpleaños registrados.", ephemeral=True)
             return
 
         today = datetime.date.today()
         upcoming = []
 
         for uid, day, month in birthdays:
-            member = interaction.guild.get_member(uid)
+            member = guild.get_member(uid)
             if not member:
                 continue
 
@@ -176,7 +179,7 @@ class Birthdays(commands.Cog):
 
         upcoming.sort(key=lambda x: x[0])
         if not upcoming:
-            await interaction.response.send_message("ℹ️ No hay cumpleaños en los próximos 30 días.", ephemeral=True)
+            await send("ℹ️ No hay cumpleaños en los próximos 30 días.", ephemeral=True)
             return
 
         embed = discord.Embed(title="🎂 Próximos Cumpleaños (Próximos 30 días)", color=COLOR_BIRTHDAY)
@@ -193,7 +196,7 @@ class Birthdays(commands.Cog):
         embed.description = "\n".join(lines)
         if len(upcoming) > 25:
             embed.set_footer(text=f"Mostrando los primeros 25 de {len(upcoming)} cumpleaños.")
-        await interaction.response.send_message(embed=embed)
+        await send(embed=embed)
 
     @cumple_group.command(name="borrar", description="Elimina tu fecha de cumpleaños.")
     async def cumple_borrar(self, interaction: discord.Interaction):
@@ -298,7 +301,7 @@ class Birthdays(commands.Cog):
 
     @birthday.command(name="upcoming")
     async def upcoming(self, ctx):
-        await self.cumple_proximos.callback(self, ctx.interaction if getattr(ctx, "interaction", None) else ctx)
+        await self._send_upcoming(ctx.guild, lambda *args, ephemeral=False, **kw: ctx.send(*args, **kw))
 
     @birthday.command(name="channel")
     @commands.has_permissions(administrator=True)

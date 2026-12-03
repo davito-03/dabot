@@ -105,3 +105,27 @@ def test_execute_returning_does_not_break_other_commits(tmp_path):
     assert not errors, errors[:3]
     assert stored == 60
     assert total == 60
+
+
+def test_failed_write_does_not_leave_the_database_locked(tmp_path):
+    """Una escritura que falla no puede dejar bloqueada la base para la web ni para la economía."""
+
+    async def run():
+        db = Database(str(tmp_path / "bot.db"))
+        await db.execute("CREATE TABLE cosas (id INTEGER PRIMARY KEY)")
+        await db.execute("INSERT INTO cosas (id) VALUES (1)")
+        try:
+            await db.execute("INSERT INTO cosas (id) VALUES (1)")
+        except sqlite3.IntegrityError:
+            pass
+        else:
+            raise AssertionError("la clave repetida tenía que fallar")
+        other = sqlite3.connect(db.db_name, timeout=0.2)
+        try:
+            other.execute("INSERT INTO cosas (id) VALUES (2)")
+            other.commit()
+        finally:
+            other.close()
+            await db.close()
+
+    asyncio.run(run())

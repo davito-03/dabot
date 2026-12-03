@@ -260,6 +260,8 @@ def modify_balance(
     return {
         "guild_id": gid,
         "user_id": uid,
+        "wallet": new_wallet,
+        "bank": new_bank,
         "cash_delta": cash_delta,
         "bank_delta": bank_delta,
         "net_delta": net_delta,
@@ -519,4 +521,5 @@ def pay_bail(
 deposit_bank = deposit
 withdraw_bank = withdraw
 transfer_money = transfer
+release_jail = unjail_user
 

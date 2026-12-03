@@ -12,28 +12,29 @@
     <link rel="icon" href="/static/img/favicon.ico?v=20261022">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=20261022">
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#00ff88">
+    <meta name="theme-color" content="#100b09">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="preload" href="/static/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="/static/css/style.css?v=7.6">
+    <link rel="stylesheet" href="/static/css/dabot.css?v=1">
     <style>
         :root {
-            --accent-red: #ff5252;
-            --accent-green: #00ff88;
-            --accent-purple: #a855f7;
-            --accent-amber: #fbbf24;
-            --accent-cyan: #38bdf8;
-            --bg-glass: rgba(13, 20, 38, 0.75);
+            --accent-red: var(--accent);
+            --accent-green: var(--ok);
+            --accent-purple: var(--violet);
+            --accent-amber: var(--sun);
+            --accent-cyan: var(--sky);
+            --bg-glass: var(--bg-2);
             --border-glass: rgba(255, 255, 255, 0.08);
             --border-glass-bright: rgba(255, 255, 255, 0.16);
         }
 
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: #060913;
-            color: #f1f5f9;
+            font-family: var(--font-body);
+            background: var(--bg);
+            color: var(--ink);
             min-height: 100vh;
             overflow-x: hidden;
         }
@@ -45,7 +46,7 @@
             transform: translateX(-50%);
             width: 800px;
             height: 400px;
-            background: radial-gradient(ellipse at center, rgba(255, 82, 82, 0.15) 0%, rgba(56, 189, 248, 0.08) 50%, transparent 75%);
+            background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 15%, transparent) 0%, color-mix(in srgb, var(--sky) 8%, transparent) 50%, transparent 75%);
             pointer-events: none;
             z-index: 0;
             filter: blur(60px);
@@ -66,7 +67,7 @@
             justify-content: space-between;
             padding: 14px 24px;
             border-radius: 18px;
-            background: rgba(10, 15, 30, 0.85);
+            background: var(--bg-2);
             backdrop-filter: blur(16px);
             border: 1px solid var(--border-glass);
             margin-bottom: 28px;
@@ -76,10 +77,10 @@
             display: flex;
             align-items: center;
             gap: 10px;
-            font-family: 'Outfit', sans-serif;
+            font-family: var(--font-display);
             font-weight: 800;
             font-size: 1.25rem;
-            color: #fff;
+            color: var(--text-bright);
             text-decoration: none;
         }
 
@@ -97,7 +98,7 @@
         }
 
         .cuenta-links a {
-            color: #94a3b8;
+            color: var(--ink-2);
             text-decoration: none;
             font-size: 0.88rem;
             font-weight: 600;
@@ -108,12 +109,12 @@
         }
 
         .cuenta-links a:hover {
-            color: #fff;
+            color: var(--text-bright);
         }
 
         /* User Header Card */
         .user-hero {
-            background: linear-gradient(135deg, rgba(17, 24, 48, 0.85) 0%, rgba(10, 15, 30, 0.95) 100%);
+            background: linear-gradient(135deg, var(--bg-2) 0%, var(--bg-2) 100%);
             border: 1px solid var(--border-glass-bright);
             border-radius: 24px;
             padding: 28px 32px;
@@ -135,7 +136,7 @@
             left: 0;
             right: 0;
             height: 3px;
-            background: linear-gradient(90deg, #ff5252, #a855f7, #38bdf8, #00ff88);
+            background: linear-gradient(90deg, var(--accent), var(--violet), var(--sky), var(--ok));
         }
 
         .user-hero-left {
@@ -158,10 +159,10 @@
         }
 
         .user-hero-info h1 {
-            font-family: 'Outfit', sans-serif;
+            font-family: var(--font-display);
             font-size: 1.8rem;
             font-weight: 800;
-            color: #fff;
+            color: var(--text-bright);
             margin: 0 0 6px 0;
             display: flex;
             align-items: center;
@@ -185,31 +186,31 @@
             border-radius: 20px;
             background: rgba(255, 255, 255, 0.06);
             border: 1px solid var(--border-glass);
-            color: #cbd5e1;
+            color: var(--ink);
         }
 
         .badge-pill.level {
-            background: rgba(168, 85, 247, 0.15);
-            border-color: rgba(168, 85, 247, 0.35);
-            color: #c084fc;
+            background: color-mix(in srgb, var(--violet) 15%, transparent);
+            border-color: color-mix(in srgb, var(--violet) 35%, transparent);
+            color: var(--violet-2);
         }
 
         .badge-pill.xp {
-            background: rgba(0, 255, 136, 0.12);
-            border-color: rgba(0, 255, 136, 0.3);
-            color: #00ff88;
+            background: color-mix(in srgb, var(--ok) 12%, transparent);
+            border-color: color-mix(in srgb, var(--ok) 30%, transparent);
+            color: var(--ok);
         }
 
         .badge-pill.sanctions-count {
-            background: rgba(255, 82, 82, 0.15);
-            border-color: rgba(255, 82, 82, 0.35);
-            color: #ff6b6b;
+            background: color-mix(in srgb, var(--accent) 15%, transparent);
+            border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+            color: var(--bad);
         }
 
         .badge-pill.clean {
-            background: rgba(34, 197, 94, 0.15);
-            border-color: rgba(34, 197, 94, 0.35);
-            color: #4ade80;
+            background: color-mix(in srgb, var(--ok) 15%, transparent);
+            border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+            color: var(--ok);
         }
 
         /* Tabs Nav */
@@ -217,7 +218,7 @@
             display: flex;
             gap: 10px;
             padding: 6px;
-            background: rgba(13, 20, 38, 0.6);
+            background: var(--bg-2);
             border: 1px solid var(--border-glass);
             border-radius: 16px;
             margin-bottom: 28px;
@@ -232,7 +233,7 @@
         .tab-btn {
             background: transparent;
             border: none;
-            color: #94a3b8;
+            color: var(--ink-2);
             font-family: inherit;
             font-size: 0.92rem;
             font-weight: 700;
@@ -247,15 +248,15 @@
         }
 
         .tab-btn:hover {
-            color: #fff;
+            color: var(--text-bright);
             background: rgba(255, 255, 255, 0.05);
         }
 
         .tab-btn.active {
-            background: linear-gradient(135deg, rgba(255, 82, 82, 0.25) 0%, rgba(168, 85, 247, 0.25) 100%);
-            color: #fff;
-            border: 1px solid rgba(255, 82, 82, 0.4);
-            box-shadow: 0 4px 15px rgba(255, 82, 82, 0.15);
+            background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 25%, transparent) 0%, color-mix(in srgb, var(--violet) 25%, transparent) 100%);
+            color: var(--text-bright);
+            border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+            box-shadow: 0 4px 15px color-mix(in srgb, var(--accent) 15%, transparent);
         }
 
         .tab-pane {
@@ -283,10 +284,10 @@
         }
 
         .section-header-row h2 {
-            font-family: 'Outfit', sans-serif;
+            font-family: var(--font-display);
             font-size: 1.45rem;
             font-weight: 800;
-            color: #fff;
+            color: var(--text-bright);
             margin: 0 0 4px 0;
             display: flex;
             align-items: center;
@@ -294,7 +295,7 @@
         }
 
         .section-header-row p {
-            color: #94a3b8;
+            color: var(--ink-2);
             font-size: 0.9rem;
             margin: 0;
         }
@@ -307,7 +308,7 @@
         }
 
         .sanction-item {
-            background: linear-gradient(145deg, rgba(17, 26, 51, 0.8) 0%, rgba(9, 14, 30, 0.9) 100%);
+            background: linear-gradient(145deg, rgba(17, 26, 51, 0.8) 0%, var(--bg-2) 100%);
             border: 1px solid var(--border-glass);
             border-radius: 18px;
             padding: 18px 22px;
@@ -324,11 +325,11 @@
         }
 
         .sanction-item.type-ban {
-            border-left: 4px solid #ef4444;
+            border-left: 4px solid var(--bad);
         }
 
         .sanction-item.type-timeout, .sanction-item.type-mute {
-            border-left: 4px solid #f59e0b;
+            border-left: 4px solid var(--sun);
         }
 
         .sanction-item.type-warn {
@@ -336,7 +337,7 @@
         }
 
         .sanction-item.type-kick {
-            border-left: 4px solid #a855f7;
+            border-left: 4px solid var(--violet);
         }
 
         .sanction-item-left {
@@ -357,7 +358,7 @@
             justify-content: center;
             font-weight: 800;
             font-size: 1.1rem;
-            color: #cbd5e1;
+            color: var(--ink);
             flex-shrink: 0;
             overflow: hidden;
             border: 1px solid rgba(255, 255, 255, 0.1);
@@ -389,7 +390,7 @@
             background: rgba(255, 255, 255, 0.08);
             padding: 2px 8px;
             border-radius: 6px;
-            color: #cbd5e1;
+            color: var(--ink);
         }
 
         .type-badge {
@@ -401,19 +402,19 @@
             text-transform: uppercase;
         }
 
-        .type-badge.ban { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
-        .type-badge.timeout { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+        .type-badge.ban { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent); }
+        .type-badge.timeout { background: color-mix(in srgb, var(--sun) 20%, transparent); color: var(--sun); border: 1px solid color-mix(in srgb, var(--sun) 35%, transparent); }
         .type-badge.warn { background: rgba(234, 179, 8, 0.2); color: #fde047; border: 1px solid rgba(234, 179, 8, 0.35); }
-        .type-badge.kick { background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35); }
+        .type-badge.kick { background: color-mix(in srgb, var(--violet) 20%, transparent); color: var(--violet-2); border: 1px solid color-mix(in srgb, var(--violet) 35%, transparent); }
 
         .guild-name-title {
             font-weight: 700;
-            color: #fff;
+            color: var(--text-bright);
             font-size: 0.95rem;
         }
 
         .sanction-reason {
-            color: #94a3b8;
+            color: var(--ink-2);
             font-size: 0.88rem;
             margin: 0 0 6px 0;
             white-space: normal;
@@ -425,7 +426,7 @@
             align-items: center;
             gap: 12px;
             font-size: 0.78rem;
-            color: #64748b;
+            color: var(--ink-3);
             flex-wrap: wrap;
         }
 
@@ -439,19 +440,19 @@
             border-radius: 20px;
         }
 
-        .status-active { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
-        .status-appealed { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); }
-        .status-pending { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
-        .status-rejected { background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
+        .status-active { background: color-mix(in srgb, var(--bad) 15%, transparent); color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent); }
+        .status-appealed { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent); }
+        .status-pending { background: color-mix(in srgb, var(--sun) 15%, transparent); color: var(--sun); border: 1px solid color-mix(in srgb, var(--sun) 30%, transparent); }
+        .status-rejected { background: color-mix(in srgb, var(--violet) 15%, transparent); color: var(--violet-2); border: 1px solid color-mix(in srgb, var(--violet) 30%, transparent); }
 
         .sanction-actions {
             flex-shrink: 0;
         }
 
         .btn-appeal {
-            background: linear-gradient(135deg, rgba(255, 82, 82, 0.2) 0%, rgba(245, 158, 11, 0.2) 100%);
-            border: 1px solid rgba(255, 82, 82, 0.4);
-            color: #fff !important;
+            background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, transparent) 0%, color-mix(in srgb, var(--sun) 20%, transparent) 100%);
+            border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+            color: var(--text-bright) !important;
             font-weight: 700;
             font-size: 0.82rem;
             padding: 8px 16px;
@@ -465,31 +466,31 @@
         }
 
         .btn-appeal:hover {
-            background: linear-gradient(135deg, rgba(255, 82, 82, 0.35) 0%, rgba(245, 158, 11, 0.35) 100%);
-            border-color: #ff5252;
+            background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 35%, transparent) 0%, color-mix(in srgb, var(--sun) 35%, transparent) 100%);
+            border-color: var(--accent);
             transform: translateY(-1px);
-            box-shadow: 0 4px 14px rgba(255, 82, 82, 0.25);
+            box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 25%, transparent);
         }
 
         /* Empty State */
         .clean-slate {
-            background: linear-gradient(145deg, rgba(13, 20, 38, 0.6) 0%, rgba(9, 14, 30, 0.8) 100%);
-            border: 1px solid rgba(34, 197, 94, 0.2);
+            background: linear-gradient(145deg, var(--bg-2) 0%, var(--bg-2) 100%);
+            border: 1px solid color-mix(in srgb, var(--ok) 20%, transparent);
             border-radius: 20px;
             padding: 40px 24px;
             text-align: center;
-            color: #94a3b8;
+            color: var(--ink-2);
         }
 
         .clean-slate-icon {
             font-size: 3rem;
-            color: #22c55e;
+            color: var(--ok);
             margin-bottom: 14px;
-            filter: drop-shadow(0 0 12px rgba(34, 197, 94, 0.3));
+            filter: drop-shadow(0 0 12px color-mix(in srgb, var(--ok) 30%, transparent));
         }
 
         .clean-slate h3 {
-            color: #fff;
+            color: var(--text-bright);
             font-size: 1.25rem;
             font-weight: 800;
             margin: 0 0 6px 0;
@@ -522,7 +523,7 @@
         }
 
         .modal-box {
-            background: #0d1428;
+            background: var(--bg);
             border: 1px solid var(--border-glass-bright);
             border-radius: 24px;
             width: 100%;
@@ -543,10 +544,10 @@
 
         .modal-header h3 {
             margin: 0;
-            font-family: 'Outfit', sans-serif;
+            font-family: var(--font-display);
             font-size: 1.2rem;
             font-weight: 800;
-            color: #fff;
+            color: var(--text-bright);
             display: flex;
             align-items: center;
             gap: 10px;
@@ -555,14 +556,14 @@
         .modal-close {
             background: transparent;
             border: none;
-            color: #94a3b8;
+            color: var(--ink-2);
             font-size: 1.2rem;
             cursor: pointer;
             transition: color 0.2s;
         }
 
         .modal-close:hover {
-            color: #fff;
+            color: var(--text-bright);
         }
 
         .modal-body {
@@ -576,7 +577,7 @@
             padding: 12px 16px;
             margin-bottom: 18px;
             font-size: 0.85rem;
-            color: #cbd5e1;
+            color: var(--ink);
         }
 
         .modal-textarea {
@@ -586,7 +587,7 @@
             border: 1px solid var(--border-glass-bright);
             border-radius: 12px;
             padding: 12px 14px;
-            color: #fff;
+            color: var(--text-bright);
             font-family: inherit;
             font-size: 0.9rem;
             resize: vertical;
@@ -596,14 +597,14 @@
         }
 
         .modal-textarea:focus {
-            border-color: #38bdf8;
+            border-color: var(--sky);
         }
 
         .modal-hint {
             display: flex;
             justify-content: space-between;
             font-size: 0.75rem;
-            color: #64748b;
+            color: var(--ink-3);
             margin-top: 6px;
         }
 
@@ -617,16 +618,16 @@
 
         .modal-feedback.err {
             display: block;
-            background: rgba(239, 68, 68, 0.15);
-            color: #f87171;
-            border: 1px solid rgba(239, 68, 68, 0.3);
+            background: color-mix(in srgb, var(--bad) 15%, transparent);
+            color: var(--bad);
+            border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent);
         }
 
         .modal-feedback.ok {
             display: block;
-            background: rgba(34, 197, 94, 0.15);
-            color: #4ade80;
-            border: 1px solid rgba(34, 197, 94, 0.3);
+            background: color-mix(in srgb, var(--ok) 15%, transparent);
+            color: var(--ok);
+            border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent);
         }
 
         .modal-footer {
@@ -652,7 +653,7 @@
         }
 
         .ranking-card {
-            background: linear-gradient(145deg, rgba(17, 26, 51, 0.85) 0%, rgba(9, 14, 30, 0.95) 100%);
+            background: linear-gradient(145deg, rgba(17, 26, 51, 0.85) 0%, var(--bg-2) 100%);
             border: 1px solid var(--border-glass);
             border-radius: 20px;
             padding: 24px;
@@ -669,10 +670,10 @@
         }
 
         .ranking-card-header h3 {
-            font-family: 'Outfit', sans-serif;
+            font-family: var(--font-display);
             font-size: 1.25rem;
             font-weight: 800;
-            color: #fff;
+            color: var(--text-bright);
             margin: 0;
             display: flex;
             align-items: center;
@@ -681,7 +682,7 @@
 
         .ranking-card-header span {
             font-size: 0.78rem;
-            color: #94a3b8;
+            color: var(--ink-2);
             background: rgba(255, 255, 255, 0.05);
             padding: 3px 10px;
             border-radius: 12px;
@@ -710,22 +711,22 @@
         }
 
         .ranking-item.self-highlight {
-            background: rgba(56, 189, 248, 0.08);
-            border-color: rgba(56, 189, 248, 0.3);
+            background: color-mix(in srgb, var(--sky) 8%, transparent);
+            border-color: color-mix(in srgb, var(--sky) 30%, transparent);
         }
 
         .rank-pos {
-            font-family: 'Outfit', sans-serif;
+            font-family: var(--font-display);
             font-weight: 900;
             font-size: 1.05rem;
             width: 28px;
             text-align: center;
             flex-shrink: 0;
-            color: #64748b;
+            color: var(--ink-3);
         }
 
-        .rank-pos.pos-1 { color: #f59e0b; font-size: 1.3rem; }
-        .rank-pos.pos-2 { color: #cbd5e1; font-size: 1.2rem; }
+        .rank-pos.pos-1 { color: var(--sun); font-size: 1.3rem; }
+        .rank-pos.pos-2 { color: var(--ink); font-size: 1.2rem; }
         .rank-pos.pos-3 { color: #d97706; font-size: 1.15rem; }
 
         .rank-avatar {
@@ -744,7 +745,7 @@
 
         .rank-name {
             font-weight: 700;
-            color: #fff;
+            color: var(--text-bright);
             font-size: 0.92rem;
             white-space: nowrap;
             overflow: hidden;
@@ -753,7 +754,7 @@
 
         .rank-sub {
             font-size: 0.78rem;
-            color: #94a3b8;
+            color: var(--ink-2);
             display: flex;
             align-items: center;
             gap: 8px;
@@ -767,13 +768,13 @@
         .rank-score-val {
             font-family: 'JetBrains Mono', monospace;
             font-weight: 700;
-            color: #00ff88;
+            color: var(--ok);
             font-size: 0.92rem;
         }
 
         .rank-score-label {
             font-size: 0.72rem;
-            color: #64748b;
+            color: var(--ink-3);
         }
 
         /* Linked Guilds Cards Grid */
@@ -784,7 +785,7 @@
         }
 
         .guild-card {
-            background: linear-gradient(145deg, rgba(17, 26, 51, 0.8) 0%, rgba(9, 14, 30, 0.9) 100%);
+            background: linear-gradient(145deg, rgba(17, 26, 51, 0.8) 0%, var(--bg-2) 100%);
             border: 1px solid var(--border-glass);
             border-radius: 18px;
             padding: 18px;
@@ -816,7 +817,7 @@
 
         .guild-card-title {
             font-weight: 800;
-            color: #fff;
+            color: var(--text-bright);
             font-size: 0.98rem;
             line-height: 1.25;
             overflow: hidden;
@@ -829,7 +830,7 @@
             align-items: center;
             justify-content: space-between;
             font-size: 0.82rem;
-            color: #94a3b8;
+            color: var(--ink-2);
             background: rgba(0, 0, 0, 0.25);
             padding: 8px 12px;
             border-radius: 10px;
@@ -839,7 +840,7 @@
         .music-panel {
             padding: 24px;
             border-radius: 24px;
-            background: linear-gradient(145deg, rgba(17, 26, 51, 0.88) 0%, rgba(9, 14, 30, 0.95) 100%);
+            background: linear-gradient(145deg, rgba(17, 26, 51, 0.88) 0%, var(--bg-2) 100%);
             border: 1px solid var(--border-glass);
         }
         .music-header {
@@ -858,7 +859,7 @@
             gap: 12px;
             font-size: 1.25rem;
             font-weight: 800;
-            color: #fff;
+            color: var(--text-bright);
         }
         .music-header-title i.fa-spotify {
             color: #1DB954;
@@ -879,10 +880,10 @@
             padding: 6px 14px;
             border-radius: 20px;
             font-size: 13px;
-            color: #94a3b8;
+            color: var(--ink-2);
         }
         .music-user-badge a {
-            color: #ff6b6b;
+            color: var(--bad);
             font-weight: 700;
             text-decoration: none;
         }
@@ -946,13 +947,13 @@
         .player-title {
             font-size: 1.25rem;
             font-weight: 800;
-            color: #fff;
+            color: var(--text-bright);
             margin: 0 0 4px 0;
         }
         .player-title a { color: inherit; text-decoration: none; }
-        .player-artist { font-size: 0.95rem; font-weight: 600; color: #cbd5e1; margin: 0 0 4px 0; }
-        .player-album { font-size: 0.85rem; color: #64748b; margin: 0 0 10px 0; }
-        .player-stats { display: flex; align-items: center; gap: 14px; font-size: 12px; color: #94a3b8; flex-wrap: wrap; }
+        .player-artist { font-size: 0.95rem; font-weight: 600; color: var(--ink); margin: 0 0 4px 0; }
+        .player-album { font-size: 0.85rem; color: var(--ink-3); margin: 0 0 10px 0; }
+        .player-stats { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--ink-2); flex-wrap: wrap; }
         .player-stats span { display: inline-flex; align-items: center; gap: 5px; }
         .btn-spotify {
             background: #1DB954;
@@ -986,7 +987,7 @@
         .mini-top-card h4 {
             margin: 0 0 12px 0;
             font-size: 0.95rem;
-            color: #94a3b8;
+            color: var(--ink-2);
             font-weight: 700;
             display: flex;
             align-items: center;
@@ -1002,14 +1003,14 @@
             align-items: center;
             gap: 10px;
             font-size: 13px;
-            color: #cbd5e1;
+            color: var(--ink);
             padding: 6px 8px;
             border-radius: 8px;
             background: rgba(255, 255, 255, 0.02);
         }
         .mini-rank {
             font-weight: 800;
-            color: #64748b;
+            color: var(--ink-3);
             width: 18px;
             text-align: center;
             font-size: 12px;
@@ -1029,11 +1030,11 @@
         }
         .mini-name {
             font-weight: 600;
-            color: #f1f5f9;
+            color: var(--ink);
         }
         .mini-name a { color: inherit; text-decoration: none; }
-        .mini-sub { font-size: 11px; color: #64748b; }
-        .mini-count { font-size: 11.5px; color: #94a3b8; font-weight: 600; flex-shrink: 0; }
+        .mini-sub { font-size: 11px; color: var(--ink-3); }
+        .mini-count { font-size: 11.5px; color: var(--ink-2); font-weight: 600; flex-shrink: 0; }
 
         .connect-box {
             text-align: center;
@@ -1050,7 +1051,7 @@
         .connect-input {
             background: rgba(0, 0, 0, 0.4);
             border: 1px solid rgba(255, 255, 255, 0.15);
-            color: #fff;
+            color: var(--text-bright);
             padding: 10px 16px;
             border-radius: 12px;
             font-size: 14px;
@@ -1065,16 +1066,106 @@
             display: none;
         }
         .music-msg.err {
-            background: rgba(239, 68, 68, 0.15);
-            color: #f87171;
-            border: 1px solid rgba(239, 68, 68, 0.3);
+            background: color-mix(in srgb, var(--bad) 15%, transparent);
+            color: var(--bad);
+            border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent);
             display: block;
         }
         .music-msg.ok {
-            background: rgba(34, 197, 94, 0.15);
-            color: #4ade80;
-            border: 1px solid rgba(34, 197, 94, 0.3);
+            background: color-mix(in srgb, var(--ok) 15%, transparent);
+            color: var(--ok);
+            border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent);
             display: block;
+        }
+
+        /* ==================================================================
+           Piel de Dabot (dabot.css): fondo de puntos, bordes de 2px, sombras
+           duras, píldoras y tarjetas con barra lateral. Va al final para
+           ganar a las reglas de arriba, que solo llevan los colores.
+           ================================================================== */
+        body { background-image: radial-gradient(var(--dots) 1.2px, transparent 1.7px); background-size: 24px 24px; background-position: 12px 12px; }
+        .ambient-glow { display: none; }
+        .cuenta-nav {
+            position: sticky; top: 10px; z-index: 50;
+            padding: 10px 12px 10px 16px;
+            background: color-mix(in srgb, var(--bg-2) 92%, transparent);
+            -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+            border: var(--b) solid var(--line);
+            border-radius: 999px;
+        }
+        .cuenta-brand { color: var(--ink); font-family: var(--font-display); letter-spacing: -0.04em; }
+        .cuenta-brand i { font-style: normal; color: var(--accent); }
+        .cuenta-brand img { border-radius: 50%; border: var(--b) solid var(--ink); box-shadow: 2px 2px 0 var(--violet); }
+        .cuenta-links { gap: 4px; }
+        .cuenta-links a { padding: 6px 11px; border-radius: 999px; color: var(--ink-2); }
+        .cuenta-links a:hover { color: var(--ink); background: var(--bg-3); }
+
+        .user-hero {
+            background: var(--bg-2);
+            border: var(--b) solid var(--ink);
+            border-left: 8px solid var(--accent);
+            border-radius: var(--r-l);
+            box-shadow: 8px 8px 0 var(--violet);
+        }
+        .user-hero::before { display: none; }
+        .user-avatar-img { border: var(--b) solid var(--ink); box-shadow: 3px 3px 0 var(--violet); }
+        .user-hero-info h1 { letter-spacing: -0.04em; color: var(--text-bright); }
+        .badge-pill { border-radius: 999px; border-width: 1.5px; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; }
+
+        .cuenta-tabs { padding: 5px; background: var(--bg-2); border: var(--b) solid var(--line); border-radius: 999px; }
+        .tab-btn { border: 0; border-radius: 999px; color: var(--ink-2); font-family: var(--font-body); }
+        .tab-btn:hover { color: var(--ink); background: var(--bg-3); }
+        .tab-btn.active { background: var(--violet); color: var(--violet-ink); border: 0; box-shadow: 2px 2px 0 var(--hard); }
+        .section-header-row h2 { letter-spacing: -0.04em; }
+
+        .sanction-item, .ranking-card, .guild-card, .music-panel, .player-card, .mini-top-card, .connect-box {
+            background: var(--bg-2);
+            border: var(--b) solid var(--line);
+            border-radius: var(--r);
+            box-shadow: none;
+            -webkit-backdrop-filter: none; backdrop-filter: none;
+        }
+        .sanction-item { --tint: var(--line-2); border-left: 6px solid var(--tint); }
+        .sanction-item.type-ban { --tint: var(--bad); border-left: 6px solid var(--tint); }
+        .sanction-item.type-timeout, .sanction-item.type-mute { --tint: var(--sun); border-left: 6px solid var(--tint); }
+        .sanction-item.type-warn { --tint: var(--accent); border-left: 6px solid var(--tint); }
+        .sanction-item.type-kick { --tint: var(--violet); border-left: 6px solid var(--tint); }
+        .sanction-item:hover, .guild-card:hover {
+            border-color: var(--ink);
+            border-left-color: var(--tint, var(--violet));
+            transform: translate(-2px, -2px);
+            box-shadow: 4px 4px 0 var(--tint, var(--violet));
+        }
+        .guild-card { --tint: var(--accent); border-left: 6px solid var(--tint); }
+        .guilds-grid > .guild-card:nth-child(3n+2) { --tint: var(--violet); }
+        .guilds-grid > .guild-card:nth-child(3n) { --tint: var(--sea); }
+        .guild-card-icon, .guild-icon-wrap img, .rank-avatar { border-radius: 50%; }
+        .ranking-card { --tint: var(--accent); border-top: 6px solid var(--tint); }
+        .rankings-grid > .ranking-card:nth-child(2) { --tint: var(--violet); }
+        .case-pill, .type-badge, .sanction-status-badge { border-radius: 999px; font-family: var(--font-mono); }
+        .clean-slate { background: var(--bg-2); border: var(--b) dashed color-mix(in srgb, var(--ok) 45%, transparent); border-radius: var(--r-l); }
+
+        .btn-appeal {
+            background: var(--accent);
+            border: var(--b) solid var(--ink);
+            border-radius: 999px;
+            color: var(--accent-ink) !important;
+            box-shadow: 3px 3px 0 var(--violet);
+            transition: transform 0.12s var(--ease), box-shadow 0.12s var(--ease);
+        }
+        .btn-appeal:hover { background: var(--accent); border-color: var(--ink); transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--violet); }
+        .btn-spotify { border: var(--b) solid var(--ink); border-radius: 999px; box-shadow: 3px 3px 0 var(--hard); }
+
+        .modal-box { background: var(--bg-2); border: var(--b) solid var(--ink); border-radius: var(--r-l); box-shadow: 8px 8px 0 var(--violet); }
+        .modal-textarea, .connect-input { background: var(--bg); border: var(--b) solid var(--line-2); color: var(--ink); }
+        .modal-textarea { border-radius: var(--r-s); }
+        .connect-input { border-radius: 999px; }
+        .modal-textarea:focus, .connect-input:focus { outline: none; border-color: var(--violet-2); box-shadow: 3px 3px 0 var(--violet); }
+        .player-cover { border: var(--b) solid var(--ink); box-shadow: 4px 4px 0 var(--hard); }
+        @media (max-width: 720px) {
+            .cuenta-nav { position: static; flex-wrap: wrap; gap: 8px; border-radius: var(--r); }
+            .user-hero { box-shadow: 6px 6px 0 var(--violet); }
+            .cuenta-tabs { border-radius: var(--r); }
         }
     </style>
 </head>
@@ -1085,16 +1176,16 @@
         <!-- Topbar Navigation -->
         <header class="cuenta-nav">
             <a class="cuenta-brand" href="/">
-                <img src="/static/img/dabot-128.webp" alt="Dabot">
-                <span>Dabot <span style="color: #ff5252;">🦞</span></span>
+                <img src="/static/img/dabot-128.webp" width="32" height="32" alt="">
+                <span>Dabot<i>.</i></span>
             </a>
             <nav class="cuenta-links">
                 <a href="/servers"><i class="fas fa-compass"></i> Servidores</a>
                 <a href="/help"><i class="fas fa-terminal"></i> Comandos</a>
                 <a href="/dashboard"><i class="fas fa-sliders"></i> Panel</a>
-                <a href="/logout" style="color: #ef4444;"><i class="fas fa-sign-out-alt"></i> Salir</a>
+                <a href="/logout" style="color: var(--bad);"><i class="fas fa-sign-out-alt"></i> Salir</a>
                 <div class="lang-switch" role="group" aria-label="Language">
-                    <select data-lang-select style="background: rgba(255,255,255,0.06); border: 1px solid var(--border-glass); color: #cbd5e1; border-radius: 8px; padding: 4px 8px; font-size: 0.78rem;">
+                    <select data-lang-select>
                         <option value="es" selected>ES</option>
                         <option value="en">EN</option>
                         <option value="fr">FR</option>
@@ -1129,15 +1220,15 @@
         <!-- Tab Selection Navigation -->
         <nav class="cuenta-tabs">
             <button class="tab-btn active" data-tab="sanciones" data-onclick="switchTab('sanciones')">
-                <i class="fa-solid fa-scale-balanced" style="color: #ff5252;"></i>
+                <i class="fa-solid fa-scale-balanced" style="color: var(--accent);"></i>
                 <span>Sanciones & Apelaciones</span>
             </button>
             <button class="tab-btn" data-tab="rankings" data-onclick="switchTab('rankings')">
-                <i class="fa-solid fa-trophy" style="color: #fbbf24;"></i>
+                <i class="fa-solid fa-trophy" style="color: var(--sun);"></i>
                 <span>Rankings Globales</span>
             </button>
             <button class="tab-btn" data-tab="perfil" data-onclick="switchTab('perfil')">
-                <i class="fa-solid fa-server" style="color: #38bdf8;"></i>
+                <i class="fa-solid fa-server" style="color: var(--sky);"></i>
                 <span>Mis Servidores</span>
             </button>
             <button class="tab-btn" data-tab="musica" data-onclick="switchTab('musica')">
@@ -1150,17 +1241,17 @@
         <div class="tab-pane active" id="pane-sanciones">
             <div class="section-header-row">
                 <div>
-                    <h2><i class="fa-solid fa-shield-halved" style="color:#ff5252;"></i> Historial de Sanciones & Apelaciones</h2>
+                    <h2><i class="fa-solid fa-shield-halved" style="color:var(--accent);"></i> Historial de Sanciones & Apelaciones</h2>
                     <p>Consulta advertencias, silencios y expulsiones en cualquier servidor de Dabot y envía apelaciones formales.</p>
                 </div>
                 <div>
-                    <span id="sanctions-count-label" style="font-size:0.85rem; color:#94a3b8; font-weight:600;"></span>
+                    <span id="sanctions-count-label" style="font-size:0.85rem; color:var(--ink-2); font-weight:600;"></span>
                 </div>
             </div>
 
             <div id="sanctions-container" class="sanctions-list">
                 <div class="clean-slate">
-                    <i class="fa-solid fa-spinner fa-spin" style="font-size:2rem; color:#38bdf8;"></i>
+                    <i class="fa-solid fa-spinner fa-spin" style="font-size:2rem; color:var(--sky);"></i>
                     <p style="margin-top:12px;">Cargando tus sanciones y apelaciones...</p>
                 </div>
             </div>
@@ -1170,7 +1261,7 @@
         <div class="tab-pane" id="pane-rankings">
             <div class="section-header-row">
                 <div>
-                    <h2><i class="fa-solid fa-ranking-star" style="color:#fbbf24;"></i> Clasificación Global de la Comunidad</h2>
+                    <h2><i class="fa-solid fa-ranking-star" style="color:var(--sun);"></i> Clasificación Global de la Comunidad</h2>
                     <p>Los 10 usuarios más activos del bot y los servidores comunitarios más destacados.</p>
                 </div>
             </div>
@@ -1179,7 +1270,7 @@
                 <!-- Top 10 Usuarios -->
                 <div class="ranking-card">
                     <div class="ranking-card-header">
-                        <h3><i class="fa-solid fa-users" style="color:#a855f7;"></i> Top 10 Usuarios Globales</h3>
+                        <h3><i class="fa-solid fa-users" style="color:var(--violet);"></i> Top 10 Usuarios Globales</h3>
                         <span>Experiencia & Nivel</span>
                     </div>
                     <div id="top-users-list" class="ranking-list">
@@ -1192,7 +1283,7 @@
                 <!-- Top 10 Servidores -->
                 <div class="ranking-card">
                     <div class="ranking-card-header">
-                        <h3><i class="fa-solid fa-compass" style="color:#00ff88;"></i> Top 10 Servidores Dabot</h3>
+                        <h3><i class="fa-solid fa-compass" style="color:var(--ok);"></i> Top 10 Servidores Dabot</h3>
                         <span>Descubrimiento Web</span>
                     </div>
                     <div id="top-servers-list" class="ranking-list">
@@ -1208,7 +1299,7 @@
         <div class="tab-pane" id="pane-perfil">
             <div class="section-header-row">
                 <div>
-                    <h2><i class="fa-solid fa-network-wired" style="color:#38bdf8;"></i> Servidores Vinculados</h2>
+                    <h2><i class="fa-solid fa-network-wired" style="color:var(--sky);"></i> Servidores Vinculados</h2>
                     <p>Tus comunidades de Discord donde Dabot está presente y tu progreso en cada una.</p>
                 </div>
             </div>
@@ -1260,7 +1351,7 @@
     <div class="modal-overlay" id="appeal-modal">
         <div class="modal-box">
             <div class="modal-header">
-                <h3><i class="fa-solid fa-envelope-open-text" style="color:#ff5252;"></i> Enviar Apelación</h3>
+                <h3><i class="fa-solid fa-envelope-open-text" style="color:var(--accent);"></i> Enviar Apelación</h3>
                 <button class="modal-close" data-onclick="closeAppealModal()">&times;</button>
             </div>
             <div class="modal-body">
@@ -1269,7 +1360,7 @@
                     <strong>Servidor:</strong> <span id="m-guild-name">—</span><br>
                     <strong>Motivo original:</strong> <span id="m-reason">—</span>
                 </div>
-                <label style="font-size: 0.85rem; font-weight: 700; color: #cbd5e1; display: block; margin-bottom: 6px;">
+                <label style="font-size: 0.85rem; font-weight: 700; color: var(--ink); display: block; margin-bottom: 6px;">
                     Motivo y justificación de tu apelación:
                 </label>
                 <textarea id="appeal-reason-text" class="modal-textarea" placeholder="Explica con respeto y detalle por qué consideras que esta sanción debe ser revocada..." maxlength="1000" data-oninput="updateCharCount()"></textarea>
@@ -1358,7 +1449,7 @@
             if (!guilds.length) {
                 container.innerHTML = `
                     <div class="clean-slate" style="grid-column: 1 / -1;">
-                        <i class="fa-solid fa-server clean-slate-icon" style="color:#64748b;"></i>
+                        <i class="fa-solid fa-server clean-slate-icon" style="color:var(--ink-3);"></i>
                         <h3>Sin servidores vinculados</h3>
                         <p>No se encontraron servidores compartidos con Dabot donde tengas acceso.</p>
                         <a href="/servers" class="btn btn-primary" style="margin-top:12px; display:inline-flex; align-items:center; gap:8px;">
@@ -1377,12 +1468,12 @@
                             <img class="guild-card-icon" src="${icon}" alt="${escHtml(g.name)}">
                             <div style="min-width:0; flex:1;">
                                 <div class="guild-card-title" title="${escHtml(g.name)}">${escHtml(g.name)}</div>
-                                <span style="font-size:0.75rem; color:#94a3b8;">Nivel ${Number(g.level) || 0}</span>
+                                <span style="font-size:0.75rem; color:var(--ink-2);">Nivel ${Number(g.level) || 0}</span>
                             </div>
                         </div>
                         <div class="guild-card-stats">
-                            <span><i class="fa-solid fa-bolt" style="color:#00ff88;"></i> ${Number(g.xp || 0).toLocaleString()} XP</span>
-                            <span style="color:${g.infractions > 0 ? '#ff6b6b' : '#4ade80'};">
+                            <span><i class="fa-solid fa-bolt" style="color:var(--ok);"></i> ${Number(g.xp || 0).toLocaleString()} XP</span>
+                            <span style="color:${g.infractions > 0 ? 'var(--bad)' : 'var(--ok)'};">
                                 <i class="fa-solid ${g.infractions > 0 ? 'fa-triangle-exclamation' : 'fa-shield-halved'}"></i>
                                 ${Number(g.infractions) || 0} ${g.infractions === 1 ? 'sanción' : 'sanciones'}
                             </span>
@@ -1452,7 +1543,7 @@
                     } else if (inf.status === 'appealed') {
                         statusBadgeHtml = `<span class="sanction-status-badge status-appealed"><i class="fa-solid fa-check"></i> Revocada</span>`;
                     } else {
-                        statusBadgeHtml = `<span class="sanction-status-badge" style="background:rgba(255,255,255,0.06);color:#94a3b8;"><i class="fa-solid fa-clock-rotate-left"></i> Inactiva</span>`;
+                        statusBadgeHtml = `<span class="sanction-status-badge" style="background:rgba(255,255,255,0.06);color:var(--ink-2);"><i class="fa-solid fa-clock-rotate-left"></i> Inactiva</span>`;
                     }
 
                     // Format date
@@ -1505,7 +1596,7 @@
                 }).join('');
             } catch (err) {
                 console.error("Error loading infractions:", err);
-                container.innerHTML = '<div class="clean-slate" style="color:#ef4444;">Error al cargar el historial de sanciones</div>';
+                container.innerHTML = '<div class="clean-slate" style="color:var(--bad);">Error al cargar el historial de sanciones</div>';
             }
         }
 
@@ -1641,10 +1732,10 @@
                                 <div class="rank-pos ${posClass}">${posBadge}</div>
                                 <img class="rank-avatar" src="${safeUrl(u.avatar, 'https://cdn.discordapp.com/embed/avatars/0.png')}" alt="${escHtml(u.username)}">
                                 <div class="rank-info">
-                                    <div class="rank-name">${escHtml(u.username)} ${isSelf ? '<span style="font-size:0.75rem; color:#38bdf8; font-weight:800;">(Tú)</span>' : ''}</div>
+                                    <div class="rank-name">${escHtml(u.username)} ${isSelf ? '<span style="font-size:0.75rem; color:var(--sky); font-weight:800;">(Tú)</span>' : ''}</div>
                                     <div class="rank-sub">
                                         <span>Nivel ${Number(u.level) || 0}</span>
-                                        ${u.wealth > 0 ? `<span>· <i class="fa-solid fa-coins" style="color:#fbbf24;"></i> ${Number(u.wealth).toLocaleString()}</span>` : ''}
+                                        ${u.wealth > 0 ? `<span>· <i class="fa-solid fa-coins" style="color:var(--sun);"></i> ${Number(u.wealth).toLocaleString()}</span>` : ''}
                                     </div>
                                 </div>
                                 <div class="rank-score">
@@ -1677,7 +1768,7 @@
                                 <div class="rank-info">
                                     <div class="rank-name">${escHtml(s.name)}</div>
                                     <div class="rank-sub">
-                                        <span><i class="fa-solid fa-users" style="color:#00ff88;"></i> ${Number(s.member_count).toLocaleString()} miembros</span>
+                                        <span><i class="fa-solid fa-users" style="color:var(--ok);"></i> ${Number(s.member_count).toLocaleString()} miembros</span>
                                         ${s.category ? `<span>· ${escHtml(s.category)}</span>` : ''}
                                     </div>
                                 </div>
@@ -1720,7 +1811,7 @@
                     }
                 }
             } catch (err) {
-                container.innerHTML = '<div class="clean-slate" style="color: #ef4444;">Error al cargar datos de música</div>';
+                container.innerHTML = '<div class="clean-slate" style="color: var(--bad);">Error al cargar datos de música</div>';
             }
         }
 
@@ -1732,8 +1823,8 @@
                         <i class="fa-brands fa-spotify" style="color: #1DB954; font-size: 2.2rem;"></i>
                         <i class="fa-brands fa-lastfm" style="color: #ba0000; font-size: 2.2rem;"></i>
                     </div>
-                    <h3 style="color:#fff; font-size:1.3rem; margin:0 0 6px 0;">Conectar Spotify & Last.fm</h3>
-                    <p style="color:#94a3b8; font-size:0.9rem; margin-bottom:18px;">Vincula tu cuenta de Last.fm para ver en tiempo real lo que escuchas en Spotify o Apple Music, tus scrobbles y gráficos con los comandos <strong>/fm</strong> y <strong>/np</strong> en Discord.</p>
+                    <h3 style="color:var(--text-bright); font-size:1.3rem; margin:0 0 6px 0;">Conectar Spotify & Last.fm</h3>
+                    <p style="color:var(--ink-2); font-size:0.9rem; margin-bottom:18px;">Vincula tu cuenta de Last.fm para ver en tiempo real lo que escuchas en Spotify o Apple Music, tus scrobbles y gráficos con los comandos <strong>/fm</strong> y <strong>/np</strong> en Discord.</p>
                     <form class="connect-form" data-onsubmit="linkLastFm(event)">
                         <input type="text" id="lastfm-username-input" class="connect-input" placeholder="Tu usuario de Last.fm (ej: davito_03)" required autocomplete="off">
                         <button type="submit" class="btn btn-primary" id="btn-link-lastfm">
@@ -1741,8 +1832,8 @@
                         </button>
                     </form>
                     <div id="connect-feedback" class="music-msg"></div>
-                    <div style="margin-top:14px; font-size:12px; color:#64748b;">
-                        ¿No tienes cuenta? <a href="https://www.last.fm/join" target="_blank" rel="noopener" style="color:#38bdf8;">Crea una cuenta gratis en Last.fm</a> y conecta Spotify en su web.
+                    <div style="margin-top:14px; font-size:12px; color:var(--ink-3);">
+                        ¿No tienes cuenta? <a href="https://www.last.fm/join" target="_blank" rel="noopener" style="color:var(--sky);">Crea una cuenta gratis en Last.fm</a> y conecta Spotify en su web.
                     </div>
                 </div>
             `;
@@ -1820,7 +1911,7 @@
                             <span>·</span>
                             <span><i class="fa-solid fa-headphones"></i> ${escHtml(scrobblesStr)} scrobbles</span>
                         </div>
-                        <button class="btn btn-ghost btn-sm" data-onclick="unlinkLastFm()" title="Desvincular cuenta" style="color: #ef4444;">
+                        <button class="btn btn-ghost btn-sm" data-onclick="unlinkLastFm()" title="Desvincular cuenta" style="color: var(--bad);">
                             <i class="fa-solid fa-unlink"></i> Desvincular
                         </button>
                     </div>
@@ -1853,7 +1944,7 @@
                 if (!d.linked || !d.track) {
                     container.innerHTML = `
                         <div class="player-card" style="justify-content: center; padding: 24px; text-align: center;">
-                            <div style="color: #94a3b8;">
+                            <div style="color: var(--ink-2);">
                                 <i class="fa-solid fa-music" style="font-size: 2rem; margin-bottom: 10px; opacity: 0.5;"></i>
                                 <p style="margin: 0;">No hay reproducciones recientes en Last.fm todavía.</p>
                                 <span style="font-size: 12px; opacity: 0.7;">¡Reproduce una canción en Spotify para verla aquí y en Discord!</span>
@@ -1878,7 +1969,7 @@
                             ` : ''}
                         </div>
                         <div class="player-details">
-                            <div style="display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:800; text-transform:uppercase; padding:3px 8px; border-radius:10px; margin-bottom:6px; ${isLive ? 'background:rgba(29,185,84,0.15);color:#1DB954;border:1px solid rgba(29,185,84,0.3);' : 'background:rgba(255,255,255,0.08);color:#94a3b8;'}">
+                            <div style="display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:800; text-transform:uppercase; padding:3px 8px; border-radius:10px; margin-bottom:6px; ${isLive ? 'background:rgba(29,185,84,0.15);color:#1DB954;border:1px solid rgba(29,185,84,0.3);' : 'background:rgba(255,255,255,0.08);color:var(--ink-2);'}">
                                 <i class="fa-solid ${isLive ? 'fa-signal' : 'fa-clock'}"></i>
                                 ${isLive ? 'Reproduciendo ahora' : 'Última escuchada'}
                             </div>
@@ -1981,13 +2072,13 @@
                 tbody.innerHTML = sessions.map(s => {
                     const isCurrent = s.is_current;
                     const badge = isCurrent
-                        ? '<span class="status-badge" style="background:rgba(0,255,136,0.15);color:var(--accent-green);"><i class="fa-solid fa-circle-check"></i> Sesión actual</span>'
-                        : '<span class="status-badge" style="background:rgba(148,163,184,0.15);color:#94a3b8;"><i class="fa-solid fa-laptop"></i> Activa</span>';
+                        ? '<span class="status-badge" style="background:color-mix(in srgb, var(--ok) 15%, transparent);color:var(--accent-green);"><i class="fa-solid fa-circle-check"></i> Sesión actual</span>'
+                        : '<span class="status-badge" style="background:rgba(148,163,184,0.15);color:var(--ink-2);"><i class="fa-solid fa-laptop"></i> Activa</span>';
                     const ua = s.user_agent ? escHtml(String(s.user_agent).substring(0, 65)) + (s.user_agent.length > 65 ? '...' : '') : 'Navegador desconocido';
                     const ip = s.ip ? escHtml(s.ip) : '—';
                     const lastActive = s.last_seen ? new Date(s.last_seen * 1000).toLocaleString() : 'Recientemente';
                     return `<tr>
-                        <td><i class="fa-solid fa-display" style="color:#94a3b8;margin-right:8px;"></i><b>${ua}</b></td>
+                        <td><i class="fa-solid fa-display" style="color:var(--ink-2);margin-right:8px;"></i><b>${ua}</b></td>
                         <td><code style="background:rgba(255,255,255,0.06);padding:2px 6px;border-radius:4px;font-size:0.85rem;">${ip}</code></td>
                         <td>${lastActive}</td>
                         <td style="text-align:right;">${badge}</td>

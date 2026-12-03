@@ -1,10 +1,12 @@
 // Sube el número al cambiar la lista: al activarse, el service worker borra la caché anterior
 // (si no, cada versión vieja de cada fichero se queda guardada en el navegador).
-const CACHE_NAME = 'dabot-pwa-v9';
+const CACHE_NAME = 'dabot-pwa-v11';
 const STATIC_ASSETS = [
   '/',
   '/static/css/style.css?v=7.6',
-  '/static/css/dashboard.css?v=1',
+  '/static/css/dabot.css?v=1',
+  '/static/css/dashboard.css?v=2',
+  '/static/css/landing.css?v=2',
   '/static/img/dabot-128.webp',
   '/static/img/favicon.svg',
   '/static/js/i18n.js?v=5.7',

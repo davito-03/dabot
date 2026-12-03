@@ -7,550 +7,193 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Comandos de Dabot — Catálogo Completo & Centro de Ayuda</title>
     <meta name="description" content="Explora todos los comandos de Dabot: economía nativa Langosta, música Hi-Fi con letras sincronizadas, inteligencia artificial, moderación, tickets y niveles.">
-    <link rel="icon" href="https://davito.es/media/dabot.png">
+    <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=20261024">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png?v=20261024">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=20261024">
     <link rel="manifest" href="/manifest.json">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#00ff88">
+    <meta name="theme-color" content="#100b09">
     
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Tipografía local -->
+    <link rel="preload" href="/static/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
     
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     
     <!-- Base styles -->
     <link rel="stylesheet" href="/static/css/style.css?v=7.6">
+    <link rel="stylesheet" href="/static/css/dabot.css?v=1">
 
     <style>
-        :root {
-            --accent-green: #00ff88;
-            --accent-cyan: #38bdf8;
-            --accent-orange: #fb923c;
-            --accent-purple: #c084fc;
-            --card-glass: rgba(14, 22, 44, 0.75);
-            --card-border: rgba(255, 255, 255, 0.08);
-            --card-border-hover: rgba(0, 255, 136, 0.35);
-        }
-
-        body {
-            background-color: #060913;
-            background-image: 
-                radial-gradient(at 0% 0%, rgba(0, 255, 136, 0.08) 0px, transparent 50%),
-                radial-gradient(at 100% 0%, rgba(56, 189, 248, 0.08) 0px, transparent 50%),
-                radial-gradient(at 50% 50%, rgba(192, 132, 252, 0.04) 0px, transparent 50%);
-            background-attachment: fixed;
-            min-height: 100vh;
-            color: #f1f5f9;
-            font-family: var(--font, 'Inter', sans-serif);
-        }
-
-        .hero-title-gradient {
-            background: linear-gradient(135deg, #ffffff 30%, #00ff88 80%, #38bdf8 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
+        /* Comandos: lo común sale de dabot.css; aquí solo lo de esta página */
+        .hp-shell { max-width: 1280px; margin: 0 auto; padding: 0 20px; }
+        .hp-hero { text-align: center; padding: 18px 0 25px; }
+        .hp-title { margin: 16px 0 16px; font-size: clamp(2.4rem, 5.4vw, 4rem); font-weight: 800; letter-spacing: -0.05em; line-height: 1; color: var(--text-bright); }
+        .hp-title em { font-style: normal; color: var(--accent); }
+        .hp-lead { max-width: 720px; margin: 0 auto 28px; color: var(--ink-2); font-size: 1.08rem; line-height: 1.6; }
+        .hp-stats { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 32px; }
+        .hp-stat { display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 14px; background: var(--bg-2); border: var(--b) solid var(--line); border-left: 5px solid var(--tint); border-radius: var(--r); text-align: left; }
+        .hp-stat > i { color: var(--tint); font-size: 1.1rem; }
+        .hp-stat b { display: block; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.03em; color: var(--text-bright); }
+        .hp-stat small { display: block; font-family: var(--font-mono); font-size: 0.68rem; color: var(--ink-3); text-transform: lowercase; }
+        .hp-hint { display: flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-3); }
+        .hp-sub-label { margin-right: 4px; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; color: var(--ink-3); text-transform: lowercase; }
+        .hp-count { font-family: var(--font-mono); font-size: 0.8rem; color: var(--ink-2); }
 
         .search-wrapper {
             position: relative;
-            background: rgba(14, 22, 44, 0.85);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            box-shadow: 0 15px 35px -10px rgba(0, 0, 0, 0.6), 0 0 25px rgba(0, 255, 136, 0.08);
-            border-radius: 18px;
-            transition: all 0.25s ease;
+            background: var(--bg-2);
+            border: var(--b) solid var(--line-2);
+            border-radius: 999px;
+            transition: border-color 0.12s, box-shadow 0.12s var(--ease), transform 0.12s var(--ease);
         }
-
-        .search-wrapper:focus-within {
-            border-color: rgba(0, 255, 136, 0.5);
-            box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.8), 0 0 35px rgba(0, 255, 136, 0.2);
-            transform: translateY(-2px);
-        }
-
-        .search-input {
-            width: 100%;
-            padding: 16px 52px 16px 50px;
-            background: transparent;
-            border: none;
-            color: #ffffff;
-            font-size: 1.05rem;
-            outline: none;
-            font-family: var(--font);
-        }
-
-        .search-input::placeholder {
-            color: #64748b;
-        }
-
-        .search-icon {
-            position: absolute;
-            left: 20px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: #94a3b8;
-            font-size: 1.1rem;
-            pointer-events: none;
-        }
-
+        .search-wrapper:focus-within { border-color: var(--violet-2); box-shadow: 4px 4px 0 var(--violet); transform: translate(-2px, -2px); }
+        .search-input { width: 100%; padding: 16px 52px 16px 50px; background: transparent; border: none; color: var(--ink); font-family: var(--font-body); font-size: 1.05rem; outline: none; }
+        .search-input::placeholder { color: var(--ink-3); }
+        .search-icon { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); color: var(--ink-3); font-size: 1.05rem; pointer-events: none; }
         .search-clear {
-            position: absolute;
-            right: 18px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: rgba(255, 255, 255, 0.1);
-            border: none;
-            color: #94a3b8;
-            border-radius: 50%;
-            width: 28px;
-            height: 28px;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.2s;
+            position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+            display: none; align-items: center; justify-content: center;
+            width: 30px; height: 30px;
+            background: var(--bg-3); border: 1.5px solid var(--line-2); border-radius: 50%;
+            color: var(--ink-2); cursor: pointer; transition: color 0.12s, border-color 0.12s;
         }
+        .search-clear:hover { color: var(--ink); border-color: var(--ink); }
 
-        .search-clear:hover {
-            background: rgba(255, 255, 255, 0.2);
-            color: #ffffff;
-        }
-
-        /* Category pills scrollbar */
-        .category-scroll {
-            display: flex;
-            gap: 10px;
-            overflow-x: auto;
-            padding: 8px 4px 14px 4px;
-            scrollbar-width: thin;
-            scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
-        }
-
+        .category-scroll { display: flex; gap: 8px; overflow-x: auto; padding: 8px 4px 14px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
         .cat-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 10px 18px;
-            border-radius: 999px;
-            background: rgba(15, 23, 42, 0.7);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            color: #94a3b8;
-            font-size: 0.9rem;
-            font-weight: 600;
-            cursor: pointer;
-            white-space: nowrap;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-            user-select: none;
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 15px;
+            background: transparent; border: var(--b) solid var(--line-2); border-radius: 999px;
+            color: var(--ink-2); font-family: var(--font-body); font-size: 0.9rem; font-weight: 700;
+            cursor: pointer; white-space: nowrap; user-select: none;
+            transition: color 0.12s, border-color 0.12s, background-color 0.12s, box-shadow 0.12s;
         }
+        .cat-pill:hover { color: var(--ink); border-color: var(--ink); }
+        .cat-pill.active { color: var(--violet-ink); background: var(--violet); border-color: var(--ink); box-shadow: 3px 3px 0 var(--hard); }
+        .cat-pill .count { padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 9%, transparent); font-family: var(--font-mono); font-size: 0.72rem; }
+        .cat-pill.active .count { background: color-mix(in srgb, var(--violet-ink) 16%, transparent); color: var(--violet-ink); }
 
-        .cat-pill:hover {
-            color: #ffffff;
-            border-color: rgba(255, 255, 255, 0.25);
-            background: rgba(30, 41, 59, 0.8);
-            transform: translateY(-1px);
-        }
-
-        .cat-pill.active {
-            color: #000000;
-            background: var(--accent-green);
-            border-color: var(--accent-green);
-            box-shadow: 0 4px 20px rgba(0, 255, 136, 0.4);
-            font-weight: 700;
-        }
-
-        .cat-pill .count {
-            padding: 2px 8px;
-            border-radius: 999px;
-            background: rgba(0, 0, 0, 0.2);
-            font-size: 0.75rem;
-            font-family: var(--mono);
-        }
-
-        .cat-pill.active .count {
-            background: rgba(0, 0, 0, 0.25);
-            color: #000000;
-        }
-
-        /* Type filter pills */
         .type-pill {
-            padding: 6px 14px;
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            color: #94a3b8;
-            font-size: 0.8rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
+            padding: 5px 13px;
+            background: transparent; border: 1.5px solid var(--line-2); border-radius: 999px;
+            color: var(--ink-2); font-family: var(--font-body); font-size: 0.8rem; font-weight: 700;
+            cursor: pointer; transition: color 0.12s, border-color 0.12s, background-color 0.12s;
         }
+        .type-pill:hover { color: var(--ink); border-color: var(--ink-3); }
+        .type-pill.active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 
-        .type-pill:hover {
-            color: #ffffff;
-            border-color: rgba(255, 255, 255, 0.2);
-        }
-
-        .type-pill.active {
-            background: rgba(56, 189, 248, 0.15);
-            color: #38bdf8;
-            border-color: rgba(56, 189, 248, 0.4);
-        }
-
-        /* Command Card */
+        /* Tarjeta de comando: barra lateral de color, como un embed */
         .cmd-card {
-            background: var(--card-glass);
-            border: 1px solid var(--card-border);
-            border-radius: 16px;
-            backdrop-filter: blur(12px);
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-            overflow: hidden;
-            display: flex;
-            flex-col: column;
+            --tint: var(--accent);
+            display: flex; flex-direction: column; overflow: hidden;
+            background: var(--bg-2);
+            border: var(--b) solid var(--line);
+            border-left: 5px solid var(--tint);
+            border-radius: var(--r);
+            transition: transform 0.14s var(--ease), box-shadow 0.14s var(--ease), border-color 0.14s;
         }
-
-        .cmd-card:hover {
-            border-color: var(--card-border-hover);
-            transform: translateY(-2px);
-            box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 255, 136, 0.08);
-        }
-
-        .cmd-card-header {
-            padding: 18px 20px;
-            cursor: pointer;
-            user-select: none;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .cmd-top-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-
+        .commands-grid > .cmd-card:nth-child(4n+2) { --tint: var(--violet); }
+        .commands-grid > .cmd-card:nth-child(4n+3) { --tint: var(--sea); }
+        .commands-grid > .cmd-card:nth-child(4n+4) { --tint: var(--sun); }
+        .cmd-card:hover, .cmd-card.expanded { border-color: var(--ink); border-left-color: var(--tint); }
+        .cmd-card:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--tint); }
+        .cmd-card-header { padding: 18px 20px; cursor: pointer; user-select: none; display: flex; flex-direction: column; gap: 10px; }
+        .cmd-top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
         .cmd-name-tag {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            font-family: var(--mono);
-            font-size: 1.05rem;
-            font-weight: 600;
-            color: #00ff88;
-            background: rgba(0, 255, 136, 0.08);
-            border: 1px solid rgba(0, 255, 136, 0.25);
-            padding: 6px 12px;
-            border-radius: 10px;
-            letter-spacing: -0.3px;
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 5px 12px;
+            background: color-mix(in srgb, var(--violet) 14%, transparent);
+            border: 1.5px solid color-mix(in srgb, var(--violet) 50%, transparent);
+            border-radius: 999px;
+            color: var(--violet-2); font-family: var(--font-mono); font-size: 1rem; font-weight: 600;
         }
-
         .copy-btn {
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            color: #94a3b8;
-            padding: 4px 8px;
-            border-radius: 6px;
-            font-size: 0.75rem;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            transition: all 0.15s;
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 4px 10px;
+            background: transparent; border: 1.5px solid var(--line-2); border-radius: 999px;
+            color: var(--ink-2); font-family: var(--font-mono); font-size: 0.72rem;
+            cursor: pointer; transition: color 0.12s, border-color 0.12s, background-color 0.12s;
         }
+        .copy-btn:hover { color: var(--ink); border-color: var(--ink); }
+        .copy-btn.copied { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); border-color: var(--ok); }
+        .cmd-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .badge-pill { padding: 2px 8px; border-radius: 999px; font-family: var(--font-mono); font-size: 0.66rem; font-weight: 600; letter-spacing: 0.02em; text-transform: lowercase; }
+        .badge-type { background: color-mix(in srgb, var(--sky) 12%, transparent); color: var(--sky); border: 1.5px solid color-mix(in srgb, var(--sky) 40%, transparent); }
+        .badge-perm { background: transparent; color: var(--ink-2); border: 1.5px solid var(--line-2); }
+        .badge-premium { background: color-mix(in srgb, var(--sun) 14%, transparent); color: var(--sun); border: 1.5px solid color-mix(in srgb, var(--sun) 45%, transparent); }
+        .badge-special { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+        .cmd-short-desc { margin: 0; color: var(--ink-2); font-size: 0.95rem; line-height: 1.45; }
+        .cmd-expand-trigger { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; color: var(--ink-3); font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; transition: color 0.12s; }
+        .cmd-card:hover .cmd-expand-trigger { color: var(--ink-2); }
+        .cmd-expand-trigger i { transition: transform 0.25s ease; }
+        .cmd-card.expanded .cmd-expand-trigger i { transform: rotate(180deg); }
 
-        .copy-btn:hover {
-            background: rgba(255, 255, 255, 0.15);
-            color: #ffffff;
-            border-color: rgba(255, 255, 255, 0.3);
-        }
+        .cmd-details { max-height: 0; overflow: hidden; transition: max-height 0.35s cubic-bezier(0, 1, 0, 1); background: var(--bg); border-top: 1.5px dashed var(--line-2); }
+        .cmd-card.expanded .cmd-details { max-height: 1200px; transition: max-height 0.4s ease-in-out; }
+        .cmd-details-content { padding: 20px; display: flex; flex-direction: column; gap: 16px; font-size: 0.9rem; }
+        .details-section-title { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; text-transform: lowercase; color: var(--ink-3); }
+        .details-section-title::before { content: '/'; color: var(--accent); font-weight: 700; }
+        .code-box { display: flex; justify-content: space-between; align-items: center; overflow-x: auto; padding: 10px 14px; background: var(--bg-2); border: 1.5px solid var(--line-2); border-radius: var(--r-s); color: var(--violet-2); font-family: var(--font-mono); font-size: 0.88rem; }
+        .params-list { display: flex; flex-direction: column; gap: 6px; }
+        .param-item { display: flex; align-items: baseline; gap: 8px; color: var(--ink); font-size: 0.85rem; line-height: 1.4; }
+        .param-item code { padding: 2px 7px; background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent); font-size: 0.8rem; }
+        .param-type { color: var(--ink-3); font-size: 0.78rem; }
+        .param-req { color: var(--bad); font-size: 0.75rem; font-weight: 600; }
+        .param-opt { color: var(--ink-3); font-size: 0.75rem; }
+        .example-pill { display: inline-flex; align-items: center; gap: 6px; margin: 0 6px 6px 0; padding: 5px 11px; background: var(--bg-2); border: 1.5px solid var(--line-2); border-radius: 999px; color: var(--ink); font-family: var(--font-mono); font-size: 0.8rem; }
 
-        .copy-btn.copied {
-            background: rgba(0, 255, 136, 0.2);
-            color: #00ff88;
-            border-color: #00ff88;
-        }
-
-        .cmd-badges {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-wrap: wrap;
-        }
-
-        .badge-pill {
-            font-size: 0.7rem;
-            padding: 3px 8px;
-            border-radius: 6px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .badge-type {
-            background: rgba(56, 189, 248, 0.12);
-            color: #38bdf8;
-            border: 1px solid rgba(56, 189, 248, 0.25);
-        }
-
-        .badge-perm {
-            background: rgba(255, 255, 255, 0.06);
-            color: #cbd5e1;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-
-        .badge-premium {
-            background: rgba(251, 191, 36, 0.15);
-            color: #fbbf24;
-            border: 1px solid rgba(251, 191, 36, 0.35);
-        }
-
-        .badge-special {
-            background: rgba(251, 146, 60, 0.15);
-            color: #fb923c;
-            border: 1px solid rgba(251, 146, 60, 0.35);
-        }
-
-        .cmd-short-desc {
-            color: #cbd5e1;
-            font-size: 0.95rem;
-            line-height: 1.45;
-            margin: 0;
-        }
-
-        .cmd-expand-trigger {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            color: #64748b;
-            font-size: 0.8rem;
-            font-weight: 600;
-            margin-top: 4px;
-            transition: color 0.2s;
-        }
-
-        .cmd-card:hover .cmd-expand-trigger {
-            color: #94a3b8;
-        }
-
-        .cmd-expand-trigger i {
-            transition: transform 0.25s ease;
-        }
-
-        .cmd-card.expanded .cmd-expand-trigger i {
-            transform: rotate(180deg);
-        }
-
-        /* Details Drawer */
-        .cmd-details {
-            max-height: 0;
-            overflow: hidden;
-            transition: max-height 0.35s cubic-bezier(0, 1, 0, 1);
-            background: rgba(10, 15, 30, 0.6);
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
-        }
-
-        .cmd-card.expanded .cmd-details {
-            max-height: 1200px;
-            transition: max-height 0.4s ease-in-out;
-        }
-
-        .cmd-details-content {
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            font-size: 0.9rem;
-        }
-
-        .details-section-title {
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            color: #94a3b8;
-            font-weight: 700;
-            margin-bottom: 6px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .code-box {
-            background: rgba(6, 9, 19, 0.8);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 8px;
-            padding: 10px 14px;
-            font-family: var(--mono);
-            font-size: 0.88rem;
-            color: #38bdf8;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            overflow-x: auto;
-        }
-
-        .params-list {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .param-item {
-            display: flex;
-            align-items: baseline;
-            gap: 8px;
-            font-size: 0.85rem;
-            color: #cbd5e1;
-            line-height: 1.4;
-        }
-
-        .param-item code {
-            color: #00ff88;
-            background: rgba(0, 255, 136, 0.08);
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-family: var(--mono);
-            font-size: 0.8rem;
-        }
-
-        .param-type {
-            color: #64748b;
-            font-size: 0.78rem;
-        }
-
-        .param-req {
-            color: #fb7185;
-            font-size: 0.75rem;
-            font-weight: 600;
-        }
-
-        .param-opt {
-            color: #94a3b8;
-            font-size: 0.75rem;
-        }
-
-        .example-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 6px;
-            padding: 6px 10px;
-            font-family: var(--mono);
-            font-size: 0.82rem;
-            color: #e2e8f0;
-            margin-right: 6px;
-            margin-bottom: 6px;
-        }
-
-        /* Toast notification */
         #copy-toast {
-            position: fixed;
-            bottom: 30px;
-            right: 30px;
-            background: #00ff88;
-            color: #000000;
-            font-weight: 700;
-            font-size: 0.9rem;
+            position: fixed; bottom: 30px; right: 30px; z-index: 9999;
+            display: flex; align-items: center; gap: 8px;
             padding: 10px 18px;
-            border-radius: 12px;
-            box-shadow: 0 10px 30px rgba(0, 255, 136, 0.4);
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            opacity: 0;
-            transform: translateY(20px);
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            background: var(--violet); color: var(--violet-ink);
+            border: var(--b) solid var(--ink); border-radius: 999px;
+            box-shadow: 4px 4px 0 var(--hard);
+            font-weight: 700; font-size: 0.9rem;
+            opacity: 0; transform: translateY(20px);
+            transition: opacity 0.2s, transform 0.25s var(--ease);
             pointer-events: none;
-            z-index: 9999;
         }
+        #copy-toast.show { opacity: 1; transform: translateY(0); }
+        .kbd-hint { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; background: var(--bg-3); border: 1.5px solid var(--line-2); border-radius: 6px; color: var(--ink-2); font-family: var(--font-mono); font-size: 0.75rem; }
 
-        #copy-toast.show {
-            opacity: 1;
-            transform: translateY(0);
-        }
-
-        .kbd-hint {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            border-radius: 6px;
-            padding: 2px 6px;
-            font-size: 0.75rem;
-            font-family: var(--mono);
-            color: #94a3b8;
-        }
-
-        /* Responsive Commands Grid */
-        .commands-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-            gap: 16px;
-        }
+        .commands-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+        .hp-empty { display: none; margin-top: 20px; padding: 60px 20px; text-align: center; background: var(--bg-2); border: var(--b) dashed var(--line-2); border-radius: var(--r-l); }
+        .hp-empty-icon { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 50%; background: var(--bg-3); color: var(--ink-3); font-size: 1.8rem; }
+        .hp-empty h3 { margin: 0 0 8px; font-size: 1.25rem; font-weight: 800; color: var(--text-bright); }
+        .hp-empty p { max-width: 440px; margin: 0 auto 20px; color: var(--ink-2); font-size: 0.95rem; }
+        .hp-foot { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 35px 0; border-top: var(--b) solid var(--line); text-align: center; color: var(--ink-3); font-family: var(--font-mono); font-size: 0.78rem; }
+        .hp-foot nav { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; font-family: var(--font-body); font-size: 0.9rem; }
+        .hp-foot a { color: var(--ink-2); text-decoration: none; }
+        .hp-foot a:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--violet); text-underline-offset: 3px; }
+        .topnav-links a[aria-current="page"] { color: var(--ink); background: var(--bg-2); }
 
         @media (max-width: 640px) {
-            .shell {
-                padding: 0 12px !important;
-            }
-            .hero-title-gradient {
-                font-size: 2.3rem !important;
-            }
-            .commands-grid {
-                grid-template-columns: 1fr;
-            }
-            .cmd-card-header {
-                padding: 14px 16px;
-            }
-            .cmd-top-row {
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 8px;
-            }
-            .cmd-badges {
-                width: 100%;
-            }
-            .search-input {
-                padding: 14px 44px 14px 44px;
-                font-size: 0.95rem;
-            }
-            .search-icon {
-                left: 14px;
-            }
-            .search-clear {
-                right: 12px;
-            }
-            #copy-toast {
-                left: 50%;
-                right: auto;
-                transform: translate(-50%, 20px);
-                max-width: 90vw;
-            }
-            #copy-toast.show {
-                transform: translate(-50%, 0);
-            }
-            .category-scroll {
-                padding-bottom: 10px;
-            }
+            .hp-shell { padding: 0 12px; }
+            .commands-grid { grid-template-columns: 1fr; }
+            .cmd-card-header { padding: 14px 16px; }
+            .cmd-top-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+            .cmd-badges { width: 100%; }
+            .search-input { padding: 14px 44px 14px 44px; font-size: 16px; }
+            .search-icon { left: 16px; }
+            .search-clear { right: 10px; }
+            #copy-toast { left: 50%; right: auto; transform: translate(-50%, 20px); max-width: 90vw; }
+            #copy-toast.show { transform: translate(-50%, 0); }
+            .category-scroll { padding-bottom: 10px; }
         }
     </style>
 </head>
 <body>
-    <div class="ambient"></div>
-    <div class="shell" style="max-width: 1280px; margin: 0 auto; padding: 0 20px;">
-        
-        <!-- HEADER / NAVIGATION -->
-        <header class="topnav" style="padding: 20px 0;">
-            <a class="brand" href="/" style="font-family:'Outfit',sans-serif;font-weight:800;font-size:1.4rem;display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;">
-                <img src="/static/img/dabot-128.webp" alt="Dabot" style="width:34px;height:34px;border-radius:10px;"> Dabot
-            </a>
-            <nav class="topnav-links" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+    <div class="shell">
+        <header class="topnav">
+            <a class="brand" href="/"><img src="/static/img/dabot-128.webp" width="36" height="36" alt=""><span>Dabot<i>.</i></span></a>
+            <nav class="topnav-links">
                 <a href="/"><i class="fas fa-home"></i> Inicio</a>
                 <a href="/servers"><i class="fas fa-compass"></i> Servidores</a>
-                <a href="/cuenta"><i class="fas fa-scale-balanced" style="color:#ff5252;"></i> Sanciones & Cuenta</a>
-                <a href="/help" style="color:var(--accent-green);font-weight:700;"><i class="fas fa-terminal"></i> Comandos</a>
+                <a href="/cuenta"><i class="fas fa-scale-balanced"></i> Sanciones & Cuenta</a>
+                <a href="/help" aria-current="page"><i class="fas fa-terminal"></i> Comandos</a>
                 <a class="btn btn-ghost btn-sm" href="/dashboard"><i class="fas fa-sliders"></i> Panel</a>
                 <a class="btn btn-primary btn-sm" href="/invite" target="_blank"><i class="fas fa-plus"></i> Invitar</a>
                 <div class="lang-switch" role="group" aria-label="Language">
@@ -565,49 +208,22 @@
                 </div>
             </nav>
         </header>
+        <div class="hp-shell">
 
         <!-- HERO SECTION -->
-        <section style="text-align: center; padding: 45px 0 25px 0;">
-            <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(0,255,136,0.1);border:1px solid rgba(0,255,136,0.25);padding:6px 16px;border-radius:999px;color:#00ff88;font-size:0.85rem;font-weight:700;margin-bottom:18px;">
-                <i class="fas fa-sparkles"></i> Centro Oficial de Comandos & Documentación
-            </div>
-            <h1 class="hero-title-gradient" style="font-family:'Outfit',sans-serif;font-size:clamp(2.4rem, 5vw, 4rem);font-weight:900;letter-spacing:-1px;margin:0 0 16px 0;line-height:1.15;">
-                Comandos de Dabot
-            </h1>
-            <p style="color:#94a3b8;font-size:1.1rem;max-width:720px;margin:0 auto 28px auto;line-height:1.6;">
+        <section class="hp-hero">
+            <span class="dx-cmd"><i class="fas fa-wand-magic-sparkles"></i> Centro Oficial de Comandos & Documentación</span>
+            <h1 class="hp-title">Comandos de <em>Dabot</em></h1>
+            <p class="hp-lead">
                 Descubre todo lo que puedes hacer con Dabot: economía nativa Langosta 🦞, música Hi-Fi con letras sincronizadas, inteligencia artificial Gemini 2.5, protección anti-raid y moderación.
             </p>
 
             <!-- STATS HIGHLIGHTS -->
-            <div style="display:flex;justify-content:center;gap:16px;flex-wrap:wrap;margin-bottom:35px;">
-                <div style="background:rgba(14,22,44,0.6);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:10px 18px;display:flex;align-items:center;gap:10px;">
-                    <i class="fas fa-terminal" style="color:#00ff88;font-size:1.1rem;"></i>
-                    <div style="text-align:left;">
-                        <div style="font-size:1.15rem;font-weight:800;font-family:var(--mono);" id="stat-total-cmds">97</div>
-                        <div style="font-size:0.75rem;color:#64748b;text-transform:uppercase;font-weight:600;">Comandos Slash</div>
-                    </div>
-                </div>
-                <div style="background:rgba(14,22,44,0.6);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:10px 18px;display:flex;align-items:center;gap:10px;">
-                    <i class="fas fa-shrimp" style="color:#fb923c;font-size:1.1rem;"></i>
-                    <div style="text-align:left;">
-                        <div style="font-size:1.15rem;font-weight:800;font-family:var(--mono);">100%</div>
-                        <div style="font-size:0.75rem;color:#64748b;text-transform:uppercase;font-weight:600;">Langosta Nativa</div>
-                    </div>
-                </div>
-                <div style="background:rgba(14,22,44,0.6);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:10px 18px;display:flex;align-items:center;gap:10px;">
-                    <i class="fas fa-music" style="color:#1DB954;font-size:1.1rem;"></i>
-                    <div style="text-align:left;">
-                        <div style="font-size:1.15rem;font-weight:800;font-family:var(--mono);">384 kbps</div>
-                        <div style="font-size:0.75rem;color:#64748b;text-transform:uppercase;font-weight:600;">SoX + LRCLIB</div>
-                    </div>
-                </div>
-                <div style="background:rgba(14,22,44,0.6);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:10px 18px;display:flex;align-items:center;gap:10px;">
-                    <i class="fas fa-brain" style="color:#c084fc;font-size:1.1rem;"></i>
-                    <div style="text-align:left;">
-                        <div style="font-size:1.15rem;font-weight:800;font-family:var(--mono);">Gemini 2.5</div>
-                        <div style="font-size:0.75rem;color:#64748b;text-transform:uppercase;font-weight:600;">Flash + Swarm</div>
-                    </div>
-                </div>
+            <div class="hp-stats">
+                <div class="hp-stat t-accent"><i class="fas fa-terminal"></i><div><b id="stat-total-cmds">97</b><small>Comandos Slash</small></div></div>
+                <div class="hp-stat t-sun"><i class="fas fa-shrimp"></i><div><b>100%</b><small>Langosta Nativa</small></div></div>
+                <div class="hp-stat t-spotify"><i class="fas fa-music"></i><div><b>384 kbps</b><small>SoX + LRCLIB</small></div></div>
+                <div class="hp-stat t-violet"><i class="fas fa-brain"></i><div><b>Gemini 2.5</b><small>Flash + Swarm</small></div></div>
             </div>
 
             <!-- SEARCH BAR -->
@@ -616,7 +232,7 @@
                 <input type="text" id="cmd-search" class="search-input" placeholder="Buscar comando, alias o función (ej: /play, balance, ban, letra, tldr)..." autocomplete="off" spellcheck="false">
                 <button id="search-clear-btn" class="search-clear" title="Limpiar búsqueda"><i class="fas fa-times"></i></button>
             </div>
-            <div style="font-size:0.8rem;color:#64748b;display:flex;align-items:center;justify-content:center;gap:8px;">
+            <div class="hp-hint">
                 <span>Atajo:</span> <span class="kbd-hint">/</span> <span>para enfocar el buscador al instante</span>
             </div>
         </section>
@@ -631,18 +247,18 @@
             <!-- Subfilters (Type & Actions) -->
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:14px;padding:0 4px;">
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;" id="type-filters">
-                    <span style="font-size:0.8rem;color:#64748b;font-weight:600;text-transform:uppercase;margin-right:4px;">Tipo:</span>
+                    <span class="hp-sub-label">Tipo:</span>
                     <button class="type-pill active" data-type="all">Todos</button>
                     <button class="type-pill" data-type="Slash">Slash (/)</button>
                     <button class="type-pill" data-type="Prefijo">Prefijo (!)</button>
                     <button class="type-pill" data-type="Híbrido">Híbridos</button>
-                    <button class="type-pill" data-type="premium"><i class="fas fa-crown" style="color:#fbbf24"></i> Premium</button>
+                    <button class="type-pill" data-type="premium"><i class="fas fa-crown" style="color:var(--sun)"></i> Premium</button>
                 </div>
                 <div style="display:flex;align-items:center;gap:12px;">
-                    <div style="font-size:0.85rem;color:#94a3b8;font-weight:500;" id="results-count">
+                    <div class="hp-count" id="results-count">
                         Cargando catálogo...
                     </div>
-                    <button id="btn-toggle-all" class="copy-btn" style="padding:6px 12px;border-radius:8px;">
+                    <button id="btn-toggle-all" class="copy-btn" style="padding:6px 12px;">
                         <i class="fas fa-chevron-down"></i> <span id="toggle-all-text">Expandir todos</span>
                     </button>
                 </div>
@@ -656,12 +272,12 @@
             </div>
 
             <!-- Empty Search State -->
-            <div id="empty-state" style="display:none;text-align:center;padding:60px 20px;background:rgba(14,22,44,0.4);border:1px dashed rgba(255,255,255,0.1);border-radius:20px;margin-top:20px;">
-                <div style="width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;margin:0 auto 16px auto;color:#64748b;font-size:1.8rem;">
+            <div id="empty-state" class="hp-empty">
+                <div class="hp-empty-icon">
                     <i class="fas fa-search"></i>
                 </div>
-                <h3 style="font-size:1.25rem;font-weight:700;margin:0 0 8px 0;color:#fff;">No se encontraron comandos</h3>
-                <p style="color:#94a3b8;font-size:0.95rem;max-width:440px;margin:0 auto 20px auto;">
+                <h3>No se encontraron comandos</h3>
+                <p>
                     No hay ningún comando que coincida con tu búsqueda. Prueba con términos más generales como "eco", "música", "mod" o "ticket".
                 </p>
                 <button class="btn btn-ghost btn-sm" data-onclick="resetFilters()">
@@ -671,17 +287,18 @@
         </section>
 
         <!-- FOOTER -->
-        <footer style="border-top:1px solid rgba(255,255,255,0.08);padding:35px 0;text-align:center;color:#64748b;font-size:0.88rem;display:flex;flex-direction:column;gap:12px;align-items:center;">
-            <div style="display:flex;gap:20px;flex-wrap:wrap;justify-content:center;">
-                <a href="/" style="color:#94a3b8;text-decoration:none;">Inicio</a>
-                <a href="/servers" style="color:#94a3b8;text-decoration:none;">Servidores</a>
-                <a href="/cuenta" style="color:#94a3b8;text-decoration:none;">Sanciones & Apelaciones</a>
-                <a href="/dashboard" style="color:#94a3b8;text-decoration:none;">Panel Web</a>
-                <a href="/privacy" style="color:#94a3b8;text-decoration:none;">Privacidad</a>
-                <a href="/terms" style="color:#94a3b8;text-decoration:none;">Términos</a>
-            </div>
+        <footer class="hp-foot">
+            <nav>
+                <a href="/">Inicio</a>
+                <a href="/servers">Servidores</a>
+                <a href="/cuenta">Sanciones & Apelaciones</a>
+                <a href="/dashboard">Panel Web</a>
+                <a href="/privacy">Privacidad</a>
+                <a href="/terms">Términos</a>
+            </nav>
             <p style="margin:0;">Desarrollado con ❤️ por Davito • Dabot 🦞 © 2026. Todos los derechos reservados.</p>
         </footer>
+        </div>
     </div>
 
     <!-- TOAST NOTIFICATION -->
@@ -793,7 +410,7 @@
             emptyState.style.display = 'none';
             container.innerHTML = filtered.map(cmd => {
                 const aliasesHtml = (cmd.aliases && cmd.aliases.length > 0)
-                    ? `<div style="font-size:0.78rem;color:#64748b;margin-top:2px;">Alias: ${cmd.aliases.map(a => `<code>${escapeHtml(a)}</code>`).join(' ')}</div>`
+                    ? `<div style="font-size:0.78rem;color:var(--ink-3);margin-top:2px;">Alias: ${cmd.aliases.map(a => `<code>${escapeHtml(a)}</code>`).join(' ')}</div>`
                     : '';
 
                 const paramsHtml = (cmd.params && cmd.params.length > 0)
@@ -863,7 +480,7 @@
                             <div class="cmd-details-content">
                                 <div>
                                     <div class="details-section-title"><i class="fas fa-circle-info"></i> Explicación detallada</div>
-                                    <p style="margin:0;color:#94a3b8;line-height:1.5;">${escapeHtml(cmd.description)}</p>
+                                    <p style="margin:0;color:var(--ink-2);line-height:1.5;">${escapeHtml(cmd.description)}</p>
                                 </div>
                                 <div>
                                     <div class="details-section-title"><i class="fas fa-code"></i> Sintaxis oficial</div>

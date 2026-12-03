@@ -46,7 +46,7 @@ def evaluate(conn, guild_id: int, config: dict | None) -> dict:
         "Tickets (registro en la web)", "Resumen → Publicar panel de tickets. El historial vive en dabot.davito.es")
     raid = one("SELECT enabled FROM antiraid_config WHERE guild_id = ?", (int(guild_id),))
     raid_ok = bool(raid and int((raid[0] if not hasattr(raid, "keys") else raid["enabled"]) or 0) == 1)
-    add("antiraid", raid_ok, "Anti-raid", "/antiraid setup")
+    add("antiraid", raid_ok, "Anti-raid", "/security antiraid setup")
     try:
         from utils.premium import guild_record_sync
         rec = guild_record_sync(conn, int(guild_id))

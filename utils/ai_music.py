@@ -10,6 +10,7 @@ import logging
 import re
 from typing import Any, Dict, List, Optional
 
+from utils import music_core, music_reco
 from utils.gemini_client import generate_text
 from utils.music_core import MusicTrack, build_ytdlp_cmd
 
@@ -146,9 +147,40 @@ def _make_track_from_json(info: dict, requester: Any) -> Optional[MusicTrack]:
     )
 
 
+async def _resolve_without_process(query: str, requester: Any) -> Optional[MusicTrack]:
+    """Décimas por canción. Lanzar yt-dlp para cada una costaba dos segundos y un núcleo entero."""
+    req_id = getattr(requester, "id", 0) if hasattr(requester, "id") else 0
+    req_name = getattr(requester, "display_name", str(requester))
+    artist, dash, title = query.partition(" - ")
+    if dash and title.strip():
+        try:
+            song = await asyncio.wait_for(music_reco.get_engine().find_song(title.strip(), artist.strip()), timeout=5)
+            if song is not None:
+                return music_core._youtube_track(
+                    song.video_id, song.title, song.duration or 0, song.artist or artist, req_id, req_name, song.thumbnail or ""
+                )
+        except Exception as e:
+            logger.debug(f"YouTube Music no encontró '{query}': {e}")
+    try:
+        rows = await music_core._search_youtubei(query, limit=1)
+        if rows:
+            row = rows[0]
+            return music_core._youtube_track(
+                row["id"], row["title"], row["duration"], row["uploader"], req_id, req_name, from_search=True
+            )
+    except Exception as e:
+        logger.debug(f"Búsqueda rápida no disponible para '{query}': {e}")
+    return None
+
+
 async def resolve_single_flat_track(query: str, requester: Any) -> Optional[MusicTrack]:
-    """Fast resolution of a single track query using yt-dlp flat-playlist search."""
-    search_target = query if (query.startswith("http://") or query.startswith("https://")) else f"ytsearch1:{query}"
+    """Una canción a partir de su texto: YouTube Music, la búsqueda de YouTube o, si fallan, yt-dlp."""
+    is_url = query.startswith("http://") or query.startswith("https://")
+    if not is_url and query.strip():
+        found = await _resolve_without_process(query, requester)
+        if found is not None:
+            return found
+    search_target = query if is_url else f"ytsearch1:{query}"
     cmd = build_ytdlp_cmd([
         "--dump-json",
         "--flat-playlist",

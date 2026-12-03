@@ -438,3 +438,98 @@ def do_beg(con: sqlite3.Connection, guild_id: Any, user_id: Any) -> dict[str, An
 
     resp = random.choice(BEG_RESPONSES_FAIL)
     return {"success": False, "amount": 0, "message": resp}
+
+
+ACTION_COLUMNS = {
+    "work": "last_work",
+    "daily": "last_daily",
+    "crime": "last_crime",
+    "rob": "last_rob",
+    "hack": "last_hack",
+    "weekly": "last_weekly",
+    "fish": "last_fish",
+    "hunt": "last_hunt",
+    "beg": "last_beg",
+}
+
+
+def _cooldown_col(action: str) -> str:
+    col = ACTION_COLUMNS.get(action.lower(), f"last_{action.lower()}")
+    return col if col.replace("_", "").isalnum() else "last_work"
+
+
+def check_cooldown(
+    con: sqlite3.Connection,
+    guild_id: Any,
+    user_id: Any,
+    action: str,
+    cooldown_seconds: float,
+) -> tuple[bool, float]:
+    """Return `(can_execute, remaining_seconds)` for an economy action."""
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+    col = _cooldown_col(action)
+    row = con.execute(
+        f"SELECT {col} FROM economy WHERE guild_id = ? AND user_id = ?",
+        (gid, uid),
+    ).fetchone()
+    if not row or not row[0]:
+        return True, 0.0
+    elapsed_sec = (int(time.time() * 1000) - int(row[0])) / 1000.0
+    if elapsed_sec < cooldown_seconds:
+        return False, cooldown_seconds - elapsed_sec
+    return True, 0.0
+
+
+def set_cooldown(
+    con: sqlite3.Connection,
+    guild_id: Any,
+    user_id: Any,
+    action: str,
+    custom_timestamp_ms: int | None = None,
+) -> None:
+    """Update `last_<action>` timestamp for a guild member."""
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+    col = _cooldown_col(action)
+    now_ms = int(custom_timestamp_ms if custom_timestamp_ms is not None else time.time() * 1000)
+    ensure_account(con, gid, uid, now_ms=now_ms)
+    con.execute(
+        f"UPDATE economy SET {col} = ? WHERE guild_id = ? AND user_id = ?",
+        (now_ms, gid, uid),
+    )
+    con.commit()
+
+
+def check_and_update_daily_streak(
+    con: sqlite3.Connection,
+    guild_id: Any,
+    user_id: Any,
+) -> tuple[bool, float, int]:
+    """Check 24h daily cooldown and update streak inside a single transaction."""
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+    now_ms = int(time.time() * 1000)
+    ensure_account(con, gid, uid, now_ms=now_ms)
+
+    row = con.execute(
+        "SELECT last_daily, daily_streak FROM economy WHERE guild_id = ? AND user_id = ?",
+        (gid, uid),
+    ).fetchone()
+    last_daily = int(row[0] or 0) if row else 0
+    current_streak = int(row[1] or 0) if row else 0
+
+    elapsed_sec = (now_ms - last_daily) / 1000.0
+    one_day = 86400.0
+    two_days = 172800.0
+
+    if last_daily > 0 and elapsed_sec < one_day:
+        return False, one_day - elapsed_sec, current_streak
+
+    new_streak = 1 if (last_daily == 0 or elapsed_sec > two_days) else current_streak + 1
+    con.execute(
+        "UPDATE economy SET last_daily = ?, daily_streak = ? WHERE guild_id = ? AND user_id = ?",
+        (now_ms, new_streak, gid, uid),
+    )
+    con.commit()
+    return True, 0.0, new_streak

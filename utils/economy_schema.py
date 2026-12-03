@@ -1,7 +1,12 @@
+"""Tablas de la economía tal y como están en producción.
+
+Se crean antes que las de ``utils/economy/schema.py``, que solo añade las tablas y columnas que
+falten. El orden importa: los comandos (bandas, cartas, minería...) están escritos para estas
+columnas y claves, y producción no se puede volver a crear. ``tests/test_sql_schema.py`` comprueba
+que todas las consultas del código encajan.
 """
-utils/economy_schema.py - Database DDL statements and migration helpers
-for the Nexo MMO Economy and Reaction Roles systems in DaBot.
-"""
+
+from utils.reaction_roles_db import REACTION_ROLES_AND_GIVEAWAYS_STATEMENTS
 
 # All 38 Nexo Economy tables + 1 Reaction Roles table (39 tables total)
 ECONOMY_TABLE_NAMES = [
@@ -641,47 +646,8 @@ ECONOMY_STATEMENTS = [
     );
     """,
 
-    # -------------------------------------------------------------------------
-    # 9. Reaction Roles
-    # -------------------------------------------------------------------------
-    # 39. Reaction Roles
-    """
-    CREATE TABLE IF NOT EXISTS reaction_roles (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      message_id INTEGER NOT NULL,
-      channel_id INTEGER NOT NULL,
-      guild_id INTEGER NOT NULL,
-      emoji TEXT NOT NULL,
-      role_id INTEGER NOT NULL,
-      created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
-      UNIQUE (message_id, emoji)
-    );
-    """,
-    "CREATE INDEX IF NOT EXISTS idx_reaction_roles_lookup ON reaction_roles (message_id, emoji, role_id);",
-    "CREATE INDEX IF NOT EXISTS idx_reaction_roles_guild ON reaction_roles (guild_id, id DESC);",
-    "CREATE INDEX IF NOT EXISTS idx_reaction_roles_role ON reaction_roles (role_id);",
-
-    # -------------------------------------------------------------------------
-    # 10. Giveaways Schema & Performance Indexes
-    # -------------------------------------------------------------------------
-    """
-    CREATE TABLE IF NOT EXISTS giveaways (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        guild_id INTEGER,
-        channel_id INTEGER,
-        message_id INTEGER,
-        prize TEXT,
-        winners_count INTEGER,
-        end_time TEXT,
-        host_id INTEGER,
-        requirements TEXT,
-        participants TEXT,
-        ended BOOLEAN DEFAULT 0
-    );
-    """,
-    "CREATE INDEX IF NOT EXISTS idx_giveaways_active ON giveaways (ended, end_time);",
-    "CREATE INDEX IF NOT EXISTS idx_giveaways_message ON giveaways (message_id);",
-    "CREATE INDEX IF NOT EXISTS idx_giveaways_guild_ended ON giveaways (guild_id, ended, id DESC);",
+    # 9 y 10. Roles por reacción y sorteos
+    *REACTION_ROLES_AND_GIVEAWAYS_STATEMENTS,
 ]
 
 # Migration statements for backwards-compatibility and schema harmonization

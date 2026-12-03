@@ -266,7 +266,7 @@ class AutoReact(commands.Cog):
         except Exception as e:
             try:
                 await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
-            except:
+            except discord.HTTPException:
                 pass
 
 async def setup(bot):

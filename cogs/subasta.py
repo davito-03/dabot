@@ -15,6 +15,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from utils.economy_db import EconomyDB
+from utils.economy.cog_guards import EconomyCogMixin
 
 logger = logging.getLogger("Dabot.Subasta")
 
@@ -43,8 +44,10 @@ def format_duration(ms: int) -> str:
     return f"{seconds}s"
 
 
-class Subasta(commands.Cog):
+class Subasta(EconomyCogMixin, commands.Cog):
     """Cog para subastas públicas de objetos comunitarios."""
+
+    economy_module_label = "subastas"
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot

@@ -19,6 +19,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.economy_db import EconomyDB
+from utils.economy.cog_guards import EconomyCogMixin
 from utils.economy.config import get_currency_name
 
 logger = logging.getLogger("dabot.cogs.banda")
@@ -390,8 +391,10 @@ class LairUpgradesView(discord.ui.View):
         return callback
 
 
-class Banda(commands.Cog):
+class Banda(EconomyCogMixin, commands.Cog):
     """Cog para Sindicatos del Crimen, Bandas, Guaridas, Territorios y Contratos."""
+
+    economy_module_label = "bandas"
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot

@@ -52,16 +52,13 @@ class RepairView(discord.ui.View):
         await interaction.response.send_message("🔄 Restarting system...", ephemeral=True)
         
         # 1. Try systemd (Linux/VPS)
-        # The user specifically requested this for the server.
-        import subprocess
         import sys
-        
+
         try:
-             # We use Popen to fire and forget, as the bot will die shortly.
-             # Note: This requires passwordless sudo for the dabot service.
-             subprocess.Popen(["sudo", "systemctl", "restart", "dabot"])
-        except FileNotFoundError:
-             pass # Not on Linux or systemctl not found
+            # Fire and forget via non-blocking asyncio subprocess
+            await asyncio.create_subprocess_exec("sudo", "systemctl", "restart", "dabot")
+        except (FileNotFoundError, OSError):
+            pass  # Not on Linux, or systemctl not found in container
 
         # 2. Global Fallback (Windows / No Service)
         # If systemctl didn't kill us immediately, we restart the process manually.
@@ -101,14 +98,13 @@ class ApplyFixesButton(discord.ui.Button):
         await interaction.message.edit(view=self.view)
         
         # Restart Logic
-        import subprocess
         import sys
-        
+
         # Linux/Systemd
         try:
-             subprocess.Popen(["sudo", "systemctl", "restart", "dabot"])
-        except:
-             pass
+            await asyncio.create_subprocess_exec("sudo", "systemctl", "restart", "dabot")
+        except (FileNotFoundError, OSError):
+            pass
 
         # Windows/Manual
         await self.bot.close()
@@ -492,16 +488,17 @@ class Admin(commands.Cog):
 
     # --- ANALYSIS & REPAIR ---
 
-    @commands.hybrid_command(name="analyze", description="Deep System Health Check & Integrity Verify.")
+    @commands.command(name="analyze")
     async def analyze(self, ctx):
         """Deep System Health Check & Integrity Verify."""
         if ctx.author.id != self.super_owner_id and not await self.bot.is_owner(ctx.author):
-            await ctx.send("⛔ You are not the owner.", ephemeral=True)
+            await ctx.send("⛔ You are not the owner.")
             return
 
         try:
             await ctx.defer()
-        except: pass
+        except Exception:
+            pass
 
         msg = await ctx.send("🔍 **Running Deep System Health Check...** (This may take a moment)")
         
@@ -756,18 +753,7 @@ class Admin(commands.Cog):
                 if new_spotify.track_id != old_spotify.track_id:
                      log_line += f"[{timestamp}] 🎵 Spotify Changed: {old_spotify.artist} - {old_spotify.title} -> {new_spotify.artist} - {new_spotify.title}\n"
             
-            # 2.2 Check for new/ended activities (ignoring Spotify updates handled above)
-            old_acts = [a.name for a in before.activities if not isinstance(a, discord.Spotify)]
-            new_acts = [a.name for a in after.activities if not isinstance(a, discord.Spotify)]
-            
-            # Log Spotify Start/End separately via name list or handle here?
-            # Actually, standard "Started" logic works for Spotify START, but not update.
-            # So we exclude Spotify from the generic loop ONLY if we want to avoid duplicates, 
-            # but "Spotify" name doesn't change, so "Started" only fires on fresh start.
-            
-            # Let's keep generic loop for Start/End of ANY activity including Spotify
-            # But the 'update' logic above handles the song change.
-            
+            # 2.2 Check for new/ended activities
             old_act_names = [a.name for a in before.activities]
             new_act_names = [a.name for a in after.activities]
 
@@ -777,19 +763,24 @@ class Admin(commands.Cog):
                      if isinstance(act, discord.Spotify):
                           details = f" (Song: {act.title} - {act.artist})"
                      elif isinstance(act, discord.Game):
-                          details = f" (Started Playing)"
+                          details = " (Started Playing)"
                      log_line += f"[{timestamp}] Activity Started: {act.name}{details}\n"
-            
+
             for act in before.activities:
                  if act.name not in new_act_names:
                       log_line += f"[{timestamp}] Activity Ended: {act.name}\n"
-            
+
             if log_line:
                  self.logger.info(f"Writing tracking log for {after.id}: {log_line.strip()}")
                  log_file = f"logs/activity_{after.id}.txt"
-                 try:
+
+                 def _append_log():
+                     os.makedirs("logs", exist_ok=True)
                      with open(log_file, "a", encoding="utf-8") as f:
-                          f.write(log_line)
+                         f.write(log_line)
+
+                 try:
+                     await asyncio.to_thread(_append_log)
                  except Exception as e:
                       self.logger.error(f"Failed to write activity log: {e}")
         except Exception as e:
@@ -975,7 +966,7 @@ class Admin(commands.Cog):
         """Force set a custom background for a guild."""
         try:
             gid = int(guild_id)
-        except:
+        except (ValueError, TypeError):
             await ctx.send("❌ Invalid Guild ID.")
             return
 

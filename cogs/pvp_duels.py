@@ -14,6 +14,8 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.economy_db import EconomyDB
+from utils.economy.cog_guards import EconomyCogMixin
+from utils.slash_roots import attach_subcommand, detach_subcommand
 
 logger = logging.getLogger("Dabot.PvPDuels")
 
@@ -36,20 +38,28 @@ def fmt_num(amount: int, guild_id: Any = None) -> str:
     return f"{amount:,}".replace(",", ".") + f" {sym}"
 
 
-class PvPDuels(commands.Cog):
+class PvPDuels(EconomyCogMixin, commands.Cog):
     """Cog para apuestas y duelos PvP multijugador con escrow y minijuegos."""
+
+    economy_module_label = "duelos"
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self.eco = EconomyDB(bot.db)
 
+    async def cog_load(self):
+        attach_subcommand(self.bot, self, self.duelo, root_name="game")
+
+    async def cog_unload(self):
+        detach_subcommand(self.bot, "game", "duelo")
+
     # ══════════════════════════════════════════════════════════════════════
-    #  Comando Principal: /duelo (slash) y !apostar (prefijo)
+    #  Comando: /game duelo (slash) y !apostar (prefijo)
     # ══════════════════════════════════════════════════════════════════════
 
     @commands.command(name="apostar", aliases=["apuesta"], help="Desafía a otro usuario a un duelo PvP de minijuegos con fichas.")
     async def apostar_prefix(self, ctx, usuario: discord.Member, cantidad: int, juego: str = "dados"):
-        await ctx.send("💡 Usa el comando slash `/duelo` para retar a otro miembro a minijuegos interactivos.")
+        await ctx.send("💡 Usa el comando slash `/game duelo` para retar a otro miembro a minijuegos interactivos.")
 
     @app_commands.command(
         name="duelo",

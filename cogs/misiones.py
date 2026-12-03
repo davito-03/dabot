@@ -17,6 +17,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from utils.economy.cog_guards import EconomyCogMixin
+from utils.slash_roots import flush_root_attachments
 from utils.economy.config import get_guild_config
 from utils.economy.errors import EconomyError
 from utils.economy.missions import (
@@ -28,13 +30,17 @@ from utils.economy.missions import (
 )
 
 
-class Misiones(commands.Cog):
+class Misiones(EconomyCogMixin, commands.Cog):
     """Cog para misiones periódicas, logros y títulos honoríficos."""
 
     __cog_name__ = "Misiones"
+    economy_module_label = "misiones"
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
+
+    async def cog_load(self) -> None:
+        flush_root_attachments(self.bot, self.misiones_group)
 
     misiones_group = app_commands.Group(
         name="misiones",
@@ -54,27 +60,6 @@ class Misiones(commands.Cog):
             finally:
                 con.close()
         return await asyncio.to_thread(_target)
-
-    async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        if not interaction.guild_id:
-            return True
-        gid = str(interaction.guild_id)
-        cfg = await self._run_sync(lambda con: get_guild_config(con, gid))
-        if not cfg.enabled:
-            embed = discord.Embed(
-                title="🔴 Sistema de Misiones Desactivado",
-                description=(
-                    "El sistema de **economía y misiones** está desactivado en este servidor.\n\n"
-                    "⭐ Un administrador puede activarlo usando `/eco config activado:True` "
-                    "o desde el panel de control web en **[dabot.davito.es](https://dabot.davito.es)**."
-                ),
-                color=discord.Color.red()
-            )
-            embed.set_footer(text="Dabot Economía • dabot.davito.es")
-            if not interaction.response.is_done():
-                await interaction.response.send_message(embed=embed, ephemeral=True)
-            return False
-        return True
 
     @misiones_group.command(name="diarias", description="Consulta tus misiones diarias activas y tu progreso")
     async def diarias(self, interaction: discord.Interaction) -> None:

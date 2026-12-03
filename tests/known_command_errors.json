@@ -1,0 +1,9 @@
+[
+ "AttributeError ",
+ "KeyError ",
+ "KeyError cogs/games_ia.py:handle_choice",
+ "KeyError cogs/management.py:setup_backup",
+ "OperationalError utils/database.py:execute",
+ "OperationalError utils/database.py:fetch_all",
+ "TypeError cogs/leveling.py:_sync_guild_persona"
+]

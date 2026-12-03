@@ -5,6 +5,7 @@ from discord import app_commands
 import random
 import logging
 import aiohttp
+from utils.slash_roots import attach_subcommand, detach_subcommand
 
 # Session-level cache: {lang: {word: bool}}
 _word_cache: dict[str, dict[str, bool]] = {}
@@ -896,7 +897,13 @@ class GamesExtra(commands.Cog):
         self.bot = bot
         self.logger = logging.getLogger("Dabot")
 
-    minigame = app_commands.Group(name="minigame", description="🎮 Play extra minigames!")
+    async def cog_load(self):
+        for cmd in (self.minigame_wordle, self.minigame_hangman, self.minigame_battle):
+            attach_subcommand(self.bot, self, cmd, root_name="game")
+
+    async def cog_unload(self):
+        for name in ("wordle", "hangman", "battle"):
+            detach_subcommand(self.bot, "game", name)
 
     async def pick_wordle_word(self, lang: str) -> str:
         """Returns an answer word. 2% chance of pulling from random-word API (EN only)."""
@@ -916,7 +923,7 @@ class GamesExtra(commands.Cog):
                 pass  # Fall through to local list if API fails
         return random.choice(words)
 
-    @minigame.command(name="wordle", description="Play Wordle — guess the 5-letter word in 6 tries!")
+    @app_commands.command(name="wordle", description="Play Wordle — guess the 5-letter word in 6 tries!")
     @app_commands.describe(language="Choose the language for the puzzle")
     @app_commands.choices(language=[
         app_commands.Choice(name="English 🇬🇧", value="en"),
@@ -933,7 +940,7 @@ class GamesExtra(commands.Cog):
             view=view
         )
 
-    @minigame.command(name="hangman", description="Play Hangman — guess the hidden word letter by letter!")
+    @app_commands.command(name="hangman", description="Play Hangman — guess the hidden word letter by letter!")
     @app_commands.describe(language="Choose the language for the puzzle")
     @app_commands.choices(language=[
         app_commands.Choice(name="English 🇬🇧", value="en"),
@@ -946,7 +953,7 @@ class GamesExtra(commands.Cog):
         view = HangmanView(game)
         await interaction.followup.send(embed=build_hangman_embed(game), view=view)
 
-    @minigame.command(name="battle", description="Challenge another member to an RPG battle!")
+    @app_commands.command(name="battle", description="Challenge another member to an RPG battle!")
     @app_commands.describe(opponent="The member you want to battle")
     async def minigame_battle(self, interaction: discord.Interaction, opponent: discord.Member):
         if opponent.bot or opponent == interaction.user:

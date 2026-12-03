@@ -8,7 +8,58 @@ from typing import Any
 
 logger = logging.getLogger("Dabot.Economy.Schema")
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+
+ECONOMY_ONLY_TABLE_NAMES = [
+    "economy_configs",
+    "economy",
+    "economy_transactions",
+    "idempotent_operations",
+    "loans",
+    "bank_fixed_deposits",
+    "lottery",
+    "shop_items",
+    "shop_overrides",
+    "user_inventory",
+    "item_daily_purchases",
+    "market_listings",
+    "auctions",
+    "p2p_offers",
+    "asset_prices",
+    "user_portfolio",
+    "daily_dividends_log",
+    "crypto_miners",
+    "tax_runs",
+    "user_cards",
+    "card_trades",
+    "collection_claims",
+    "casino_jackpot",
+    "casino_active_tables",
+    "user_pets",
+    "user_pokedex",
+    "user_missions",
+    "user_achievements",
+    "user_titles",
+    "user_title_equipped",
+    "bank_heists",
+    "heist_target_security",
+    "user_heist_profiles",
+    "user_heist_roles",
+    "user_heist_relics",
+    "gangs",
+    "gang_members",
+    "gang_upgrades",
+    "gang_territories",
+    "gang_territory_influence",
+    "gang_contracts",
+    "gang_transactions",
+    "police_officers",
+    "properties",
+    "user_jobs",
+    "user_job_cooldowns",
+    "trading_orders",
+    "trading_futures",
+]
 
 DDL_STATEMENTS = [
     # -------------------------------------------------------------------------
@@ -117,13 +168,16 @@ DDL_STATEMENTS = [
         description TEXT NOT NULL DEFAULT '',
         price INTEGER NOT NULL,
         category TEXT NOT NULL DEFAULT 'general',
+        type TEXT NOT NULL DEFAULT 'role',
         emoji TEXT NOT NULL DEFAULT '📦',
         role_id TEXT,
         stock INTEGER NOT NULL DEFAULT -1,
         max_per_user INTEGER NOT NULL DEFAULT -1,
         daily_limit INTEGER NOT NULL DEFAULT -1,
         is_consumable INTEGER NOT NULL DEFAULT 1,
+        unique_own INTEGER NOT NULL DEFAULT 0,
         effect_json TEXT NOT NULL DEFAULT '{}',
+        created_by TEXT,
         created_at INTEGER NOT NULL,
         PRIMARY KEY (guild_id, item_id)
     );
@@ -172,15 +226,21 @@ DDL_STATEMENTS = [
 
     """
     CREATE TABLE IF NOT EXISTS p2p_offers (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT PRIMARY KEY,
         guild_id TEXT NOT NULL,
         sender_id TEXT NOT NULL,
         target_id TEXT NOT NULL,
+        type TEXT NOT NULL DEFAULT 'sell',
+        item_id TEXT NOT NULL DEFAULT '',
+        quantity INTEGER NOT NULL DEFAULT 1,
+        price INTEGER NOT NULL DEFAULT 0,
         sender_items TEXT NOT NULL DEFAULT '{}',
         sender_cash INTEGER NOT NULL DEFAULT 0,
         target_items TEXT NOT NULL DEFAULT '{}',
         target_cash INTEGER NOT NULL DEFAULT 0,
         status TEXT NOT NULL DEFAULT 'pending',
+        message_id TEXT,
+        channel_id TEXT,
         created_at INTEGER NOT NULL,
         expires_at INTEGER NOT NULL
     );
@@ -220,6 +280,7 @@ DDL_STATEMENTS = [
         last_claim INTEGER NOT NULL DEFAULT 0,
         overclock_until INTEGER NOT NULL DEFAULT 0,
         total_mined REAL NOT NULL DEFAULT 0.0,
+        created_at INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (guild_id, user_id, miner_type)
     );
     """,
@@ -272,7 +333,7 @@ DDL_STATEMENTS = [
     CREATE TABLE IF NOT EXISTS gangs (
         guild_id TEXT NOT NULL,
         gang_id TEXT NOT NULL,
-        id INTEGER,
+        id TEXT,
         name TEXT NOT NULL,
         tag TEXT NOT NULL,
         leader_id TEXT NOT NULL,
@@ -282,11 +343,12 @@ DDL_STATEMENTS = [
         description TEXT NOT NULL DEFAULT '',
         total_loot_earned INTEGER NOT NULL DEFAULT 0,
         last_tribute_at INTEGER NOT NULL DEFAULT 0,
-        role_id INTEGER NOT NULL DEFAULT 0,
+        role_id TEXT NOT NULL DEFAULT '',
         created_at INTEGER NOT NULL,
         PRIMARY KEY (guild_id, gang_id)
     );
     """,
+    "CREATE INDEX IF NOT EXISTS idx_gangs_id ON gangs (guild_id, id);",
 
     """
     CREATE TABLE IF NOT EXISTS gang_members (
@@ -308,7 +370,7 @@ DDL_STATEMENTS = [
         gang_id TEXT NOT NULL,
         upgrade_id TEXT NOT NULL,
         level INTEGER NOT NULL DEFAULT 1,
-        purchased_at INTEGER NOT NULL,
+        purchased_at INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (guild_id, gang_id, upgrade_id)
     );
     """,
@@ -327,26 +389,28 @@ DDL_STATEMENTS = [
         PRIMARY KEY (guild_id, territory_id)
     );
     """,
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_gang_territories_district ON gang_territories (guild_id, district_id) WHERE district_id != '';",
 
     """
     CREATE TABLE IF NOT EXISTS gang_contracts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         guild_id TEXT NOT NULL,
         gang_id TEXT NOT NULL,
-        contract_type TEXT NOT NULL,
+        contract_type TEXT NOT NULL DEFAULT '',
         contract_id TEXT NOT NULL DEFAULT '',
-        target_amount INTEGER NOT NULL,
+        target_amount INTEGER NOT NULL DEFAULT 0,
         target_value INTEGER NOT NULL DEFAULT 0,
         current_amount INTEGER NOT NULL DEFAULT 0,
         progress INTEGER NOT NULL DEFAULT 0,
-        reward INTEGER NOT NULL,
+        reward INTEGER NOT NULL DEFAULT 0,
         reward_coins INTEGER NOT NULL DEFAULT 0,
         status TEXT NOT NULL DEFAULT 'active',
         completed INTEGER NOT NULL DEFAULT 0,
-        expires_at INTEGER NOT NULL,
-        created_at INTEGER NOT NULL
+        expires_at INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL DEFAULT 0
     );
     """,
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_gang_contracts_id ON gang_contracts (guild_id, gang_id, contract_id) WHERE contract_id != '';",
 
     """
     CREATE TABLE IF NOT EXISTS gang_transactions (
@@ -402,6 +466,7 @@ DDL_STATEMENTS = [
         PRIMARY KEY (guild_id, user_id, symbol)
     );
     """,
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_portfolio_guild_user_symbol ON user_portfolio (guild_id, user_id, symbol);",
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_portfolio_guild_user_asset ON user_portfolio (guild_id, user_id, asset_id);",
 
     """
@@ -541,7 +606,8 @@ DDL_STATEMENTS = [
         user_id TEXT NOT NULL,
         achievement_id TEXT NOT NULL,
         reward_claimed INTEGER NOT NULL DEFAULT 0,
-        unlocked_at INTEGER NOT NULL,
+        unlocked_at INTEGER NOT NULL DEFAULT 0,
+        earned_at TEXT DEFAULT '',
         PRIMARY KEY (guild_id, user_id, achievement_id)
     );
     """,
@@ -560,7 +626,9 @@ DDL_STATEMENTS = [
     CREATE TABLE IF NOT EXISTS user_title_equipped (
         guild_id TEXT NOT NULL,
         user_id TEXT NOT NULL,
-        title_id TEXT NOT NULL,
+        title_id TEXT NOT NULL DEFAULT '',
+        equipped_title TEXT NOT NULL DEFAULT '',
+        updated_at INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (guild_id, user_id)
     );
     """,
@@ -571,7 +639,8 @@ DDL_STATEMENTS = [
         user_id TEXT NOT NULL,
         card_id TEXT NOT NULL,
         quantity INTEGER NOT NULL DEFAULT 1,
-        unlocked_at INTEGER NOT NULL,
+        unlocked_at INTEGER NOT NULL DEFAULT 0,
+        obtained_at INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (guild_id, user_id, card_id)
     );
     """,
@@ -589,6 +658,170 @@ DDL_STATEMENTS = [
     );
     """,
     "CREATE INDEX IF NOT EXISTS idx_card_trades_target ON card_trades (guild_id, target_id, status);",
+
+    # -------------------------------------------------------------------------
+    # 8. Extended MMO Tables (Lottery, Shop Overrides, Auctions, Heists, Police, Jobs)
+    # -------------------------------------------------------------------------
+    """
+    CREATE TABLE IF NOT EXISTS lottery (
+        guild_id TEXT PRIMARY KEY,
+        pot INTEGER NOT NULL DEFAULT 0,
+        last_draw INTEGER NOT NULL DEFAULT 0
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS shop_overrides (
+        guild_id TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        price INTEGER,
+        hidden INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (guild_id, item_id)
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS auctions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id TEXT NOT NULL,
+        seller_id TEXT NOT NULL,
+        seller_tag TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        item_name TEXT NOT NULL,
+        quantity INTEGER NOT NULL DEFAULT 1,
+        starting_bid INTEGER NOT NULL,
+        current_bid INTEGER NOT NULL,
+        highest_bidder_id TEXT,
+        highest_bidder_tag TEXT,
+        channel_id TEXT,
+        message_id TEXT,
+        ends_at INTEGER NOT NULL,
+        closed INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_auctions_guild ON auctions (guild_id, closed, ends_at);",
+    """
+    CREATE TABLE IF NOT EXISTS tax_runs (
+        guild_id TEXT NOT NULL,
+        week_id TEXT NOT NULL,
+        collected INTEGER NOT NULL DEFAULT 0,
+        taxed INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (guild_id, week_id)
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS collection_claims (
+        guild_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        collection_id TEXT NOT NULL,
+        reward_amount INTEGER NOT NULL DEFAULT 10000,
+        claimed_at INTEGER NOT NULL,
+        PRIMARY KEY (guild_id, user_id, collection_id)
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS bank_heists (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id TEXT NOT NULL,
+        leader_id TEXT NOT NULL,
+        participants TEXT NOT NULL,
+        loot_amount INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'planning',
+        ends_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        target_id TEXT NOT NULL DEFAULT 'banco'
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_bank_heists_guild ON bank_heists (guild_id, created_at DESC);",
+    """
+    CREATE TABLE IF NOT EXISTS heist_target_security (
+        guild_id TEXT NOT NULL,
+        target_id TEXT NOT NULL,
+        security_level INTEGER NOT NULL DEFAULT 1,
+        consecutive_wins INTEGER NOT NULL DEFAULT 0,
+        last_heist_at INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (guild_id, target_id)
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_heist_target_sec ON heist_target_security (guild_id, target_id);",
+    """
+    CREATE TABLE IF NOT EXISTS user_heist_profiles (
+        guild_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        total_heists INTEGER NOT NULL DEFAULT 0,
+        heists_won INTEGER NOT NULL DEFAULT 0,
+        total_loot INTEGER NOT NULL DEFAULT 0,
+        reputation INTEGER NOT NULL DEFAULT 0,
+        active_role TEXT NOT NULL DEFAULT 'tirador',
+        PRIMARY KEY (guild_id, user_id)
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_heist_profiles_rep ON user_heist_profiles (guild_id, reputation DESC);",
+    """
+    CREATE TABLE IF NOT EXISTS user_heist_roles (
+        guild_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        role_id TEXT NOT NULL,
+        level INTEGER NOT NULL DEFAULT 1,
+        xp INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (guild_id, user_id, role_id)
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS user_heist_relics (
+        id TEXT NOT NULL PRIMARY KEY,
+        guild_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        relic_id TEXT NOT NULL,
+        target_id TEXT NOT NULL,
+        obtained_at INTEGER NOT NULL,
+        is_displayed INTEGER NOT NULL DEFAULT 1
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_user_relics_user ON user_heist_relics (guild_id, user_id, obtained_at DESC);",
+    """
+    CREATE TABLE IF NOT EXISTS gang_territory_influence (
+        guild_id TEXT NOT NULL,
+        district_id TEXT NOT NULL,
+        gang_id TEXT NOT NULL,
+        points INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (guild_id, district_id, gang_id)
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS police_officers (
+        guild_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        rank TEXT NOT NULL DEFAULT 'Cadete',
+        joined_at INTEGER NOT NULL,
+        intercepts_won INTEGER NOT NULL DEFAULT 0,
+        total_fines_collected INTEGER NOT NULL DEFAULT 0,
+        cooldown_until INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (guild_id, user_id)
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_police_officers ON police_officers (guild_id, user_id);",
+    """
+    CREATE TABLE IF NOT EXISTS user_jobs (
+        guild_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        job_id TEXT NOT NULL,
+        level INTEGER NOT NULL DEFAULT 1,
+        xp INTEGER NOT NULL DEFAULT 0,
+        shifts_worked INTEGER NOT NULL DEFAULT 0,
+        assigned_at INTEGER NOT NULL,
+        PRIMARY KEY (guild_id, user_id)
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS user_job_cooldowns (
+        guild_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        last_shift INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (guild_id, user_id)
+    );
+    """,
 ]
 
 MIGRATION_COLUMNS: dict[str, list[tuple[str, str]]] = {
@@ -629,6 +862,7 @@ MIGRATION_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("last_claim", "INTEGER NOT NULL DEFAULT 0"),
         ("overclock_until", "INTEGER NOT NULL DEFAULT 0"),
         ("total_mined", "REAL NOT NULL DEFAULT 0.0"),
+        ("created_at", "INTEGER NOT NULL DEFAULT 0"),
     ],
     "properties": [
         ("property_type", "TEXT NOT NULL DEFAULT ''"),
@@ -737,10 +971,13 @@ MIGRATION_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("item_id", "TEXT"),
         ("quantity", "INTEGER NOT NULL DEFAULT 1"),
         ("price", "INTEGER NOT NULL DEFAULT 0"),
+        ("message_id", "TEXT"),
+        ("channel_id", "TEXT"),
         ("type", "TEXT NOT NULL DEFAULT 'sell'"),
     ],
     "user_achievements": [
         ("reward_claimed", "INTEGER NOT NULL DEFAULT 0"),
+        ("unlocked_at", "INTEGER NOT NULL DEFAULT 0"),
         ("earned_at", "TEXT"),
     ],
     "user_cards": [
@@ -754,6 +991,9 @@ MIGRATION_COLUMNS: dict[str, list[tuple[str, str]]] = {
     ],
     "economy": [
         ("last_hack", "INTEGER NOT NULL DEFAULT 0"),
+        ("last_scavenge", "INTEGER NOT NULL DEFAULT 0"),
+        ("last_extort", "INTEGER NOT NULL DEFAULT 0"),
+        ("last_overtime", "INTEGER NOT NULL DEFAULT 0"),
         ("work_boost_until", "INTEGER NOT NULL DEFAULT 0"),
     ],
     "economy_transactions": [
@@ -821,9 +1061,24 @@ SYNC_TRIGGERS: list[str] = [
     BEGIN
         UPDATE gangs SET
             gang_id = CASE WHEN (gang_id IS NULL OR gang_id = '') THEN CAST(id AS TEXT) ELSE gang_id END,
+            id = CASE WHEN (id IS NULL OR id = '') THEN gang_id ELSE id END,
             bank = CASE WHEN (bank IS NULL OR bank = 0) AND balance > 0 THEN balance ELSE bank END,
             balance = CASE WHEN (balance IS NULL OR balance = 0) AND bank > 0 THEN bank ELSE balance END
         WHERE rowid = new.rowid;
+    END;
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_gangs_sync_update_bank AFTER UPDATE OF bank ON gangs
+    WHEN new.balance != new.bank
+    BEGIN
+        UPDATE gangs SET balance = new.bank WHERE rowid = new.rowid;
+    END;
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_gangs_sync_update_balance AFTER UPDATE OF balance ON gangs
+    WHEN new.bank != new.balance
+    BEGIN
+        UPDATE gangs SET bank = new.balance WHERE rowid = new.rowid;
     END;
     """,
     """
@@ -902,6 +1157,22 @@ def _run_migrations(con: sqlite3.Connection) -> None:
                     logger.debug("Column migration skipped for %s.%s: %s", table_name, col_name, e)
 
 
+def _match_gang_vaults(con: sqlite3.Connection) -> None:
+    """Iguala los dos saldos de cada banda antes de crear los disparadores que los mantienen iguales.
+
+    Hasta ahora los comandos solo tocaban ``balance``. Sin esto, el primer cambio copiaría encima
+    el ``bank`` viejo y la banda perdería su dinero.
+    """
+    done = con.execute("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'trg_gangs_sync_update_bank'").fetchone()
+    if done:
+        return
+    try:
+        con.execute("UPDATE gangs SET bank = balance WHERE COALESCE(balance, 0) != 0 AND COALESCE(bank, 0) != balance")
+        con.execute("UPDATE gangs SET balance = bank WHERE COALESCE(balance, 0) = 0 AND COALESCE(bank, 0) != 0")
+    except sqlite3.Error as e:
+        logger.warning("No se pudieron igualar los saldos de las bandas: %s", e)
+
+
 def ensure_economy_schema(con: sqlite3.Connection | str) -> None:
     """Execute all schema creation, migrations, triggers, and indexing statements idempotently."""
     close_after = False
@@ -917,6 +1188,8 @@ def ensure_economy_schema(con: sqlite3.Connection | str) -> None:
             except Exception as e:
                 logger.debug("Statement skipped or already applied: %s", e)
 
+        _run_migrations(con)
+        _match_gang_vaults(con)
         for trg in SYNC_TRIGGERS:
             try:
                 con.execute(trg)

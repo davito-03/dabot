@@ -1,3 +1,4 @@
+import asyncio
 import discord
 import os
 import time
@@ -140,8 +141,12 @@ async def send_webhook(bot, channel, content=None, *args, **kwargs) -> discord.M
 
         if custom_avatar and os.path.exists(str(custom_avatar)):
             try:
-                with open(custom_avatar, "rb") as avatar_file:
-                    await webhook.edit(avatar=avatar_file.read())
+                def _read_avatar():
+                    with open(custom_avatar, "rb") as avatar_file:
+                        return avatar_file.read()
+
+                avatar_bytes = await asyncio.to_thread(_read_avatar)
+                await webhook.edit(avatar=avatar_bytes)
             except Exception:
                 pass
         elif avatar_url and str(avatar_url).startswith(("http://", "https://")):

@@ -92,7 +92,7 @@ class LastFM(commands.GroupCog, group_name="fm", group_description="🎵 Integra
             description=(
                 f"Has vinculado con éxito tu perfil **[{uinfo['name']}]({uinfo['url']})**.\n\n"
                 f"📊 **Scrobbles totales:** `{uinfo['playcount']:,}`\n"
-                f"💡 Ya puedes usar `/fm` o `/np` para mostrar lo que estás escuchando en Spotify."
+                f"💡 Ya puedes usar `/fm` o `!np` para mostrar lo que estás escuchando en Spotify."
             ),
             color=discord.Color.from_rgb(30, 215, 96)
         )
@@ -435,19 +435,10 @@ class LastFM(commands.GroupCog, group_name="fm", group_description="🎵 Integra
         await interaction.followup.send(embed=embed)
 
 
-# Shortcut slash command `/np` directly at top-level
+# Prefix command support for `!fm` / `!np` (slash lives under `/fm np`)
 class NowPlayingTopCommand(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-
-    @app_commands.command(name="np", description="🎧 Muestra la canción que estás escuchando en Spotify o Last.fm.")
-    @app_commands.describe(usuario="Miembro a consultar (opcional, por defecto tú)")
-    async def np_slash(self, interaction: discord.Interaction, usuario: discord.Member | None = None):
-        cog = self.bot.get_cog("LastFM")
-        if not cog:
-            await interaction.response.send_message("❌ Módulo de música no cargado.", ephemeral=True)
-            return
-        await cog._show_now_playing(interaction, usuario)
 
     # Classic prefix commands support: !fm, .fm, !np, .np
     @commands.command(name="fm", aliases=["np"])

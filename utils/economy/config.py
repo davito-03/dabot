@@ -5,6 +5,7 @@ from __future__ import annotations
 import collections
 import os
 import sqlite3
+import threading
 import time
 from dataclasses import asdict, dataclass
 from typing import Any, Optional
@@ -118,26 +119,30 @@ class _ConfigCache:
     def __init__(self, ttl: float = 60.0, max_size: int = 1000):
         self.ttl = ttl
         self.max_size = max_size
+        self._lock = threading.Lock()
         self._entries: collections.OrderedDict[str, tuple[GuildEconomyConfig, float]] = collections.OrderedDict()
 
     def get(self, guild_id: str) -> Optional[GuildEconomyConfig]:
         now = time.monotonic()
-        if guild_id in self._entries:
-            cfg, exp = self._entries[guild_id]
-            if exp > now:
-                self._entries.move_to_end(guild_id)
-                return cfg
-            del self._entries[guild_id]
+        with self._lock:
+            if guild_id in self._entries:
+                cfg, exp = self._entries[guild_id]
+                if exp > now:
+                    self._entries.move_to_end(guild_id)
+                    return cfg
+                del self._entries[guild_id]
         return None
 
     def set(self, guild_id: str, cfg: GuildEconomyConfig) -> None:
         now = time.monotonic()
-        if len(self._entries) >= self.max_size:
-            self._entries.popitem(last=False)
-        self._entries[guild_id] = (cfg, now + self.ttl)
+        with self._lock:
+            if len(self._entries) >= self.max_size:
+                self._entries.popitem(last=False)
+            self._entries[guild_id] = (cfg, now + self.ttl)
 
     def invalidate(self, guild_id: str) -> None:
-        self._entries.pop(guild_id, None)
+        with self._lock:
+            self._entries.pop(guild_id, None)
 
 
 _CACHE = _ConfigCache()

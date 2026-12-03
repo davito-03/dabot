@@ -69,13 +69,13 @@ class Utility(commands.Cog):
                 embed.add_field(
                     name="Seguridad",
                     value=(
-                        "• `/radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n"
+                        "• `/security radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n"
                         "• Clic derecho en un usuario → **Warn / Timeout / Ban**\n"
                         "• `/sugerencia dabot` — ideas para Dabot (owners/admins). Te responden por MD\n"
                         "• `/panic` — lockdown inmediato · `/mod timeleft` · `/mod appeal`\n"
                         "• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n"
                         "• `/verification setup` — verificación por navegador\n"
-                        "• `/antiraid setup` · AutoMod en el panel"
+                        "• `/security antiraid setup` · AutoMod en el panel"
                     ),
                     inline=False
                 )
@@ -116,10 +116,10 @@ class Utility(commands.Cog):
                 embed.add_field(
                     name="Safety",
                     value=(
-                        "• `/radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n"
+                        "• `/security radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n"
                         "• `/recovered` — after a hijack timeout, once you changed your password\n"
                         "• `/verification setup` — browser verification\n"
-                        "• `/antiraid setup` · AutoMod in the dashboard"
+                        "• `/security antiraid setup` · AutoMod in the dashboard"
                     ),
                     inline=False
                 )

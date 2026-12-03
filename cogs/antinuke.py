@@ -7,6 +7,7 @@ import time
 from collections import defaultdict
 from datetime import datetime
 import re
+from utils.slash_roots import PermissionGroup, attach_security_subgroup, detach_subgroup
 
 log = logging.getLogger("Dabot.AntiNuke")
 
@@ -15,6 +16,12 @@ class AntiNuke(commands.Cog):
         self.bot = bot
         # Structure: events[guild_id][actor_id][action_type] = [timestamps]
         self.events = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+
+    async def cog_load(self):
+        attach_security_subgroup(self.bot, self, self.antinuke_group)
+
+    async def cog_unload(self):
+        detach_subgroup(self.bot, "security", "antinuke")
 
     async def get_config(self, guild_id: int):
         row = await self.bot.db.fetch("SELECT * FROM antinuke_config WHERE guild_id = ?", guild_id)
@@ -78,7 +85,7 @@ class AntiNuke(commands.Cog):
                 )
                 try:
                     await channel.send(embed=embed)
-                except:
+                except discord.HTTPException:
                     pass
                     
         # Send emergency DM to owner
@@ -90,7 +97,7 @@ class AntiNuke(commands.Cog):
                     color=discord.Color.red()
                 )
                 await guild.owner.send(embed=embed)
-            except:
+            except discord.HTTPException:
                 pass
 
     async def check_action(self, guild: discord.Guild, action_type: str, limit_key: str, audit_action: discord.AuditLogAction):
@@ -207,8 +214,12 @@ class AntiNuke(commands.Cog):
         except Exception as e:
             log.error(f"AntiNuke kick check error: {e}")
 
-    # SLASH COMMANDS
-    antinuke_group = app_commands.Group(name="antinuke", description="Configuración del sistema Anti-Nuke", default_permissions=discord.Permissions(administrator=True))
+    # SLASH COMMANDS (nested under /security antinuke)
+    antinuke_group = PermissionGroup(
+        name="antinuke",
+        description="Configuración del sistema Anti-Nuke",
+        required_perms={"administrator": True},
+    )
 
     @antinuke_group.command(name="setup", description="Configura los límites del sistema Anti-Nuke")
     async def setup_cmd(self, interaction: discord.Interaction, canal_logs: discord.TextChannel, max_canales: int = 3, max_roles: int = 3, max_baneos: int = 5, accion: str = 'strip_roles'):
@@ -244,7 +255,7 @@ class AntiNuke(commands.Cog):
     async def wl_add_cmd(self, interaction: discord.Interaction, id_o_mencion: str):
         config = await self.get_config(interaction.guild.id)
         if not config:
-            await interaction.response.send_message("❌ Primero debes configurar el Anti-Nuke con `/antinuke setup`.", ephemeral=True)
+            await interaction.response.send_message("❌ Primero debes configurar el Anti-Nuke con `/security antinuke setup`.", ephemeral=True)
             return
             
         clean_id = re.sub(r'[<@&!>]', '', id_o_mencion.strip())

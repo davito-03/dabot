@@ -329,16 +329,16 @@
     "ko": "**🏁 기브어웨이 종료!**",
     "zh": "**🏁 抽奖已结束！**"
   },
-  "/achievements remove <id> para quitar uno de este servidor": {
-    "es": "/achievements remove <id> para quitar uno de este servidor",
-    "en": "/achievements remove <id> to remove one from this server",
-    "fr": "/achievements remove <id> pour en retirer un de ce serveur",
-    "de": "/achievements remove <id> um eines von diesem Server zu entfernen",
-    "pt": "/achievements remove <id> para remover um deste servidor",
-    "it": "/achievements remove <id> per rimuoverne uno da questo server",
-    "ja": "/achievements remove <id> でこのサーバーから1つ削除",
-    "ko": "/achievements remove <id>로 이 서버에서 하나 제거",
-    "zh": "/achievements remove <id> 可从此服务器移除一个"
+  "!achievements remove <id> para quitar uno de este servidor": {
+    "es": "!achievements remove <id> para quitar uno de este servidor",
+    "en": "!achievements remove <id> to remove one from this server",
+    "fr": "!achievements remove <id> pour en retirer un de ce serveur",
+    "de": "!achievements remove <id> um eines von diesem Server zu entfernen",
+    "pt": "!achievements remove <id> para remover um deste servidor",
+    "it": "!achievements remove <id> per rimuoverne uno da questo server",
+    "ja": "!achievements remove <id> でこのサーバーから1つ削除",
+    "ko": "!achievements remove <id>로 이 서버에서 하나 제거",
+    "zh": "!achievements remove <id> 可从此服务器移除一个"
   },
   "1. Panel web": {
     "es": "1. Panel web",

@@ -16,6 +16,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.economy_db import EconomyDB
+from utils.economy.cog_guards import EconomyCogMixin
 
 logger = logging.getLogger("Dabot.Cartas")
 
@@ -218,8 +219,10 @@ class CardTradeView(discord.ui.View):
         await interaction.response.edit_message(embed=embed, view=self)
 
 
-class Cartas(commands.Cog):
+class Cartas(EconomyCogMixin, commands.Cog):
     """Cog para colección de cartas, apertura de sobres, álbum y mercado P2P."""
+
+    economy_module_label = "cartas"
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot

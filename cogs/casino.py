@@ -23,6 +23,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.economy_db import EconomyDB
+from utils.economy.cog_guards import EconomyCogMixin
 
 logger = logging.getLogger("Dabot.Casino")
 
@@ -122,7 +123,7 @@ class BlackjackView(discord.ui.View):
         self.hands: list[dict] = [{"cards": [draw_card(), draw_card()], "done": False}]
         self.active_hand = 0
         self.dealer: list[int] = [draw_card(), draw_card()]
-        self.is_finished = False
+        self.hand_over = False
         self.update_buttons()
 
     def can_split(self) -> bool:
@@ -177,7 +178,7 @@ class BlackjackView(discord.ui.View):
         await self.finish_game(interaction)
 
     async def finish_game(self, interaction: discord.Interaction):
-        self.is_finished = True
+        self.hand_over = True
         self.stop()
 
         while calc_hand_total(self.dealer) < 17:
@@ -283,7 +284,7 @@ class BlackjackView(discord.ui.View):
         await interaction.response.edit_message(embed=self.build_embed(), view=self)
 
     async def on_timeout(self):
-        if not self.is_finished:
+        if not self.hand_over:
             # Reembolso de la apuesta si caduca sin jugar
             total_refund = self.bet * len(self.hands)
             await self.cog.eco.modify_balance(
@@ -560,8 +561,10 @@ class RussianPlayerDuelView(discord.ui.View):
 # Cog Principal de Casino
 # -----------------------------------------------------------------------------
 
-class Casino(commands.Cog):
+class Casino(EconomyCogMixin, commands.Cog):
     """Cog principal de juegos de azar, ruleta, blackjack, jackpot y salas comunitarias."""
+
+    economy_module_label = "casino"
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot

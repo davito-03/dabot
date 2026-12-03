@@ -8,14 +8,14 @@ class Achievements(commands.Cog):
         self.bot = bot
         self.logger = logging.getLogger('Dabot')
 
-    @commands.hybrid_group(name="achievements", aliases=["achieve"], description="🏆 Achievements system commands.")
+    @commands.group(name="achievements", aliases=["achieve"], invoke_without_command=True)
     async def achievements_group(self, ctx):
         if ctx.invoked_subcommand is None:
             embed = discord.Embed(title="🏆 Achievements Commands", description=(
-                "`/achievements view [user]` — View your achievements\n"
-                "`/achievements progress <name>` — View progress towards an achievement\n"
-                "`/achievements toggle <on/off>` — Enable or disable the achievements system\n"
-                "`/achievements channel [channel]` — Set the channel for achievement announcements"
+                "`!achievements view [user]` — View your achievements\n"
+                "`!achievements progress <name>` — View progress towards an achievement\n"
+                "`!achievements toggle <on/off>` — Enable or disable the achievements system\n"
+                "`!achievements channel [channel]` — Set the channel for achievement announcements"
             ), color=discord.Color.gold())
             await ctx.send(embed=embed)
         self.bot.loop.create_task(self.setup_achievements())
@@ -155,7 +155,7 @@ class Achievements(commands.Cog):
                     
                 try:
                     await target_channel.send(embed=embed)
-                except:
+                except discord.HTTPException:
                     pass
 
     async def check_level_achievement(self, user, guild, level):
@@ -212,7 +212,7 @@ class Achievements(commands.Cog):
                 try:
                     dt = datetime.datetime.fromisoformat(earned_at)
                     date_str = dt.strftime("%Y-%m-%d")
-                except:
+                except (ValueError, TypeError):
                     date_str = "Unknown"
                 
                 embed.add_field(
@@ -259,7 +259,7 @@ class Achievements(commands.Cog):
             try:
                 dt = datetime.datetime.fromisoformat(earned_at)
                 date_str = dt.strftime("%Y-%m-%d %H:%M")
-            except:
+            except (ValueError, TypeError):
                 date_str = "Unknown"
             
             embed = discord.Embed(
@@ -341,7 +341,7 @@ class Achievements(commands.Cog):
             description="\n".join(lines) or "Ninguno",
             color=discord.Color.gold(),
         )
-        embed.set_footer(text="/achievements remove <id> para quitar uno de este servidor")
+        embed.set_footer(text="!achievements remove <id> para quitar uno de este servidor")
         await ctx.send(embed=embed)
 
     @achievements_group.command(name="remove", description="Disable a preset achievement in this server.")

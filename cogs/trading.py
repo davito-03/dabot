@@ -19,6 +19,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from utils.economy_db import EconomyDB
+from utils.economy.cog_guards import EconomyCogMixin
 
 logger = logging.getLogger("Dabot.Trading")
 
@@ -103,8 +104,10 @@ def render_sparkline(history: list[float]) -> str:
     return "".join(res)
 
 
-class Trading(commands.Cog):
+class Trading(EconomyCogMixin, commands.Cog):
     """Simulated Financial Exchange, Cryptos, Metals, Equities and Dividends."""
+
+    economy_module_label = "trading"
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot

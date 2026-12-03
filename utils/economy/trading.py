@@ -743,3 +743,204 @@ buy_asset_market = buy_asset
 sell_asset_market = sell_asset
 update_asset_prices_tick = update_asset_prices
 claim_daily_dividends = distribute_daily_dividends
+
+
+def get_all_asset_prices(con: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Fetch live trading market prices across all listed assets."""
+    import json
+
+    rows = con.execute(
+        """SELECT COALESCE(NULLIF(asset_id, ''), symbol), name, symbol, COALESCE(NULLIF(type, ''), asset_type),
+                  current_price, open_24h_price, COALESCE(NULLIF(high_24h_price, 0.0), high_24h),
+                  COALESCE(NULLIF(low_24h_price, 0.0), low_24h), history, COALESCE(NULLIF(updated_at, 0), last_updated_at)
+           FROM asset_prices ORDER BY current_price DESC"""
+    ).fetchall()
+    res = []
+    for r in rows:
+        try:
+            hist = json.loads(r[8]) if r[8] else []
+        except Exception:
+            hist = []
+        res.append({
+            "asset_id": r[0],
+            "name": r[1],
+            "symbol": r[2],
+            "type": r[3],
+            "current_price": r[4],
+            "open_24h_price": r[5],
+            "high_24h_price": r[6],
+            "low_24h_price": r[7],
+            "history": hist,
+            "updated_at": r[9],
+        })
+    return res
+
+
+def get_asset_by_id(con: sqlite3.Connection, asset_id: str) -> dict[str, Any] | None:
+    """Fetch a single asset quote by `asset_id` or `symbol`."""
+    import json
+
+    row = con.execute(
+        """SELECT COALESCE(NULLIF(asset_id, ''), symbol), name, symbol, COALESCE(NULLIF(type, ''), asset_type),
+                  current_price, open_24h_price, COALESCE(NULLIF(high_24h_price, 0.0), high_24h),
+                  COALESCE(NULLIF(low_24h_price, 0.0), low_24h), history, COALESCE(NULLIF(updated_at, 0), last_updated_at)
+           FROM asset_prices WHERE asset_id = ? OR symbol = ?""",
+        (asset_id, asset_id),
+    ).fetchone()
+    if not row:
+        return None
+    try:
+        hist = json.loads(row[8]) if row[8] else []
+    except Exception:
+        hist = []
+    return {
+        "asset_id": row[0],
+        "name": row[1],
+        "symbol": row[2],
+        "type": row[3],
+        "current_price": row[4],
+        "open_24h_price": row[5],
+        "high_24h_price": row[6],
+        "low_24h_price": row[7],
+        "history": hist,
+        "updated_at": row[9],
+    }
+
+
+def update_asset_price_spot(
+    con: sqlite3.Connection,
+    asset_id: str,
+    new_price: float,
+    high_24h: float | None = None,
+    low_24h: float | None = None,
+) -> None:
+    import json
+
+    now_ms = int(time.time() * 1000)
+    existing = get_asset_by_id(con, asset_id)
+    history = existing["history"] if existing else []
+    history.append(new_price)
+    if len(history) > 24:
+        history = history[-24:]
+    high = high_24h or (max(new_price, existing["high_24h_price"]) if existing else new_price)
+    low = low_24h or (min(new_price, existing["low_24h_price"]) if existing else new_price)
+    con.execute(
+        """UPDATE asset_prices
+           SET current_price = ?, high_24h_price = ?, high_24h = ?, low_24h_price = ?, low_24h = ?,
+               history = ?, updated_at = ?, last_updated_at = ?
+           WHERE asset_id = ? OR symbol = ?""",
+        (new_price, high, high, low, low, json.dumps(history), now_ms, now_ms, asset_id, asset_id),
+    )
+    con.commit()
+
+
+def get_portfolio_detailed(con: sqlite3.Connection, guild_id: Any, user_id: Any) -> list[dict[str, Any]]:
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+    rows = con.execute(
+        """SELECT COALESCE(NULLIF(up.asset_id, ''), up.symbol), COALESCE(NULLIF(up.amount, 0.0), up.shares),
+                  up.invested, ap.name, ap.symbol, ap.current_price
+           FROM user_portfolio up
+           LEFT JOIN asset_prices ap ON (up.asset_id = ap.asset_id OR up.symbol = ap.symbol)
+           WHERE up.guild_id = ? AND up.user_id = ? AND COALESCE(NULLIF(up.amount, 0.0), up.shares) > 0""",
+        (gid, uid),
+    ).fetchall()
+    res = []
+    for r in rows:
+        amt = float(r[1])
+        invested = float(r[2])
+        curr_price = float(r[5] or 0.0)
+        current_value = amt * curr_price
+        pnl = current_value - invested
+        res.append({
+            "asset_id": r[0],
+            "amount": amt,
+            "invested": invested,
+            "name": r[3] or r[0],
+            "symbol": r[4] or str(r[0]).upper(),
+            "current_price": curr_price,
+            "current_value": current_value,
+            "pnl": pnl,
+        })
+    return res
+
+
+def buy_asset_spot(con: sqlite3.Connection, guild_id: Any, user_id: Any, asset_id: str, amount: float) -> dict[str, Any]:
+    from utils.economy.errors import EconomyError, ItemNotFoundError
+
+    if amount <= 0:
+        raise EconomyError("Amount must be positive")
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+    asset = get_asset_by_id(con, asset_id)
+    if not asset:
+        raise ItemNotFoundError(asset_id)
+
+    total_cost = int(amount * float(asset["current_price"]))
+    if not getattr(con, "in_transaction", False):
+        con.execute("BEGIN IMMEDIATE")
+    try:
+        modify_balance(
+            con, gid, uid, cash_delta=-total_cost, bank_delta=0,
+            source=f"trade_buy:{asset_id}", allow_negative=False, check_jail=False, auto_commit=False,
+        )
+        con.execute(
+            """INSERT INTO user_portfolio (guild_id, user_id, symbol, asset_id, shares, amount, invested)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(guild_id, user_id, asset_id) DO UPDATE SET
+                   amount = amount + excluded.amount,
+                   shares = shares + excluded.shares,
+                   invested = invested + excluded.invested""",
+            (gid, uid, asset_id, asset_id, amount, amount, total_cost),
+        )
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    return {"asset_id": asset_id, "amount": amount, "total_cost": total_cost}
+
+
+def sell_asset_spot(con: sqlite3.Connection, guild_id: Any, user_id: Any, asset_id: str, amount: float) -> dict[str, Any]:
+    from utils.economy.errors import EconomyError
+
+    if amount <= 0:
+        raise EconomyError("Amount must be positive")
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+    row = con.execute(
+        "SELECT amount, invested FROM user_portfolio WHERE guild_id = ? AND user_id = ? AND (asset_id = ? OR symbol = ?)",
+        (gid, uid, asset_id, asset_id),
+    ).fetchone()
+    if not row or row[0] < amount:
+        raise InsufficientFundsError(f"Insufficient holding of '{asset_id}' to sell")
+
+    current_amt, invested = float(row[0]), float(row[1])
+    asset = get_asset_by_id(con, asset_id)
+    price = float(asset["current_price"]) if asset else 0.0
+    revenue = int(amount * price)
+    cost_basis_reduction = (amount / current_amt) * invested
+    new_amt = current_amt - amount
+    new_invested = max(0.0, invested - cost_basis_reduction)
+
+    if not getattr(con, "in_transaction", False):
+        con.execute("BEGIN IMMEDIATE")
+    try:
+        if new_amt <= 0.000001:
+            con.execute(
+                "DELETE FROM user_portfolio WHERE guild_id = ? AND user_id = ? AND (asset_id = ? OR symbol = ?)",
+                (gid, uid, asset_id, asset_id),
+            )
+        else:
+            con.execute(
+                "UPDATE user_portfolio SET amount = ?, shares = ?, invested = ? WHERE guild_id = ? AND user_id = ? AND (asset_id = ? OR symbol = ?)",
+                (new_amt, new_amt, new_invested, gid, uid, asset_id, asset_id),
+            )
+        modify_balance(
+            con, gid, uid, cash_delta=revenue, bank_delta=0,
+            source=f"trade_sell:{asset_id}", allow_negative=False, check_jail=False, auto_commit=False,
+        )
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    return {"asset_id": asset_id, "amount": amount, "revenue": revenue}

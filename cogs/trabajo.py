@@ -14,6 +14,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.economy_db import EconomyDB
+from utils.economy.cog_guards import EconomyCogMixin
 
 def n(amount: int | float) -> str:
     return f"🪙 **{int(amount):,}** nexocoin"
@@ -102,8 +103,10 @@ def get_job_def(job_id: str) -> Optional[dict]:
     return None
 
 
-class Trabajo(commands.Cog):
+class Trabajo(EconomyCogMixin, commands.Cog):
     """Cog para la gestión de empleos, turnos laborales y progresión profesional."""
+
+    economy_module_label = "trabajos"
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
@@ -284,33 +287,31 @@ class Trabajo(commands.Cog):
             return
 
         # Cooldown check (45 minutes = 2700s)
-        cooldown_info = await self.economy_db.get_job_cooldown(gid, uid)
-        now_ms = int(time.time() * 1000)
-        if cooldown_info:
-            elapsed = now_ms - cooldown_info
-            if elapsed < 45 * 60 * 1000:
-                rem_mins = math.ceil((45 * 60 * 1000 - elapsed) / 60000)
-                await interaction.response.send_message(
-                    embed=discord.Embed(
-                        title="⏳ Turno en Proceso",
-                        description=f"Has terminado tu turno recientemente. Tu próximo turno estará disponible en **{rem_mins} minuto(s)**.",
-                        color=discord.Color.orange(),
-                    ),
-                    ephemeral=True,
-                )
-                return
+        ready, remaining = await self.economy_db.get_job_cooldown(gid, uid, 45 * 60)
+        if not ready:
+            rem_mins = math.ceil(remaining / 60)
+            await interaction.response.send_message(
+                embed=discord.Embed(
+                    title="⏳ Turno en Proceso",
+                    description=f"Has terminado tu turno recientemente. Tu próximo turno estará disponible en **{rem_mins} minuto(s)**.",
+                    color=discord.Color.orange(),
+                ),
+                ephemeral=True,
+            )
+            return
 
         base_pay = 100
         lvl = current["level"]
         earned = math.floor(base_pay * (1 + lvl * 0.1))
         xp_gain = 30
 
-        # Record cooldown and shift
-        await self.economy_db.record_job_shift(gid, uid)
-        bal = await self.economy_db.modify_balance(gid, uid, cash_delta=earned, bank_delta=0, source="job_shift")
+        # Apunta el turno y paga el salario, todo a la vez
+        await self.economy_db.record_job_shift(gid, uid, earned)
+        bal = await self.economy_db.get_balance(gid, uid)
 
         # XP and Level Up
-        leveled_up, new_level = await self.economy_db.add_job_xp(gid, uid, xp_gain)
+        progress = await self.economy_db.add_job_xp(gid, uid, xp_gain)
+        leveled_up, new_level = progress["leveled_up"], progress["new_level"]
 
         # Special perk check: Pescador receives free net every 5 shifts
         free_item_note = ""

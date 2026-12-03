@@ -75,8 +75,12 @@ class CooldownActiveError(EconomyError):
 class UserJailedError(EconomyError):
     """Raised when a jailed user attempts to perform restricted actions."""
 
-    def __init__(self, remaining_seconds: float):
-        self.remaining_seconds = max(0.0, float(remaining_seconds))
+    def __init__(self, remaining_or_msg: float | str = 0.0, remaining_seconds: float | None = None):
+        if isinstance(remaining_or_msg, str):
+            self.remaining_seconds = max(0.0, float(remaining_seconds or 0.0))
+            super().__init__(remaining_or_msg)
+            return
+        self.remaining_seconds = max(0.0, float(remaining_or_msg))
         mins = int(self.remaining_seconds // 60)
         secs = int(self.remaining_seconds % 60)
         time_str = f"{mins}m {secs}s" if mins > 0 else f"{secs}s"
