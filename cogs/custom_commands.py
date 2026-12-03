@@ -19,7 +19,7 @@ class CustomCommands(commands.Cog):
             prefix = await self.bot.get_prefix(message)
             if isinstance(prefix, list):
                 prefix = prefix[0]
-        except:
+        except Exception:
             prefix = "!"
             
         content = message.content[len(prefix):]
@@ -90,7 +90,7 @@ class CustomCommands(commands.Cog):
             prefix = await self.bot.get_prefix(message)
             if isinstance(prefix, list):
                 prefix = prefix[0]
-        except:
+        except Exception:
             prefix = "!"
         if not message.content.startswith(prefix):
             return

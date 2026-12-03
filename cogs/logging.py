@@ -2,9 +2,10 @@ import asyncio
 import discord
 from discord.ext import commands
 from datetime import datetime
-import logging
-from discord import app_commands
 import io
+import logging
+from typing import Optional
+from discord import app_commands
 
 
 def _can_view_audit(guild) -> bool:
@@ -722,6 +723,43 @@ class Logging(commands.Cog):
              
         await self.log_event(after.guild, 'moderation', embed)
 
+    async def _build_guild_asset_change(
+        self,
+        before_asset,
+        after_asset,
+        label_prefix: str,
+        filename: str,
+    ) -> Optional[discord.File]:
+        """Build a before/after comparison image, degrading gracefully if Discord already purged the old CDN asset."""
+        after_bytes = None
+        before_bytes = None
+        if after_asset is not None:
+            try:
+                after_bytes = await after_asset.read()
+            except (discord.NotFound, discord.HTTPException) as e:
+                self.logger.debug(f"Could not read updated guild asset ({filename}): {e}")
+        if before_asset is not None and after_bytes is not None:
+            try:
+                before_bytes = await before_asset.read()
+            except (discord.NotFound, discord.HTTPException) as e:
+                self.logger.debug(f"Previous guild asset unavailable on CDN ({filename}): {e}")
+
+        if before_bytes and after_bytes:
+            from utils.images import create_side_by_side_comparison
+            img_buffer = await create_side_by_side_comparison(
+                before_bytes,
+                after_bytes,
+                f"{label_prefix} ANTERIOR",
+                f"{label_prefix} NUEVO",
+            )
+            if img_buffer:
+                return discord.File(img_buffer, filename=filename)
+        if after_bytes:
+            ext = "gif" if getattr(after_asset, "is_animated", lambda: False)() else "png"
+            base = filename.rsplit(".", 1)[0]
+            return discord.File(io.BytesIO(after_bytes), filename=f"{base}.{ext}")
+        return None
+
     @commands.Cog.listener()
     async def on_guild_update(self, before, after):
         changes = []
@@ -743,31 +781,29 @@ class Logging(commands.Cog):
         if getattr(before, "premium_tier", None) != getattr(after, "premium_tier", None):
             changes.append(f"Boost tier: `{before.premium_tier}` → `{after.premium_tier}`")
             
-        if before.icon != after.icon and after.icon is not None and before.icon is not None:
+        if before.icon != after.icon and after.icon is not None:
             try:
-                before_bytes = await before.icon.read()
-                after_bytes = await after.icon.read()
-                
-                from utils.images import create_side_by_side_comparison
-                img_buffer = await create_side_by_side_comparison(before_bytes, after_bytes, "ICONO ANTERIOR", "ICONO NUEVO")
-                if img_buffer:
-                    file_to_send = discord.File(img_buffer, filename="icon_change.png")
+                file_to_send = await self._build_guild_asset_change(
+                    before.icon, after.icon, "ICONO", "icon_change.png"
+                )
+                if file_to_send:
                     changes.append("Icono del servidor actualizado (ver imagen)")
+                else:
+                    changes.append("Icono del servidor actualizado")
             except Exception as e:
-                self.logger.error(f"Failed to process guild icon update: {e}")
-                
-        elif before.banner != after.banner and after.banner is not None and before.banner is not None:
+                self.logger.warning(f"Failed to process guild icon update: {e}")
+
+        elif before.banner != after.banner and after.banner is not None:
             try:
-                before_bytes = await before.banner.read()
-                after_bytes = await after.banner.read()
-                
-                from utils.images import create_side_by_side_comparison
-                img_buffer = await create_side_by_side_comparison(before_bytes, after_bytes, "BANNER ANTERIOR", "BANNER NUEVO")
-                if img_buffer:
-                    file_to_send = discord.File(img_buffer, filename="banner_change.png")
+                file_to_send = await self._build_guild_asset_change(
+                    before.banner, after.banner, "BANNER", "banner_change.png"
+                )
+                if file_to_send:
                     changes.append("Banner del servidor actualizado (ver imagen)")
+                else:
+                    changes.append("Banner del servidor actualizado")
             except Exception as e:
-                self.logger.error(f"Failed to process guild banner update: {e}")
+                self.logger.warning(f"Failed to process guild banner update: {e}")
 
         if not changes:
             return
@@ -825,14 +861,21 @@ class Logging(commands.Cog):
         for key in ("messages", "voice", "members", "joins", "moderation", "alts", "hijack", "tickets", "server", "verification"):
             self.bot.config.set_config(interaction.guild.id, f"logs.{key}", str(interaction.channel.id))
         try:
-            import sqlite3, os
+            import os
+            import sqlite3
             from utils import alt_intel
-            path = os.environ.get("DATABASE_PATH", "dabot.db")
-            conn = sqlite3.connect(path, timeout=5)
-            try:
-                alt_intel.set_alts_channel(conn, interaction.guild.id, interaction.channel.id)
-            finally:
-                conn.close()
+            path = getattr(getattr(self.bot, "db", None), "db_name", None) or os.environ.get("DATABASE_PATH", "dabot.db")
+            gid = interaction.guild.id
+            cid = interaction.channel.id
+
+            def _save_alts_channel():
+                conn = sqlite3.connect(path, timeout=5)
+                try:
+                    alt_intel.set_alts_channel(conn, gid, cid)
+                finally:
+                    conn.close()
+
+            await asyncio.to_thread(_save_alts_channel)
         except Exception:
             pass
         await interaction.response.send_message(

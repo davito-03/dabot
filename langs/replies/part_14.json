@@ -659,16 +659,16 @@
     "ko": "❌ 예기치 않은 오류가 발생했습니다: {e}",
     "zh": "❌ 发生意外错误：{e}"
   },
-  "❌ Anti-raid not configured. Use `/antiraid setup`.": {
-    "es": "❌ Anti-raid no configurado. Usa `/antiraid setup`.",
-    "en": "❌ Anti-raid not configured. Use `/antiraid setup`.",
-    "fr": "❌ Anti-raid non configuré. Utilise `/antiraid setup`.",
-    "de": "❌ Anti-Raid nicht konfiguriert. Nutze `/antiraid setup`.",
-    "pt": "❌ Anti-raid não configurado. Usa `/antiraid setup`.",
-    "it": "❌ Anti-raid non configurato. Usa `/antiraid setup`.",
-    "ja": "❌ アンチレイド未設定です。`/antiraid setup` を使ってください。",
-    "ko": "❌ 안티레이드가 설정되지 않았습니다. `/antiraid setup`을 사용하세요.",
-    "zh": "❌ 未配置防突袭。请使用 `/antiraid setup`。"
+  "❌ Anti-raid not configured. Use `/security antiraid setup`.": {
+    "es": "❌ Anti-raid no configurado. Usa `/security antiraid setup`.",
+    "en": "❌ Anti-raid not configured. Use `/security antiraid setup`.",
+    "fr": "❌ Anti-raid non configuré. Utilise `/security antiraid setup`.",
+    "de": "❌ Anti-Raid nicht konfiguriert. Nutze `/security antiraid setup`.",
+    "pt": "❌ Anti-raid não configurado. Usa `/security antiraid setup`.",
+    "it": "❌ Anti-raid non configurato. Usa `/security antiraid setup`.",
+    "ja": "❌ アンチレイド未設定です。`/security antiraid setup` を使ってください。",
+    "ko": "❌ 안티레이드가 설정되지 않았습니다. `/security antiraid setup`을 사용하세요.",
+    "zh": "❌ 未配置防突袭。请使用 `/security antiraid setup`。"
   },
   "❌ Attach a `.yaml` file.": {
     "es": "❌ Attach a `.yaml` file.",

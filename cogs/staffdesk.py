@@ -270,7 +270,7 @@ class Staffdesk(commands.Cog):
             await ctx.send("Anti-raid no está cargado.")
             return
         await raid._activate_lockdown(ctx.guild, manual=True)
-        await ctx.send("🔒 Pánico activado. `/antiraid unlock` para quitarlo.")
+        await ctx.send("🔒 Pánico activado. `/security antiraid unlock` para quitarlo.")
 
     @commands.command(name="verifyguild", hidden=True)
     async def verifyguild(self, ctx, guild_id: str, *, note: str = ""):
@@ -295,16 +295,16 @@ class Staffdesk(commands.Cog):
 
     # --- GOOGLE DRIVE & SYSTEM BACKUPS ---
 
-    @commands.hybrid_group(name="backup", description="Gestión de backups y sincronización con Google Drive.")
+    @commands.group(name="backup", invoke_without_command=True)
     async def backup_group(self, ctx: commands.Context):
         if ctx.invoked_subcommand is None:
-            await ctx.send("Comandos disponibles: `/backup now` (crear snapshot) o `/backup status` (ver snapshots).")
+            await ctx.send("Comandos disponibles: `!backup now` (crear snapshot) o `!backup status` (ver snapshots).")
 
-    @backup_group.command(name="now", description="Ejecuta un snapshot SQLite inmediato y lo sincroniza con Google Drive / Nube.")
+    @backup_group.command(name="now")
     async def backup_now(self, ctx: commands.Context):
         """Genera un backup inmediato usando la API online de SQLite y lo sincroniza con la nube."""
         if ctx.author.id != getattr(self.bot, "super_owner_id", 0):
-            await ctx.send("❌ Este comando está restringido al administrador principal del bot.", ephemeral=True)
+            await ctx.send("❌ Este comando está restringido al administrador principal del bot.")
             return
 
         if getattr(ctx, "interaction", None):
@@ -345,11 +345,11 @@ class Staffdesk(commands.Cog):
         embed.set_footer(text="Dabot Backup System • Guardado seguro con modo WAL activo")
         await ctx.send(embed=embed, ephemeral=True)
 
-    @backup_group.command(name="status", description="Muestra el estado de backups locales y sincronización con Google Drive.")
+    @backup_group.command(name="status")
     async def backup_status(self, ctx: commands.Context):
         """Consulta los snapshots recientes y la configuración de almacenamiento en la nube."""
         if ctx.author.id != getattr(self.bot, "super_owner_id", 0):
-            await ctx.send("❌ Este comando está restringido al administrador principal del bot.", ephemeral=True)
+            await ctx.send("❌ Este comando está restringido al administrador principal del bot.")
             return
 
         if getattr(ctx, "interaction", None):

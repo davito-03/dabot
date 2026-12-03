@@ -1,7 +1,8 @@
-import os
+import asyncio
+import datetime
 import json
 import logging
-import datetime
+import os
 
 class RepairEngine:
     def __init__(self, bot):
@@ -71,27 +72,28 @@ class RepairEngine:
             # Parse JSON
             new_translations = json.loads(response_text)
             
-            # Load existing file
             file_path = f"langs/{lang}.json"
-            if os.path.exists(file_path):
-                with open(file_path, "r", encoding="utf-8") as f:
-                    current_data = json.load(f)
-            else:
-                current_data = {}
-            
-            # Ensure slash_commands exists
-            if 'slash_commands' not in current_data:
-                current_data['slash_commands'] = {}
-            
-            count = 0
-            # Merge into slash_commands directly as per the file structure
-            for k, v in new_translations.items():
-                # We overwrite or add
-                current_data['slash_commands'][k] = v
-                count += 1
 
-            with open(file_path, "w", encoding="utf-8") as f:
-                json.dump(current_data, f, indent=4, ensure_ascii=False)
+            def _update_lang_file():
+                if os.path.exists(file_path):
+                    with open(file_path, "r", encoding="utf-8") as f:
+                        current_data = json.load(f)
+                else:
+                    current_data = {}
+
+                if "slash_commands" not in current_data:
+                    current_data["slash_commands"] = {}
+
+                added = 0
+                for k, v in new_translations.items():
+                    current_data["slash_commands"][k] = v
+                    added += 1
+
+                with open(file_path, "w", encoding="utf-8") as f:
+                    json.dump(current_data, f, indent=4, ensure_ascii=False)
+                return added
+
+            count = await asyncio.to_thread(_update_lang_file)
             
             # Reload i18n
             await self.bot.i18n.load_translations()
@@ -108,18 +110,15 @@ class RepairEngine:
             return "❌ Log file not found."
             
         try:
-            # Read file, limit to last 200KB to be safe with tokens but generous
-            file_size = os.path.getsize(log_path)
-            read_mode = "r"
-            
-            content = ""
-            with open(log_path, "r", encoding="utf-8", errors='replace') as f:
-                if file_size > 200000:
-                    f.seek(file_size - 200000)
-                    content = f.read()
-                    content = "[...Older logs truncated...]\n" + content
-                else:
-                    content = f.read()
+            def _read_tail():
+                file_size = os.path.getsize(log_path)
+                with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+                    if file_size > 200000:
+                        f.seek(file_size - 200000)
+                        return "[...Older logs truncated...]\n" + f.read()
+                    return f.read()
+
+            content = await asyncio.to_thread(_read_tail)
             
             if not content.strip():
                 return "⚠️ Log file is empty."
@@ -241,7 +240,7 @@ class RepairEngine:
             with open("repair_state.json", "r") as f:
                 state = json.load(f)
             return state
-        except:
+        except (OSError, json.JSONDecodeError):
             return None
 
     def clear_repair_state(self):

@@ -3,6 +3,7 @@
 Movido desde dashboard_server.py. Lo que sigue en el núcleo se usa como core.NOMBRE
 (se resuelve en cada llamada, así que los monkeypatch de los tests siguen valiendo).
 """
+from starlette.concurrency import run_in_threadpool
 import aiohttp
 import asyncio
 import datetime
@@ -136,13 +137,13 @@ async def public_guilds():
 
 @router.get("/api/public/leaderboard")
 async def public_leaderboard(guild_id: int, db: sqlite3.Connection = Depends(core.get_db)):
-    cursor = db.cursor()
-    cursor.execute(
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, 
         """SELECT user_id, level, xp, weekly_xp FROM guild_levels
            WHERE guild_id = ? ORDER BY level DESC, xp DESC LIMIT 25""",
         (guild_id,),
     )
-    rows = cursor.fetchall()
+    rows = await run_in_threadpool(cursor.fetchall)
     board = []
     for i, r in enumerate(rows, start=1):
         profile = await core.resolve_discord_user(str(r[0]))
@@ -161,11 +162,11 @@ async def public_leaderboard(guild_id: int, db: sqlite3.Connection = Depends(cor
 
 @router.get("/api/public/leaderboard-global")
 async def public_leaderboard_global(db: sqlite3.Connection = Depends(core.get_db)):
-    cursor = db.cursor()
-    cursor.execute(
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, 
         "SELECT user_id, level, xp, weekly_xp FROM users ORDER BY level DESC, xp DESC LIMIT 25"
     )
-    rows = cursor.fetchall()
+    rows = await run_in_threadpool(cursor.fetchall)
     board = []
     for i, r in enumerate(rows, start=1):
         profile = await core.resolve_discord_user(str(r[0]))
@@ -203,10 +204,10 @@ _user_rank_cache: dict[int, tuple[float, tuple[str, str | None]]] = {}
 
 @router.get("/api/public/rankings")
 async def api_public_rankings(db: sqlite3.Connection = Depends(core.get_db)):
-    cursor = db.cursor()
+    cursor = await run_in_threadpool(db.cursor)
 
     # 1. Top 10 Users
-    cursor.execute("""
+    await run_in_threadpool(cursor.execute, """
         SELECT u.user_id,
                COALESCE(u.xp, 0) as xp,
                COALESCE(u.level, 1) as level,
@@ -215,31 +216,31 @@ async def api_public_rankings(db: sqlite3.Connection = Depends(core.get_db)):
         ORDER BY u.xp DESC, wealth DESC
         LIMIT 10
     """)
-    top_user_rows = list(cursor.fetchall())
+    top_user_rows = list(await run_in_threadpool(cursor.fetchall))
 
     seen_users = {r[0] for r in top_user_rows}
     if len(top_user_rows) < 10:
-        cursor.execute("""
+        await run_in_threadpool(cursor.execute, """
             SELECT user_id, SUM(xp) as tot_xp, MAX(level) as max_lvl
             FROM guild_levels
             GROUP BY user_id
             ORDER BY tot_xp DESC
             LIMIT 15
         """)
-        for gl_row in cursor.fetchall():
+        for gl_row in await run_in_threadpool(cursor.fetchall):
             if gl_row[0] not in seen_users:
                 top_user_rows.append((gl_row[0], gl_row[1] or 0, gl_row[2] or 1, 0))
                 seen_users.add(gl_row[0])
             if len(top_user_rows) >= 10:
                 break
 
-    cursor.execute("""
+    await run_in_threadpool(cursor.execute, """
         SELECT user_id, username, avatar
         FROM web_sessions
         ORDER BY expires_at DESC
     """)
     web_user_map = {}
-    for w in cursor.fetchall():
+    for w in await run_in_threadpool(cursor.fetchall):
         uid = w[0]
         if uid not in web_user_map:
             web_user_map[uid] = {"username": w[1], "avatar": w[2]}
@@ -287,14 +288,14 @@ async def api_public_rankings(db: sqlite3.Connection = Depends(core.get_db)):
         })
 
     # 2. Top 10 Servidores
-    cursor.execute("""
+    await run_in_threadpool(cursor.execute, """
         SELECT guild_id, name, description, icon, member_count, bump_count, invite_url, is_public, category
         FROM server_discovery
         WHERE is_public = 1
         ORDER BY member_count DESC, bump_count DESC
         LIMIT 10
     """)
-    server_rows = cursor.fetchall()
+    server_rows = await run_in_threadpool(cursor.fetchall)
 
     top_servers = []
     seen_guilds = set()
@@ -317,8 +318,8 @@ async def api_public_rankings(db: sqlite3.Connection = Depends(core.get_db)):
         })
 
     if len(top_servers) < 10:
-        cursor.execute("SELECT guild_id, name, icon, member_count FROM cached_guilds ORDER BY member_count DESC LIMIT 20")
-        for cg in cursor.fetchall():
+        await run_in_threadpool(cursor.execute, "SELECT guild_id, name, icon, member_count FROM cached_guilds ORDER BY member_count DESC LIMIT 20")
+        for cg in await run_in_threadpool(cursor.fetchall):
             gid = str(cg[0])
             if gid in seen_guilds:
                 continue

@@ -53,7 +53,7 @@ FREE_FEATURES = [
 
 # Features that require an active guild (or user) premium plan.
 PREMIUM_FEATURES = [
-    "IA: mencionar a Dabot, /tldr, /aimod, dibujar, personalidad",
+    "IA: mencionar a Dabot, /tldr, /security aimod, dibujar, personalidad",
     "Backups completos (mensajes + archivos)",
     "Comandos personalizados ilimitados",
     "Cartas de rango / bienvenida a medida y nombre del bot",

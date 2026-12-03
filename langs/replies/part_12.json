@@ -428,38 +428,38 @@
     "ko": "• 패널: 모듈, Discord, 제재, 백업, 템플릿\n• 인증: `/verify` + 다중 계정 추적\n• **티켓**: 기록은 웹에 있으며 기록 채널이 필요 없습니다\n• 전역 관리(제작자): 모든 서버와 alt 사건\n• Premium: [dabot.davito.es/premium](https://dabot.davito.es/premium)",
     "zh": "• 面板：模块、Discord、处罚、备份、模板\n• 验证：`/verify` + 多账号追踪\n• **工单**：记录在网站上，不需要记录频道\n• 全局管理（创建者）：全部服务器和小号案件\n• Premium：[dabot.davito.es/premium](https://dabot.davito.es/premium)"
   },
-  "• Panel: {DASHBOARD_URL}\n• Prefijo: `{v1}`\n• Idioma: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`": {
-    "es": "• Panel: {DASHBOARD_URL}\n• Prefijo: `{v1}`\n• Idioma: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "en": "• Dashboard: {DASHBOARD_URL}\n• Prefix: `{v1}`\n• Language: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "fr": "• Panel : {DASHBOARD_URL}\n• Préfixe : `{v1}`\n• Langue : `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "de": "• Panel: {DASHBOARD_URL}\n• Präfix: `{v1}`\n• Sprache: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "pt": "• Painel: {DASHBOARD_URL}\n• Prefixo: `{v1}`\n• Idioma: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "it": "• Pannello: {DASHBOARD_URL}\n• Prefisso: `{v1}`\n• Lingua: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "ja": "• パネル: {DASHBOARD_URL}\n• 接頭辞: `{v1}`\n• 言語: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "ko": "• 패널: {DASHBOARD_URL}\n• 접두사: `{v1}`\n• 언어: `{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`",
-    "zh": "• 面板：{DASHBOARD_URL}\n• 前缀：`{v1}`\n• 语言：`{v2}`\n• `/welcome setup` · `/antiraid setup` · `/verification setup`"
+  "• Panel: {DASHBOARD_URL}\n• Prefijo: `{v1}`\n• Idioma: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`": {
+    "es": "• Panel: {DASHBOARD_URL}\n• Prefijo: `{v1}`\n• Idioma: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "en": "• Dashboard: {DASHBOARD_URL}\n• Prefix: `{v1}`\n• Language: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "fr": "• Panel : {DASHBOARD_URL}\n• Préfixe : `{v1}`\n• Langue : `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "de": "• Panel: {DASHBOARD_URL}\n• Präfix: `{v1}`\n• Sprache: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "pt": "• Painel: {DASHBOARD_URL}\n• Prefixo: `{v1}`\n• Idioma: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "it": "• Pannello: {DASHBOARD_URL}\n• Prefisso: `{v1}`\n• Lingua: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "ja": "• パネル: {DASHBOARD_URL}\n• 接頭辞: `{v1}`\n• 言語: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "ko": "• 패널: {DASHBOARD_URL}\n• 접두사: `{v1}`\n• 언어: `{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`",
+    "zh": "• 面板：{DASHBOARD_URL}\n• 前缀：`{v1}`\n• 语言：`{v2}`\n• `/welcome setup` · `/security antiraid setup` · `/verification setup`"
   },
-  "• `/radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n• `/verification setup` — verificación por navegador\n• `/antiraid setup` · AutoMod en el panel": {
-    "es": "• `/radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n• `/verification setup` — verificación por navegador\n• `/antiraid setup` · AutoMod en el panel",
-    "en": "• `/radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n• `/recovered` — after a hijack timeout, once you changed your password\n• `/verification setup` — browser verification\n• `/antiraid setup` · AutoMod in the dashboard",
-    "fr": "• `/radar status` — comptes piratés (MrBeast / Nitro). Clic droit → **Hijack check**\n• `/recovered` — après un timeout de piratage, une fois le mot de passe changé\n• `/verification setup` — vérification navigateur\n• `/antiraid setup` · AutoMod dans le panel",
-    "de": "• `/radar status` — gehackte Konten (MrBeast / Nitro). Rechtsklick → **Hijack check**\n• `/recovered` — nach Hijack-Timeout, wenn das Passwort geändert ist\n• `/verification setup` — Browser-Verifizierung\n• `/antiraid setup` · AutoMod im Panel",
-    "pt": "• `/radar status` — contas comprometidas (MrBeast / Nitro). Clique direito → **Hijack check**\n• `/recovered` — após timeout de sequestro, quando já mudaste a palavra-passe\n• `/verification setup` — verificação no navegador\n• `/antiraid setup` · AutoMod no painel",
-    "it": "• `/radar status` — account compromessi (MrBeast / Nitro). Clic destro → **Hijack check**\n• `/recovered` — dopo un timeout hijack, quando hai cambiato la password\n• `/verification setup` — verifica nel browser\n• `/antiraid setup` · AutoMod nel pannello",
-    "ja": "• `/radar status` — 乗っ取られたアカウント（MrBeast / Nitro）。右クリック → **Hijack check**\n• `/recovered` — 乗っ取りタイムアウト後、パスワード変更済みなら\n• `/verification setup` — ブラウザ認証\n• `/antiraid setup` · パネルの AutoMod",
-    "ko": "• `/radar status` — 탈취된 계정(MrBeast / Nitro). 우클릭 → **Hijack check**\n• `/recovered` — 탈취 타임아웃 후 비밀번호를 바꿨다면\n• `/verification setup` — 브라우저 인증\n• `/antiraid setup` · 패널의 AutoMod",
-    "zh": "• `/radar status` — 被盗账号（MrBeast / Nitro）。右键 → **Hijack check**\n• `/recovered` — 劫持禁言后，若已改密码\n• `/verification setup` — 浏览器验证\n• `/antiraid setup` · 面板中的 AutoMod"
+  "• `/security radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n• `/verification setup` — verificación por navegador\n• `/security antiraid setup` · AutoMod en el panel": {
+    "es": "• `/security radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n• `/verification setup` — verificación por navegador\n• `/security antiraid setup` · AutoMod en el panel",
+    "en": "• `/security radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n• `/recovered` — after a hijack timeout, once you changed your password\n• `/verification setup` — browser verification\n• `/security antiraid setup` · AutoMod in the dashboard",
+    "fr": "• `/security radar status` — comptes piratés (MrBeast / Nitro). Clic droit → **Hijack check**\n• `/recovered` — après un timeout de piratage, une fois le mot de passe changé\n• `/verification setup` — vérification navigateur\n• `/security antiraid setup` · AutoMod dans le panel",
+    "de": "• `/security radar status` — gehackte Konten (MrBeast / Nitro). Rechtsklick → **Hijack check**\n• `/recovered` — nach Hijack-Timeout, wenn das Passwort geändert ist\n• `/verification setup` — Browser-Verifizierung\n• `/security antiraid setup` · AutoMod im Panel",
+    "pt": "• `/security radar status` — contas comprometidas (MrBeast / Nitro). Clique direito → **Hijack check**\n• `/recovered` — após timeout de sequestro, quando já mudaste a palavra-passe\n• `/verification setup` — verificação no navegador\n• `/security antiraid setup` · AutoMod no painel",
+    "it": "• `/security radar status` — account compromessi (MrBeast / Nitro). Clic destro → **Hijack check**\n• `/recovered` — dopo un timeout hijack, quando hai cambiato la password\n• `/verification setup` — verifica nel browser\n• `/security antiraid setup` · AutoMod nel pannello",
+    "ja": "• `/security radar status` — 乗っ取られたアカウント（MrBeast / Nitro）。右クリック → **Hijack check**\n• `/recovered` — 乗っ取りタイムアウト後、パスワード変更済みなら\n• `/verification setup` — ブラウザ認証\n• `/security antiraid setup` · パネルの AutoMod",
+    "ko": "• `/security radar status` — 탈취된 계정(MrBeast / Nitro). 우클릭 → **Hijack check**\n• `/recovered` — 탈취 타임아웃 후 비밀번호를 바꿨다면\n• `/verification setup` — 브라우저 인증\n• `/security antiraid setup` · 패널의 AutoMod",
+    "zh": "• `/security radar status` — 被盗账号（MrBeast / Nitro）。右键 → **Hijack check**\n• `/recovered` — 劫持禁言后，若已改密码\n• `/verification setup` — 浏览器验证\n• `/security antiraid setup` · 面板中的 AutoMod"
   },
-  "• `/radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n• `/recovered` — after a hijack timeout, once you changed your password\n• `/verification setup` — browser verification\n• `/antiraid setup` · AutoMod in the dashboard": {
-    "es": "• `/radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n• `/verification setup` — verificación por navegador\n• `/antiraid setup` · AutoMod en el panel",
-    "en": "• `/radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n• `/recovered` — after a hijack timeout, once you changed your password\n• `/verification setup` — browser verification\n• `/antiraid setup` · AutoMod in the dashboard",
-    "fr": "• `/radar status` — comptes piratés (MrBeast / Nitro). Clic droit → **Hijack check**\n• `/recovered` — après un timeout de piratage, une fois le mot de passe changé\n• `/verification setup` — vérification navigateur\n• `/antiraid setup` · AutoMod dans le panel",
-    "de": "• `/radar status` — gehackte Konten (MrBeast / Nitro). Rechtsklick → **Hijack check**\n• `/recovered` — nach Hijack-Timeout, wenn das Passwort geändert ist\n• `/verification setup` — Browser-Verifizierung\n• `/antiraid setup` · AutoMod im Panel",
-    "pt": "• `/radar status` — contas comprometidas (MrBeast / Nitro). Clique direito → **Hijack check**\n• `/recovered` — após timeout de sequestro, quando já mudaste a palavra-passe\n• `/verification setup` — verificação no navegador\n• `/antiraid setup` · AutoMod no painel",
-    "it": "• `/radar status` — account compromessi (MrBeast / Nitro). Clic destro → **Hijack check**\n• `/recovered` — dopo un timeout hijack, quando hai cambiato la password\n• `/verification setup` — verifica nel browser\n• `/antiraid setup` · AutoMod nel pannello",
-    "ja": "• `/radar status` — 乗っ取られたアカウント（MrBeast / Nitro）。右クリック → **Hijack check**\n• `/recovered` — 乗っ取りタイムアウト後、パスワード変更済みなら\n• `/verification setup` — ブラウザ認証\n• `/antiraid setup` · パネルの AutoMod",
-    "ko": "• `/radar status` — 탈취된 계정(MrBeast / Nitro). 우클릭 → **Hijack check**\n• `/recovered` — 탈취 타임아웃 후 비밀번호를 바꿨다면\n• `/verification setup` — 브라우저 인증\n• `/antiraid setup` · 패널의 AutoMod",
-    "zh": "• `/radar status` — 被盗账号（MrBeast / Nitro）。右键 → **Hijack check**\n• `/recovered` — 劫持禁言后，若已改密码\n• `/verification setup` — 浏览器验证\n• `/antiraid setup` · 面板中的 AutoMod"
+  "• `/security radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n• `/recovered` — after a hijack timeout, once you changed your password\n• `/verification setup` — browser verification\n• `/security antiraid setup` · AutoMod in the dashboard": {
+    "es": "• `/security radar status` — cuentas hackeadas (MrBeast / Nitro). Clic derecho → **Hijack check**\n• `/recovered` — si te silenciaron por secuestro y ya cambiaste la contraseña\n• `/verification setup` — verificación por navegador\n• `/security antiraid setup` · AutoMod en el panel",
+    "en": "• `/security radar status` — hijacked accounts (MrBeast / Nitro). Right-click → **Hijack check**\n• `/recovered` — after a hijack timeout, once you changed your password\n• `/verification setup` — browser verification\n• `/security antiraid setup` · AutoMod in the dashboard",
+    "fr": "• `/security radar status` — comptes piratés (MrBeast / Nitro). Clic droit → **Hijack check**\n• `/recovered` — après un timeout de piratage, une fois le mot de passe changé\n• `/verification setup` — vérification navigateur\n• `/security antiraid setup` · AutoMod dans le panel",
+    "de": "• `/security radar status` — gehackte Konten (MrBeast / Nitro). Rechtsklick → **Hijack check**\n• `/recovered` — nach Hijack-Timeout, wenn das Passwort geändert ist\n• `/verification setup` — Browser-Verifizierung\n• `/security antiraid setup` · AutoMod im Panel",
+    "pt": "• `/security radar status` — contas comprometidas (MrBeast / Nitro). Clique direito → **Hijack check**\n• `/recovered` — após timeout de sequestro, quando já mudaste a palavra-passe\n• `/verification setup` — verificação no navegador\n• `/security antiraid setup` · AutoMod no painel",
+    "it": "• `/security radar status` — account compromessi (MrBeast / Nitro). Clic destro → **Hijack check**\n• `/recovered` — dopo un timeout hijack, quando hai cambiato la password\n• `/verification setup` — verifica nel browser\n• `/security antiraid setup` · AutoMod nel pannello",
+    "ja": "• `/security radar status` — 乗っ取られたアカウント（MrBeast / Nitro）。右クリック → **Hijack check**\n• `/recovered` — 乗っ取りタイムアウト後、パスワード変更済みなら\n• `/verification setup` — ブラウザ認証\n• `/security antiraid setup` · パネルの AutoMod",
+    "ko": "• `/security radar status` — 탈취된 계정(MrBeast / Nitro). 우클릭 → **Hijack check**\n• `/recovered` — 탈취 타임아웃 후 비밀번호를 바꿨다면\n• `/verification setup` — 브라우저 인증\n• `/security antiraid setup` · 패널의 AutoMod",
+    "zh": "• `/security radar status` — 被盗账号（MrBeast / Nitro）。右键 → **Hijack check**\n• `/recovered` — 劫持禁言后，若已改密码\n• `/verification setup` — 浏览器验证\n• `/security antiraid setup` · 面板中的 AutoMod"
   },
   "⏭️ Skipped.": {
     "es": "⏭️ Skipped.",

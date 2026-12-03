@@ -9,6 +9,7 @@ import json
 import sqlite3
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import Response
+from starlette.concurrency import run_in_threadpool
 from utils import alt_intel, premium as premium_lib
 from utils.config import DEFAULT_CONFIG
 from fastapi import APIRouter
@@ -20,6 +21,10 @@ from webapp.models import (
 )
 
 router = APIRouter()
+
+
+async def _db_call(func, *args, **kwargs):
+    return await run_in_threadpool(func, *args, **kwargs)
 
 def _as_bool(value) -> bool:
     if isinstance(value, str):
@@ -38,8 +43,9 @@ async def get_staff_permissions(guild_id: int, user = Depends(core.get_current_u
     perm_data = await core.get_user_permissions(user, guild_id, db)
     if not perm_data["is_admin"]:
         raise HTTPException(status_code=403, detail="Only administrators can manage roles permissions.")
-    cursor = db.cursor()
-    cursor.execute("SELECT role_id, permissions, scope_type, scoped_channels FROM staff_permissions WHERE guild_id = ?", (guild_id,))
+    cursor = await _db_call(db.cursor)
+    await _db_call(cursor.execute, "SELECT role_id, permissions, scope_type, scoped_channels FROM staff_permissions WHERE guild_id = ?", (guild_id,))
+    rows = await _db_call(cursor.fetchall)
     return [
         {
             "role_id": str(r[0]),
@@ -47,7 +53,7 @@ async def get_staff_permissions(guild_id: int, user = Depends(core.get_current_u
             "scope_type": r[2],
             "scoped_channels": json.loads(r[3]) if r[3] else []
         }
-        for r in cursor.fetchall()
+        for r in rows
     ]
 
 
@@ -57,20 +63,20 @@ async def update_role_permissions(guild_id: int, payload: RolePermissionsPayload
     if not perm_data["is_admin"]:
         raise HTTPException(status_code=403, detail="Only administrators can modify roles permissions.")
         
-    cursor = db.cursor()
+    cursor = await _db_call(db.cursor)
     if not payload.permissions:
-        cursor.execute("DELETE FROM staff_permissions WHERE guild_id = ? AND role_id = ?", (guild_id, payload.role_id))
+        await _db_call(cursor.execute, "DELETE FROM staff_permissions WHERE guild_id = ? AND role_id = ?", (guild_id, payload.role_id))
     else:
         perms_str = json.dumps(payload.permissions)
         channels_str = json.dumps(payload.scoped_channels) if payload.scoped_channels else "[]"
-        cursor.execute(
+        await _db_call(cursor.execute,
             """INSERT INTO staff_permissions (guild_id, role_id, permissions, scope_type, scoped_channels) 
                VALUES (?, ?, ?, ?, ?) 
                ON CONFLICT(guild_id, role_id) 
                DO UPDATE SET permissions = excluded.permissions, scope_type = excluded.scope_type, scoped_channels = excluded.scoped_channels""",
             (guild_id, payload.role_id, perms_str, payload.scope_type, channels_str)
         )
-    db.commit()
+    await _db_call(db.commit)
     return {"status": "success"}
 
 
@@ -80,9 +86,9 @@ async def get_guild_config(guild_id: int, user = Depends(core.get_current_user),
     if not perm_data["is_admin"] and "manage_config" not in perm_data["permissions"]:
         raise HTTPException(status_code=403, detail="No autorizado para gestionar este servidor.")
             
-    cursor = db.cursor()
-    cursor.execute("SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
-    row = cursor.fetchone()
+    cursor = await _db_call(db.cursor)
+    await _db_call(cursor.execute, "SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
+    row = await _db_call(cursor.fetchone)
     
     config_data = {}
     if row:
@@ -108,11 +114,11 @@ async def get_guild_config(guild_id: int, user = Depends(core.get_current_user),
             
     # Load AI settings from SQLite
     try:
-        cursor.execute("SELECT personality_prompt, toxicity_threshold, emotional_support, voice_transcription FROM ai_settings WHERE guild_id = ?", (guild_id,))
-        ai_row = cursor.fetchone()
+        await _db_call(cursor.execute, "SELECT personality_prompt, toxicity_threshold, emotional_support, voice_transcription FROM ai_settings WHERE guild_id = ?", (guild_id,))
+        ai_row = await _db_call(cursor.fetchone)
     except Exception:
-        cursor.execute("SELECT personality_prompt, toxicity_threshold, emotional_support FROM ai_settings WHERE guild_id = ?", (guild_id,))
-        ai_row = cursor.fetchone()
+        await _db_call(cursor.execute, "SELECT personality_prompt, toxicity_threshold, emotional_support FROM ai_settings WHERE guild_id = ?", (guild_id,))
+        ai_row = await _db_call(cursor.fetchone)
     
     cb_dict = config_data.setdefault("chatbot", {})
     if ai_row:
@@ -129,8 +135,8 @@ async def get_guild_config(guild_id: int, user = Depends(core.get_current_user),
     if not isinstance(cb_dict.get("channel_ids"), list):
         cb_dict["channel_ids"] = []
 
-    cursor.execute("SELECT enabled, channel_id, message_text, card_heading, member_label, custom_text, layout_json FROM welcome_config WHERE guild_id = ?", (guild_id,))
-    wrow = cursor.fetchone()
+    await _db_call(cursor.execute, "SELECT enabled, channel_id, message_text, card_heading, member_label, custom_text, layout_json FROM welcome_config WHERE guild_id = ?", (guild_id,))
+    wrow = await _db_call(cursor.fetchone)
     if wrow:
         config_data.setdefault("welcome", {})
         config_data["welcome"]["enabled"] = bool(wrow[0])
@@ -150,8 +156,9 @@ async def get_guild_config(guild_id: int, user = Depends(core.get_current_user),
             except (TypeError, ValueError):
                 config_data["welcome"]["layout"] = {}
 
-    cursor.execute("SELECT custom_bot_name, custom_bot_avatar FROM premium_guilds WHERE guild_id = ?", (guild_id,))
-    persona = cursor.fetchone() if _is_premium_guild(db, guild_id, user["user_id"]) else None
+    await _db_call(cursor.execute, "SELECT custom_bot_name, custom_bot_avatar FROM premium_guilds WHERE guild_id = ?", (guild_id,))
+    is_premium = await _db_call(_is_premium_guild, db, guild_id, user["user_id"])
+    persona = await _db_call(cursor.fetchone) if is_premium else None
     config_data["premium_persona"] = {
         "name": persona[0] if persona else "",
         "avatar": persona[1] if persona else "",
@@ -174,7 +181,7 @@ async def update_guild_config(guild_id: int, request: Request, user = Depends(co
     persona = payload.pop("premium_persona", None)
     personality = chatbot_data.get("personality_prompt", "")
     toxicity = chatbot_data.get("toxicity_threshold", 0.8)
-    is_premium = _is_premium_guild(db, guild_id, user["user_id"])
+    is_premium = await _db_call(_is_premium_guild, db, guild_id, user["user_id"])
     desired_emotional = _as_bool(chatbot_data.get("emotional_support", False))
     if desired_emotional and not is_premium:
         desired_emotional = False
@@ -195,9 +202,9 @@ async def update_guild_config(guild_id: int, request: Request, user = Depends(co
         chatbot_data["enabled"] = _as_bool(chatbot_data.get("enabled", False)) and is_premium
     payload["chatbot"] = chatbot_data
 
-    cursor = db.cursor()
+    cursor = await _db_call(db.cursor)
     try:
-        cursor.execute(
+        await _db_call(cursor.execute,
             """INSERT INTO ai_settings (guild_id, personality_prompt, toxicity_threshold, emotional_support, voice_transcription)
                VALUES (?, ?, ?, ?, ?)
                ON CONFLICT(guild_id)
@@ -209,10 +216,10 @@ async def update_guild_config(guild_id: int, request: Request, user = Depends(co
         )
     except Exception:
         try:
-            cursor.execute("ALTER TABLE ai_settings ADD COLUMN voice_transcription BOOLEAN DEFAULT 0")
+            await _db_call(cursor.execute, "ALTER TABLE ai_settings ADD COLUMN voice_transcription BOOLEAN DEFAULT 0")
         except Exception:
             pass
-        cursor.execute(
+        await _db_call(cursor.execute,
             """INSERT INTO ai_settings (guild_id, personality_prompt, toxicity_threshold, emotional_support, voice_transcription)
                VALUES (?, ?, ?, ?, ?)
                ON CONFLICT(guild_id)
@@ -223,8 +230,8 @@ async def update_guild_config(guild_id: int, request: Request, user = Depends(co
             (guild_id, personality, toxicity, emotional_support, voice_transcription)
         )
 
-    cursor.execute("SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
-    row = cursor.fetchone()
+    await _db_call(cursor.execute, "SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
+    row = await _db_call(cursor.fetchone)
     existing = {}
     if row:
         try:
@@ -249,12 +256,12 @@ async def update_guild_config(guild_id: int, request: Request, user = Depends(co
     if "lang" in merged and "language" not in payload:
         merged["language"] = merged["lang"]
 
-    if isinstance(persona, dict) and _is_premium_guild(db, guild_id, user["user_id"]):
+    if isinstance(persona, dict) and is_premium:
         custom_name = " ".join(str(persona.get("name") or "").split()).strip()[:32]
         custom_avatar = str(persona.get("avatar") or "").strip()[:1000]
         if custom_avatar and not custom_avatar.startswith(("http://", "https://", "data/")):
             raise HTTPException(status_code=400, detail="El avatar Premium debe ser una URL HTTPS o un archivo persistente.")
-        cursor.execute(
+        await _db_call(cursor.execute,
             """INSERT INTO premium_guilds (guild_id, activated_at, expires_at, plan, custom_bot_name, custom_bot_avatar)
                VALUES (?, ?, '9999-12-31T23:59:59', 'lifetime', ?, ?)
                ON CONFLICT(guild_id) DO UPDATE SET custom_bot_name = excluded.custom_bot_name,
@@ -269,7 +276,7 @@ async def update_guild_config(guild_id: int, request: Request, user = Depends(co
 
     welcome = merged.get("welcome") or {}
     try:
-        cursor.execute(
+        await _db_call(cursor.execute,
             """INSERT INTO welcome_config
                (guild_id, enabled, channel_id, message_text, card_heading, member_label, custom_text, layout_json)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -299,23 +306,29 @@ async def update_guild_config(guild_id: int, request: Request, user = Depends(co
 
     try:
         config_json = json.dumps(merged)
-        cursor.execute(
+        await _db_call(cursor.execute,
             """INSERT INTO guild_configs (guild_id, config_json)
                VALUES (?, ?)
                ON CONFLICT(guild_id)
                 DO UPDATE SET config_json = excluded.config_json""",
             (guild_id, config_json)
         )
-        db.commit()
+        if isinstance(payload.get("economy"), dict) and "enabled" in payload["economy"]:
+            try:
+                from utils.economy import update_guild_config as eco_update_guild_config
+                await _db_call(eco_update_guild_config, db, str(guild_id), enabled=_as_bool(payload["economy"]["enabled"]))
+            except Exception as exc:
+                core.logger.debug(f"Could not sync economy_configs.enabled for {guild_id}: {exc}")
+        await _db_call(db.commit)
 
         # Record web dashboard audit log & Discord notification
         try:
-            cursor.execute(
+            await _db_call(cursor.execute,
                 """INSERT INTO audit_events (guild_id, event_type, actor_id, target_id, summary, extra, timestamp)
                    VALUES (?, 'dashboard_config_update', ?, ?, ?, ?, ?)""",
                 (guild_id, user["user_id"], str(guild_id), f"{user['username']} guardó cambios en la configuración desde la dashboard web", json.dumps({"modules": list(payload.keys())}), datetime.datetime.utcnow().isoformat())
             )
-            db.commit()
+            await _db_call(db.commit)
 
             log_ch = (merged.get("logs") or {}).get("mod") or (merged.get("logs") or {}).get("general") or (merged.get("logs") or {}).get("server")
             if log_ch and str(log_ch).isdigit():
@@ -340,7 +353,7 @@ async def update_guild_config(guild_id: int, request: Request, user = Depends(co
     try:
         alts_ch = (merged.get("logs") or {}).get("alts")
         if alts_ch and str(alts_ch).isdigit():
-            alt_intel.set_alts_channel(db, guild_id, int(alts_ch))
+            await _db_call(alt_intel.set_alts_channel, db, guild_id, int(alts_ch))
     except Exception as e:
         core.logger.warning("Could not sync alts channel: %s", e)
 
@@ -360,7 +373,7 @@ async def update_guild_config(guild_id: int, request: Request, user = Depends(co
         after_map = _flatten(merged)
         changed = [k for k in sorted(set(before_map) | set(after_map)) if before_map.get(k) != after_map.get(k)]
         summary = ", ".join(changed[:12]) or "sin cambios de campos"
-        cursor.execute(
+        await _db_call(cursor.execute,
             """INSERT INTO config_revisions (guild_id, user_id, summary, before_json, after_json, created_at)
                VALUES (?, ?, ?, ?, ?, ?)""",
             (
@@ -370,7 +383,7 @@ async def update_guild_config(guild_id: int, request: Request, user = Depends(co
                 datetime.datetime.now().isoformat(),
             ),
         )
-        db.commit()
+        await _db_call(db.commit)
     except Exception as e:
         core.logger.warning("config revision skip: %s", e)
 
@@ -383,10 +396,10 @@ async def export_guild_config(guild_id: int, user = Depends(core.get_current_use
     if not perm_data["is_admin"] and "manage_config" not in perm_data["permissions"]:
         raise HTTPException(status_code=403, detail="No autorizado para exportar la configuración.")
 
-    cursor = db.cursor()
+    cursor = await _db_call(db.cursor)
     # 1. Guild config
-    cursor.execute("SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
-    cfg_row = cursor.fetchone()
+    await _db_call(cursor.execute, "SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
+    cfg_row = await _db_call(cursor.fetchone)
     guild_config = {}
     if cfg_row and cfg_row[0]:
         try:
@@ -397,8 +410,8 @@ async def export_guild_config(guild_id: int, user = Depends(core.get_current_use
     # 2. AI Settings
     ai_settings = {}
     try:
-        cursor.execute("SELECT personality_prompt, toxicity_threshold, emotional_support, voice_transcription FROM ai_settings WHERE guild_id = ?", (guild_id,))
-        row = cursor.fetchone()
+        await _db_call(cursor.execute, "SELECT personality_prompt, toxicity_threshold, emotional_support, voice_transcription FROM ai_settings WHERE guild_id = ?", (guild_id,))
+        row = await _db_call(cursor.fetchone)
         if row:
             ai_settings = {
                 "personality_prompt": row[0] or "",
@@ -412,8 +425,8 @@ async def export_guild_config(guild_id: int, user = Depends(core.get_current_use
     # 3. Welcome Config
     welcome_config = {}
     try:
-        cursor.execute("SELECT enabled, channel_id, background_url, message_text, card_heading, member_label, custom_text, layout_json FROM welcome_config WHERE guild_id = ?", (guild_id,))
-        row = cursor.fetchone()
+        await _db_call(cursor.execute, "SELECT enabled, channel_id, background_url, message_text, card_heading, member_label, custom_text, layout_json FROM welcome_config WHERE guild_id = ?", (guild_id,))
+        row = await _db_call(cursor.fetchone)
         if row:
             layout_data = {}
             if row[7]:
@@ -437,8 +450,8 @@ async def export_guild_config(guild_id: int, user = Depends(core.get_current_use
     # 4. Anti-Raid Config
     antiraid_config = {}
     try:
-        cursor.execute("SELECT enabled, join_threshold, window_seconds, alert_channel_id, lockdown_minutes, dehoist_enabled FROM antiraid_config WHERE guild_id = ?", (guild_id,))
-        row = cursor.fetchone()
+        await _db_call(cursor.execute, "SELECT enabled, join_threshold, window_seconds, alert_channel_id, lockdown_minutes, dehoist_enabled FROM antiraid_config WHERE guild_id = ?", (guild_id,))
+        row = await _db_call(cursor.fetchone)
         if row:
             antiraid_config = {
                 "enabled": bool(row[0]),
@@ -454,8 +467,8 @@ async def export_guild_config(guild_id: int, user = Depends(core.get_current_use
     # 5. Anti-Nuke Config
     antinuke_config = {}
     try:
-        cursor.execute("SELECT enabled, max_channel_deletes, max_role_deletes, max_bans, max_kicks, window_seconds, action, log_channel_id, whitelist FROM antinuke_config WHERE guild_id = ?", (guild_id,))
-        row = cursor.fetchone()
+        await _db_call(cursor.execute, "SELECT enabled, max_channel_deletes, max_role_deletes, max_bans, max_kicks, window_seconds, action, log_channel_id, whitelist FROM antinuke_config WHERE guild_id = ?", (guild_id,))
+        row = await _db_call(cursor.fetchone)
         if row:
             antinuke_config = {
                 "enabled": bool(row[0]),
@@ -474,24 +487,24 @@ async def export_guild_config(guild_id: int, user = Depends(core.get_current_use
     # 6. Custom Commands
     custom_commands = []
     try:
-        cursor.execute("SELECT trigger, response FROM custom_commands WHERE guild_id = ?", (guild_id,))
-        custom_commands = [{"trigger": r[0], "response": r[1]} for r in cursor.fetchall()]
+        await _db_call(cursor.execute, "SELECT trigger, response FROM custom_commands WHERE guild_id = ?", (guild_id,))
+        custom_commands = [{"trigger": r[0], "response": r[1]} for r in await _db_call(cursor.fetchall)]
     except Exception:
         pass
 
     # 7. Auto Responses
     auto_responses = []
     try:
-        cursor.execute("SELECT trigger, response FROM auto_responses WHERE guild_id = ?", (guild_id,))
-        auto_responses = [{"trigger": r[0], "response": r[1]} for r in cursor.fetchall()]
+        await _db_call(cursor.execute, "SELECT trigger, response FROM auto_responses WHERE guild_id = ?", (guild_id,))
+        auto_responses = [{"trigger": r[0], "response": r[1]} for r in await _db_call(cursor.fetchall)]
     except Exception:
         pass
 
     # 8. Economy Settings
     economy_settings = {}
     try:
-        cursor.execute("SELECT currency_name, daily_amount, work_min, work_max FROM economy_settings WHERE guild_id = ?", (guild_id,))
-        row = cursor.fetchone()
+        await _db_call(cursor.execute, "SELECT currency_name, daily_amount, work_min, work_max FROM economy_settings WHERE guild_id = ?", (guild_id,))
+        row = await _db_call(cursor.fetchone)
         if row:
             economy_settings = {
                 "currency_name": row[0],
@@ -544,7 +557,7 @@ async def import_guild_config(guild_id: int, request: Request, user = Depends(co
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="El cuerpo de la petición debe ser un objeto JSON.")
 
-    cursor = db.cursor()
+    cursor = await _db_call(db.cursor)
 
     # Extract sections
     if payload.get("format") == "dabot_guild_config" or "guild_config" in payload:
@@ -581,8 +594,8 @@ async def import_guild_config(guild_id: int, request: Request, user = Depends(co
                     merged[k] = v
             return merged
 
-        cursor.execute("SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
-        row = cursor.fetchone()
+        await _db_call(cursor.execute, "SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
+        row = await _db_call(cursor.fetchone)
         existing = {}
         if row and row[0]:
             try:
@@ -591,7 +604,7 @@ async def import_guild_config(guild_id: int, request: Request, user = Depends(co
                 pass
         merged = deep_merge(DEFAULT_CONFIG, existing)
         merged = deep_merge(merged, guild_cfg)
-        cursor.execute(
+        await _db_call(cursor.execute,
             """INSERT INTO guild_configs (guild_id, config_json) VALUES (?, ?)
                ON CONFLICT(guild_id) DO UPDATE SET config_json = excluded.config_json""",
             (guild_id, json.dumps(merged, ensure_ascii=False))
@@ -604,7 +617,7 @@ async def import_guild_config(guild_id: int, request: Request, user = Depends(co
         emotional = 1 if _as_bool(ai_cfg.get("emotional_support")) else 0
         transcription = 1 if _as_bool(ai_cfg.get("voice_transcription")) else 0
         try:
-            cursor.execute(
+            await _db_call(cursor.execute,
                 """INSERT INTO ai_settings (guild_id, personality_prompt, toxicity_threshold, emotional_support, voice_transcription)
                    VALUES (?, ?, ?, ?, ?)
                    ON CONFLICT(guild_id) DO UPDATE SET
@@ -628,7 +641,7 @@ async def import_guild_config(guild_id: int, request: Request, user = Depends(co
         w_custom = str(welcome_cfg.get("custom_text") or "")
         w_layout = json.dumps(welcome_cfg.get("layout") if isinstance(welcome_cfg.get("layout"), dict) else {}, ensure_ascii=False)
         try:
-            cursor.execute(
+            await _db_call(cursor.execute,
                 """INSERT INTO welcome_config (guild_id, enabled, channel_id, background_url, message_text, card_heading, member_label, custom_text, layout_json)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(guild_id) DO UPDATE SET
@@ -654,7 +667,7 @@ async def import_guild_config(guild_id: int, request: Request, user = Depends(co
         ar_lock = int(antiraid_cfg.get("lockdown_minutes") or 5)
         ar_dehoist = 1 if _as_bool(antiraid_cfg.get("dehoist_enabled")) else 0
         try:
-            cursor.execute(
+            await _db_call(cursor.execute,
                 """INSERT INTO antiraid_config (guild_id, enabled, join_threshold, window_seconds, alert_channel_id, lockdown_minutes, dehoist_enabled)
                    VALUES (?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(guild_id) DO UPDATE SET
@@ -669,13 +682,13 @@ async def import_guild_config(guild_id: int, request: Request, user = Depends(co
 
     # 5. Custom Commands
     if isinstance(custom_cmds, list):
-        cursor.execute("DELETE FROM custom_commands WHERE guild_id = ?", (guild_id,))
+        await _db_call(cursor.execute, "DELETE FROM custom_commands WHERE guild_id = ?", (guild_id,))
         for cmd in custom_cmds:
             if isinstance(cmd, dict) and cmd.get("trigger") and cmd.get("response"):
                 trig = str(cmd["trigger"]).strip().lower()[:32]
                 resp = str(cmd["response"])[:2000]
                 try:
-                    cursor.execute(
+                    await _db_call(cursor.execute,
                         """INSERT INTO custom_commands (guild_id, trigger, response, created_by, usage_count)
                            VALUES (?, ?, ?, ?, 0)""",
                         (guild_id, trig, resp, int(user["user_id"]))
@@ -685,13 +698,13 @@ async def import_guild_config(guild_id: int, request: Request, user = Depends(co
 
     # 6. Auto Responses
     if isinstance(auto_resps, list):
-        cursor.execute("DELETE FROM auto_responses WHERE guild_id = ?", (guild_id,))
+        await _db_call(cursor.execute, "DELETE FROM auto_responses WHERE guild_id = ?", (guild_id,))
         for ar in auto_resps:
             if isinstance(ar, dict) and ar.get("trigger") and ar.get("response"):
                 trig = str(ar["trigger"]).strip()[:100]
                 resp = str(ar["response"])[:2000]
                 try:
-                    cursor.execute(
+                    await _db_call(cursor.execute,
                         "INSERT INTO auto_responses (guild_id, trigger, response, created_by) VALUES (?, ?, ?, ?)",
                         (guild_id, trig, resp, int(user["user_id"]))
                     )
@@ -705,7 +718,7 @@ async def import_guild_config(guild_id: int, request: Request, user = Depends(co
         w_min = int(eco_cfg.get("work_min") or 10)
         w_max = int(eco_cfg.get("work_max") or 100)
         try:
-            cursor.execute(
+            await _db_call(cursor.execute,
                 """INSERT INTO economy_settings (guild_id, currency_name, daily_amount, work_min, work_max)
                    VALUES (?, ?, ?, ?, ?)
                    ON CONFLICT(guild_id) DO UPDATE SET
@@ -719,7 +732,7 @@ async def import_guild_config(guild_id: int, request: Request, user = Depends(co
     # 8. Record audit log
     now_iso = datetime.datetime.utcnow().isoformat()
     try:
-        cursor.execute(
+        await _db_call(cursor.execute,
             """INSERT INTO audit_events (guild_id, event_type, actor_id, target_id, summary, extra, timestamp)
                VALUES (?, 'dashboard_config_import', ?, ?, ?, ?, ?)""",
             (guild_id, user["user_id"], str(guild_id), f"{user['username']} restauró la configuración de Dabot desde un archivo JSON", json.dumps({"source": "json_import"}), now_iso)
@@ -727,7 +740,7 @@ async def import_guild_config(guild_id: int, request: Request, user = Depends(co
     except Exception:
         pass
 
-    db.commit()
+    await _db_call(db.commit)
     return {"ok": True, "message": "Configuración de Dabot importada y aplicada correctamente."}
 
 
@@ -736,13 +749,14 @@ async def config_revisions(guild_id: int, user=Depends(core.get_current_user), d
     perm_data = await core.get_user_permissions(user, guild_id, db)
     if not perm_data["is_admin"] and "manage_config" not in perm_data["permissions"]:
         raise HTTPException(status_code=403, detail="Sin permiso.")
-    cursor = db.cursor()
+    cursor = await _db_call(db.cursor)
     try:
-        cursor.execute(
+        await _db_call(cursor.execute,
             "SELECT id, user_id, summary, created_at FROM config_revisions WHERE guild_id = ? ORDER BY id DESC LIMIT 25",
             (guild_id,),
         )
-        return [{"id": r[0], "user_id": str(r[1]), "summary": r[2], "created_at": r[3]} for r in cursor.fetchall()]
+        rows = await _db_call(cursor.fetchall)
+        return [{"id": r[0], "user_id": str(r[1]), "summary": r[2], "created_at": r[3]} for r in rows]
     except Exception:
         return []
 
@@ -762,12 +776,12 @@ async def get_canvas_config(
 ):
     """Consulta la personalización del Custom Canvas Studio (Tarjetas de bienvenida/nivel)."""
     await core.require_guild_member(user, guild_id)
-    cur = db.cursor()
-    cur.execute(
+    cur = await _db_call(db.cursor)
+    await _db_call(cur.execute,
         "CREATE TABLE IF NOT EXISTS guild_canvas_configs (guild_id INTEGER PRIMARY KEY, config_json TEXT NOT NULL, updated_at TEXT NOT NULL)"
     )
-    cur.execute("SELECT config_json FROM guild_canvas_configs WHERE guild_id = ?", (guild_id,))
-    row = cur.fetchone()
+    await _db_call(cur.execute, "SELECT config_json FROM guild_canvas_configs WHERE guild_id = ?", (guild_id,))
+    row = await _db_call(cur.fetchone)
     if row and row["config_json"]:
         try:
             return json.loads(row["config_json"])
@@ -786,16 +800,16 @@ async def save_canvas_config(
     """Guarda la configuración personalizada del Custom Canvas Studio."""
     # Verificar permisos de administración
     await core.require_guild_member(user, guild_id)
-    cur = db.cursor()
-    cur.execute(
+    cur = await _db_call(db.cursor)
+    await _db_call(cur.execute,
         "CREATE TABLE IF NOT EXISTS guild_canvas_configs (guild_id INTEGER PRIMARY KEY, config_json TEXT NOT NULL, updated_at TEXT NOT NULL)"
     )
     now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    cur.execute(
+    await _db_call(cur.execute,
         """INSERT INTO guild_canvas_configs (guild_id, config_json, updated_at)
            VALUES (?, ?, ?)
            ON CONFLICT(guild_id) DO UPDATE SET config_json = excluded.config_json, updated_at = excluded.updated_at""",
         (guild_id, json.dumps(config.dict()), now_iso)
     )
-    db.commit()
+    await _db_call(db.commit)
     return {"status": "ok", "message": "Configuración de Canvas guardada con éxito."}

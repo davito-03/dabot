@@ -20,23 +20,30 @@ import dashboard_server as core
 
 router = APIRouter()
 
+
+async def _db_fetchall(db: sqlite3.Connection, query: str, params=()):
+    return await run_in_threadpool(lambda: db.execute(query, params).fetchall())
+
+
+async def _db_fetchone(db: sqlite3.Connection, query: str, params=()):
+    return await run_in_threadpool(lambda: db.execute(query, params).fetchone())
+
 @router.get("/api/guilds/{guild_id}/tickets")
 async def api_guild_tickets(guild_id: int, status: str | None = None, user=Depends(core.get_current_user),
                             db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["view_infractions", "manage_config", "warn", "kick"])
-    cur = db.cursor()
     if status:
-        cur.execute(
+        rows = await _db_fetchall(db,
             "SELECT * FROM tickets WHERE guild_id = ? AND status = ? ORDER BY id DESC LIMIT 80",
             (guild_id, status),
         )
     else:
-        cur.execute(
+        rows = await _db_fetchall(db,
             "SELECT * FROM tickets WHERE guild_id = ? ORDER BY id DESC LIMIT 80",
             (guild_id,),
         )
     out = []
-    for r in cur.fetchall():
+    for r in rows:
         out.append({k: (r[k] if k != "id" else r["id"]) for k in r.keys()})
         out[-1]["id"] = r["id"]
         out[-1]["guild_id"] = str(r["guild_id"])
@@ -53,9 +60,8 @@ async def api_guild_tickets_search(
     db: sqlite3.Connection = Depends(core.get_db)
 ):
     await core.require_guild_staff(user, guild_id, db, extra=["view_infractions", "manage_config", "warn", "kick"])
-    cur = db.cursor()
     like_q = f"%{q.strip()}%"
-    cur.execute("""
+    rows = await _db_fetchall(db, """
         SELECT 
             tm.id,
             tm.ticket_id,
@@ -75,7 +81,7 @@ async def api_guild_tickets_search(
     """, (guild_id, like_q, like_q))
     
     results = []
-    for r in cur.fetchall():
+    for r in rows:
         results.append({
             "id": r["id"],
             "ticket_id": r["ticket_id"],
@@ -100,15 +106,13 @@ async def api_export_sanctions(
     db: sqlite3.Connection = Depends(core.get_db)
 ):
     await core.require_guild_staff(user, guild_id, db, extra=["view_infractions", "manage_config"])
-    cur = db.cursor()
-    cur.execute("""
+    rows = await _db_fetchall(db, """
         SELECT id, user_id, moderator_id, type, reason, timestamp, status, staff_note
         FROM infractions
         WHERE guild_id = ?
         ORDER BY id DESC
     """, (guild_id,))
     
-    rows = cur.fetchall()
     data = []
     for r in rows:
         data.append({
@@ -150,15 +154,12 @@ async def api_export_tickets(
     db: sqlite3.Connection = Depends(core.get_db)
 ):
     await core.require_guild_staff(user, guild_id, db, extra=["view_infractions", "manage_config"])
-    cur = db.cursor()
-    cur.execute("""
+    rows = await _db_fetchall(db, """
         SELECT id, channel_id, opener_id, opener_name, status, claimed_by, claimed_name, reason, created_at, closed_at, closed_by, closed_name
         FROM tickets
         WHERE guild_id = ?
         ORDER BY id DESC
     """, (guild_id,))
-    
-    rows = cur.fetchall()
     data = []
     for r in rows:
         data.append({k: r[k] for k in r.keys()})
@@ -196,15 +197,13 @@ async def api_export_audit(
     db: sqlite3.Connection = Depends(core.get_db)
 ):
     await core.require_guild_staff(user, guild_id, db, extra=["view_infractions", "manage_config"])
-    cur = db.cursor()
-    cur.execute("""
+    rows = await _db_fetchall(db, """
         SELECT id, event_type, actor_id, target_id, summary, extra, timestamp
         FROM audit_events
         WHERE guild_id = ?
         ORDER BY id DESC
         LIMIT 1000
     """, (guild_id,))
-    rows = cur.fetchall()
     data = []
     for r in rows:
         data.append({
@@ -240,21 +239,19 @@ async def api_export_audit(
 async def api_guild_ticket(guild_id: int, ticket_id: int, user=Depends(core.get_current_user),
                            db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["view_infractions", "manage_config", "warn", "kick"])
-    cur = db.cursor()
-    cur.execute("SELECT * FROM tickets WHERE id = ? AND guild_id = ?", (ticket_id, guild_id))
-    row = cur.fetchone()
+    row = await _db_fetchone(db, "SELECT * FROM tickets WHERE id = ? AND guild_id = ?", (ticket_id, guild_id))
     if not row:
         raise HTTPException(status_code=404, detail="Ticket no encontrado.")
     ticket = {k: row[k] for k in row.keys()}
     ticket["id"] = row["id"]
     ticket["guild_id"] = str(row["guild_id"])
     ticket["opener_id"] = str(row["opener_id"]) if row["opener_id"] else None
-    cur.execute(
+    msg_rows = await _db_fetchall(db,
         "SELECT * FROM ticket_messages WHERE ticket_id = ? ORDER BY id ASC LIMIT 500",
         (ticket_id,),
     )
     msgs = []
-    for r in cur.fetchall():
+    for r in msg_rows:
         atts = []
         try:
             atts = json.loads(r["attachments"] or "[]")
@@ -286,8 +283,7 @@ async def api_guild_ticket(guild_id: int, ticket_id: int, user=Depends(core.get_
 async def api_guild_ticket_ratings(guild_id: int, user=Depends(core.get_current_user),
                                   db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["view_infractions", "manage_config", "warn", "kick"])
-    cur = db.cursor()
-    cur.execute("""
+    rows = await _db_fetchall(db, """
         SELECT r.ticket_id, r.user_id, r.staff_id, r.staff_name, r.rating, r.comment, r.rated_at,
                t.opener_name
         FROM ticket_ratings r
@@ -298,7 +294,7 @@ async def api_guild_ticket_ratings(guild_id: int, user=Depends(core.get_current_
     reviews = []
     total_stars = 0
     staff_scores = {}
-    for r in cur.fetchall():
+    for r in rows:
         rev = {
             "ticket_id": r["ticket_id"],
             "user_id": str(r["user_id"]),
@@ -343,9 +339,8 @@ async def api_guild_ticket_ratings(guild_id: int, user=Depends(core.get_current_
 async def api_guild_snippets(guild_id: int, user=Depends(core.get_current_user),
                              db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["view_infractions", "manage_config", "warn", "kick"])
-    cur = db.cursor()
-    cur.execute("SELECT id, name, content, created_by, usage_count FROM ticket_snippets WHERE guild_id = ? ORDER BY name ASC", (guild_id,))
-    snippets = [{"id": r["id"], "name": r["name"], "content": r["content"], "usage_count": r["usage_count"] or 0} for r in cur.fetchall()]
+    rows = await _db_fetchall(db, "SELECT id, name, content, created_by, usage_count FROM ticket_snippets WHERE guild_id = ? ORDER BY name ASC", (guild_id,))
+    snippets = [{"id": r["id"], "name": r["name"], "content": r["content"], "usage_count": r["usage_count"] or 0} for r in rows]
     return {"snippets": snippets}
 
 
@@ -357,9 +352,18 @@ async def api_guild_ticket_reply(guild_id: int, ticket_id: int, payload: dict = 
     if not content:
         raise HTTPException(status_code=400, detail="El mensaje no puede estar vacío.")
 
-    cur = db.cursor()
-    cur.execute("SELECT id, channel_id, status FROM tickets WHERE id = ? AND guild_id = ?", (ticket_id, guild_id))
-    t_row = cur.fetchone()
+    def _save_reply():
+        t_row = db.execute("SELECT id, channel_id, status FROM tickets WHERE id = ? AND guild_id = ?", (ticket_id, guild_id)).fetchone()
+        if not t_row or t_row["status"] == "closed":
+            return t_row
+        db.execute("""
+            INSERT INTO ticket_messages (ticket_id, user_id, username, avatar, content, attachments, deleted, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (ticket_id, int(user["user_id"]), f"[Web] {user.get('username') or 'Staff'}", user.get("avatar") or "", content, "[]", 0, datetime.datetime.utcnow().isoformat()))
+        db.commit()
+        return t_row
+
+    t_row = await run_in_threadpool(_save_reply)
     if not t_row:
         raise HTTPException(status_code=404, detail="Ticket no encontrado.")
     if t_row["status"] == "closed":
@@ -367,14 +371,6 @@ async def api_guild_ticket_reply(guild_id: int, ticket_id: int, payload: dict = 
 
     channel_id = t_row["channel_id"]
     author_name = user.get("username") or "Staff"
-    now_str = datetime.datetime.utcnow().isoformat()
-
-    # Insert into ticket_messages
-    cur.execute("""
-        INSERT INTO ticket_messages (ticket_id, user_id, username, avatar, content, attachments, deleted, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    """, (ticket_id, int(user["user_id"]), f"[Web] {author_name}", user.get("avatar") or "", content, "[]", 0, now_str))
-    db.commit()
 
     # Mirror to Discord channel if exists
     if channel_id:
@@ -401,23 +397,27 @@ async def api_guild_ticket_reply(guild_id: int, ticket_id: int, payload: dict = 
 async def api_guild_ticket_close(guild_id: int, ticket_id: int, payload: dict = Body(default={}),
                                 user=Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["view_infractions", "manage_config", "warn", "kick"])
-    cur = db.cursor()
-    cur.execute("SELECT * FROM tickets WHERE id = ? AND guild_id = ?", (ticket_id, guild_id))
-    t_row = cur.fetchone()
-    if not t_row:
-        raise HTTPException(status_code=404, detail="Ticket no encontrado.")
-    if t_row["status"] == "closed":
-        return {"ok": True, "message": "El ticket ya estaba cerrado."}
-
     now_str = datetime.datetime.utcnow().isoformat()
     closer_name = user.get("username") or "Staff"
-    cur.execute("""
-        UPDATE tickets SET status = 'closed', closed_at = ?, closed_by = ?, closed_name = ?
-        WHERE id = ? AND guild_id = ?
-    """, (now_str, int(user["user_id"]), f"[Web] {closer_name}", ticket_id, guild_id))
-    if t_row["channel_id"]:
-        cur.execute("DELETE FROM active_tickets WHERE channel_id = ?", (t_row["channel_id"],))
-    db.commit()
+
+    def _close_ticket():
+        t_row = db.execute("SELECT * FROM tickets WHERE id = ? AND guild_id = ?", (ticket_id, guild_id)).fetchone()
+        if not t_row or t_row["status"] == "closed":
+            return t_row, False
+        db.execute("""
+            UPDATE tickets SET status = 'closed', closed_at = ?, closed_by = ?, closed_name = ?
+            WHERE id = ? AND guild_id = ?
+        """, (now_str, int(user["user_id"]), f"[Web] {closer_name}", ticket_id, guild_id))
+        if t_row["channel_id"]:
+            db.execute("DELETE FROM active_tickets WHERE channel_id = ?", (t_row["channel_id"],))
+        db.commit()
+        return t_row, True
+
+    t_row, did_close = await run_in_threadpool(_close_ticket)
+    if not t_row:
+        raise HTTPException(status_code=404, detail="Ticket no encontrado.")
+    if not did_close:
+        return {"ok": True, "message": "El ticket ya estaba cerrado."}
 
     channel_id = t_row["channel_id"]
     if channel_id:
@@ -440,9 +440,16 @@ async def api_guild_ticket_close(guild_id: int, ticket_id: int, payload: dict = 
 @router.post("/api/guilds/{guild_id}/tickets/retroactive")
 async def api_guild_tickets_retroactive(guild_id: int, user=Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["manage_config", "view_infractions"])
-    cur = db.cursor()
-    cur.execute("SELECT config_json FROM guild_configs WHERE guild_id = ?", (str(guild_id),))
-    cfg_row = cur.fetchone()
+    def _load_retroactive_context():
+        cfg_row = db.execute("SELECT config_json FROM guild_configs WHERE guild_id = ?", (str(guild_id),)).fetchone()
+        tickets = db.execute("""
+            SELECT * FROM tickets
+            WHERE guild_id = ? AND (transcript_message_id IS NULL OR transcript_url IS NULL)
+            ORDER BY id ASC
+        """, (guild_id,)).fetchall()
+        return cfg_row, tickets
+
+    cfg_row, tickets_to_sync = await run_in_threadpool(_load_retroactive_context)
     log_channel_id = None
     if cfg_row and cfg_row["config_json"]:
         try:
@@ -457,13 +464,6 @@ async def api_guild_tickets_retroactive(guild_id: int, user=Depends(core.get_cur
 
     if not log_channel_id:
         raise HTTPException(status_code=400, detail="No hay canal de registros de tickets configurado en este servidor. Configúralo en Configuración > Tickets o Logs.")
-
-    cur.execute("""
-        SELECT * FROM tickets 
-        WHERE guild_id = ? AND (transcript_message_id IS NULL OR transcript_url IS NULL)
-        ORDER BY id ASC
-    """, (guild_id,))
-    tickets_to_sync = cur.fetchall()
 
     if not tickets_to_sync:
         return {"ok": True, "processed": 0, "message": "Todos los tickets ya tienen su transcripción subida al canal de registros."}
@@ -484,13 +484,14 @@ async def api_guild_tickets_retroactive(guild_id: int, user=Depends(core.get_cur
             category = t["category"] or "Soporte"
             reason = t["reason"] or "—"
 
-            if status != "closed":
-                cur.execute("UPDATE tickets SET status = 'closed', closed_at = datetime('now') WHERE id = ?", (tid,))
-                db.commit()
+            def _load_ticket_messages():
+                if status != "closed":
+                    db.execute("UPDATE tickets SET status = 'closed', closed_at = datetime('now') WHERE id = ?", (tid,))
+                    db.commit()
+                return db.execute("SELECT * FROM ticket_messages WHERE ticket_id = ? ORDER BY id ASC", (tid,)).fetchall()
 
             try:
-                cur.execute("SELECT * FROM ticket_messages WHERE ticket_id = ? ORDER BY id ASC", (tid,))
-                msg_rows = cur.fetchall()
+                msg_rows = await run_in_threadpool(_load_ticket_messages)
                 msgs_list = []
                 for mr in msg_rows:
                     msgs_list.append({
@@ -542,10 +543,14 @@ async def api_guild_tickets_retroactive(guild_id: int, user=Depends(core.get_cur
                     "embeds": [embed],
                 }
 
+                def _read_transcript():
+                    with open(transcript_path, "rb") as tf:
+                        return tf.read()
+
+                transcript_bytes = await run_in_threadpool(_read_transcript)
                 form = aiohttp.FormData()
                 form.add_field("payload_json", json.dumps(payload_json), content_type="application/json")
-                with open(transcript_path, "rb") as f:
-                    form.add_field("files[0]", f.read(), filename=f"ticket-{tid}.html", content_type="text/html; charset=utf-8")
+                form.add_field("files[0]", transcript_bytes, filename=f"ticket-{tid}.html", content_type="text/html; charset=utf-8")
 
                 async with session.post(f"https://discord.com/api/v10/channels/{log_channel_id}/messages", headers=headers, data=form) as resp:
                     if resp.status in (200, 201):
@@ -553,11 +558,15 @@ async def api_guild_tickets_retroactive(guild_id: int, user=Depends(core.get_cur
                         msg_id = res_data.get("id")
                         attachments = res_data.get("attachments", [])
                         att_url = attachments[0]["url"] if attachments else None
-                        cur.execute(
-                            "UPDATE tickets SET transcript_url = ?, transcript_message_id = ?, transcript_channel_id = ? WHERE id = ?",
-                            (att_url, msg_id, log_channel_id, tid)
-                        )
-                        db.commit()
+
+                        def _save_transcript_reference():
+                            db.execute(
+                                "UPDATE tickets SET transcript_url = ?, transcript_message_id = ?, transcript_channel_id = ? WHERE id = ?",
+                                (att_url, msg_id, log_channel_id, tid),
+                            )
+                            db.commit()
+
+                        await run_in_threadpool(_save_transcript_reference)
                         processed += 1
                     else:
                         errors += 1
@@ -577,9 +586,7 @@ async def get_ticket_html_transcript(ticket_id: int, request: Request, session_i
     except Exception:
         return RedirectResponse(url=f"/login?next=/tickets/{ticket_id}/transcript")
 
-    cur = db.cursor()
-    cur.execute("SELECT * FROM tickets WHERE id = ?", (ticket_id,))
-    row = cur.fetchone()
+    row = await _db_fetchone(db, "SELECT * FROM tickets WHERE id = ?", (ticket_id,))
     if not row:
         raise HTTPException(status_code=404, detail="Ticket no encontrado.")
 
@@ -608,21 +615,29 @@ async def get_ticket_html_transcript(ticket_id: int, request: Request, session_i
                                 if resp.status == 200:
                                     html_from_discord = await resp.text()
                                     if html_from_discord:
-                                        save_transcript_file(guild_id, ticket_id, html_from_discord)
+                                        await run_in_threadpool(save_transcript_file, guild_id, ticket_id, html_from_discord)
                                         return render_transcript(request, html_from_discord)
         except Exception as e:
             core.logger.warning(f"No se pudo descargar HTML desde Discord para ticket #{ticket_id}: {e}")
 
     # 2. Comprobar si ya existe el archivo de transcripción en disco local
-    cached_html = read_transcript_file(guild_id, ticket_id)
+    cached_html = await run_in_threadpool(read_transcript_file, guild_id, ticket_id)
     if cached_html:
         return render_transcript(request, cached_html)
 
-    cur.execute(
-        "SELECT * FROM ticket_messages WHERE ticket_id = ? ORDER BY id ASC LIMIT 500",
-        (ticket_id,)
-    )
-    rows = cur.fetchall()
+    def _load_local_transcript_data():
+        rows = db.execute(
+            "SELECT * FROM ticket_messages WHERE ticket_id = ? ORDER BY id ASC LIMIT 500",
+            (ticket_id,),
+        ).fetchall()
+        try:
+            g_row = db.execute("SELECT name FROM guild_configs WHERE guild_id = ?", (str(guild_id),)).fetchone()
+            guild_name = g_row["name"] if g_row and g_row["name"] else "Servidor"
+        except Exception:
+            guild_name = "Servidor"
+        return rows, guild_name
+
+    rows, guild_name = await run_in_threadpool(_load_local_transcript_data)
     msgs_list = []
     for r in rows:
         msgs_list.append({
@@ -638,15 +653,6 @@ async def get_ticket_html_transcript(ticket_id: int, request: Request, session_i
             "created_at": r["created_at"],
         })
 
-    guild_name = "Servidor"
-    try:
-        cur.execute("SELECT name FROM guild_configs WHERE guild_id = ?", (str(guild_id),))
-        g_row = cur.fetchone()
-        if g_row and g_row["name"]:
-            guild_name = g_row["name"]
-    except Exception:
-        pass
-
     ticket_info = {
         "id": row["id"],
         "guild_id": row["guild_id"],
@@ -658,7 +664,7 @@ async def get_ticket_html_transcript(ticket_id: int, request: Request, session_i
     html_content = await generate_ticket_transcript_html(ticket_info, msgs_list, guild_name=guild_name)
 
     if (row["status"] or "").lower() == "closed":
-        save_transcript_file(guild_id, ticket_id, html_content)
+        await run_in_threadpool(save_transcript_file, guild_id, ticket_id, html_content)
 
     return render_transcript(request, html_content)
 

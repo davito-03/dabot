@@ -18,7 +18,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.economy_db import EconomyDB
-from utils.economy.config import get_guild_config
+from utils.economy.cog_guards import EconomyCogMixin, get_guild_economy_config_async
 
 logger = logging.getLogger("dabot.cogs.propiedad")
 
@@ -44,8 +44,10 @@ def get_property_def(prop_id: str) -> Optional[dict[str, Any]]:
     return None
 
 
-class Propiedad(commands.Cog):
+class Propiedad(EconomyCogMixin, commands.Cog):
     """Cog para compraventa de inmuebles, reformas y recaudación de rentas periódicas."""
+
+    economy_module_label = "propiedades"
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
@@ -61,27 +63,6 @@ class Propiedad(commands.Cog):
         description="Sistema de propiedades e inversiones inmobiliarias",
         guild_only=True,
     )
-
-    async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        if not interaction.guild_id:
-            return True
-        gid = str(interaction.guild_id)
-        cfg = get_guild_config(guild_id=gid)
-        if not cfg.enabled:
-            embed = discord.Embed(
-                title="🔴 Sistema Inmobiliario Desactivado",
-                description=(
-                    "El sistema de **economía y propiedades** está desactivado en este servidor.\n\n"
-                    "⭐ Un administrador puede activarlo usando `/eco config activado:True` "
-                    "o desde el panel de control web en **[dabot.davito.es](https://dabot.davito.es)**."
-                ),
-                color=discord.Color.red()
-            )
-            embed.set_footer(text="Dabot Economía • dabot.davito.es")
-            if not interaction.response.is_done():
-                await interaction.response.send_message(embed=embed, ephemeral=True)
-            return False
-        return True
 
     # -------------------------------------------------------------------------
     # Helper Career Bonus Calculation
@@ -202,7 +183,7 @@ class Propiedad(commands.Cog):
         bonuses = await self.get_career_bonuses(gid, uid)
         cost = int(p_def["price"] * (1.0 - bonuses["discount"]))
 
-        cfg = get_guild_config(guild_id=gid)
+        cfg = await get_guild_economy_config_async(self.bot, gid)
         c_name = cfg.currency_name
         c_sym = cfg.currency_symbol
 
@@ -306,7 +287,7 @@ class Propiedad(commands.Cog):
         bonuses = await self.get_career_bonuses(gid, uid)
         upgrade_cost = int(p_def["price"] * cur_level * (1.0 - bonuses["discount"]))
 
-        cfg = get_guild_config(guild_id=gid)
+        cfg = await get_guild_economy_config_async(self.bot, gid)
         c_name = cfg.currency_name
         c_sym = cfg.currency_symbol
 
@@ -451,7 +432,7 @@ class Propiedad(commands.Cog):
         if bonuses["global_bonus"] > 0:
             bonus_str += f"\n👑 *Bono de Magnate:* **+10%**"
 
-        cfg = get_guild_config(guild_id=gid)
+        cfg = await get_guild_economy_config_async(self.bot, gid)
         c_name = cfg.currency_name
         c_sym = cfg.currency_symbol
 
@@ -488,7 +469,7 @@ class Propiedad(commands.Cog):
             )
             return
 
-        cfg = get_guild_config(guild_id=gid)
+        cfg = await get_guild_economy_config_async(self.bot, gid)
         c_name = cfg.currency_name
         c_sym = cfg.currency_symbol
 
@@ -573,7 +554,7 @@ class Propiedad(commands.Cog):
             gid, uid, cash_delta=refund, bank_delta=0, source=f"sell_property:{p_def['id']}"
         )
 
-        cfg = get_guild_config(guild_id=gid)
+        cfg = await get_guild_economy_config_async(self.bot, gid)
         c_name = cfg.currency_name
 
         embed = discord.Embed(

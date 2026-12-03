@@ -467,8 +467,85 @@ def claim_miner_revenue(con: sqlite3.Connection, guild_id: Any, user_id: Any) ->
         raise
 
     return {
-        "total_claimed": total_revenue,
+        "total_collected": total_revenue,
         "yield_claimed": total_revenue,
         "miners_count": len(miners),
         "message": f"Has ingresado {total_revenue:,} procedentes de tus rigs de minería.",
+    }
+
+
+def get_or_create_miner_rig(con: sqlite3.Connection, guild_id: Any, user_id: Any) -> dict[str, Any]:
+    """Fetch or initialize legacy single-rig crypto miner record."""
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+    now_ms = int(time.time() * 1000)
+
+    row = con.execute(
+        """SELECT rig_tier, target_asset, last_claim, overclock_until, total_mined, created_at
+           FROM crypto_miners WHERE guild_id = ? AND user_id = ?""",
+        (gid, uid),
+    ).fetchone()
+    if not row:
+        con.execute(
+            """INSERT INTO crypto_miners
+               (guild_id, user_id, rig_tier, target_asset, last_claim, overclock_until, total_mined, created_at)
+               VALUES (?, ?, 1, 'nexocoin', ?, 0, 0, ?)""",
+            (gid, uid, now_ms, now_ms),
+        )
+        con.commit()
+        return {
+            "rig_tier": 1,
+            "target_asset": "nexocoin",
+            "last_claim": now_ms,
+            "overclock_until": 0,
+            "total_mined": 0.0,
+            "created_at": now_ms,
+        }
+    return {
+        "rig_tier": row[0],
+        "target_asset": row[1],
+        "last_claim": row[2],
+        "overclock_until": row[3],
+        "total_mined": row[4],
+        "created_at": row[5],
+    }
+
+
+def upgrade_miner_rig(
+    con: sqlite3.Connection, guild_id: Any, user_id: Any, cost: int, new_tier: int
+) -> dict[str, Any]:
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+    if cost > 0:
+        modify_balance(
+            con, gid, uid, cash_delta=-cost, bank_delta=0,
+            source=f"miner_upgrade:tier_{new_tier}", allow_negative=False, check_jail=False, auto_commit=False,
+        )
+    con.execute(
+        "UPDATE crypto_miners SET rig_tier = ? WHERE guild_id = ? AND user_id = ?",
+        (new_tier, gid, uid),
+    )
+    con.commit()
+    return get_or_create_miner_rig(con, gid, uid)
+
+
+def claim_mining_rewards(con: sqlite3.Connection, guild_id: Any, user_id: Any) -> dict[str, Any]:
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+    now_ms = int(time.time() * 1000)
+
+    miner = get_or_create_miner_rig(con, gid, uid)
+    elapsed_hours = max(0.0, (now_ms - int(miner["last_claim"])) / 3600000.0)
+    mined_amount = round(elapsed_hours * int(miner["rig_tier"]) * 10.0, 2)
+
+    con.execute(
+        """UPDATE crypto_miners SET last_claim = ?, total_mined = total_mined + ?
+           WHERE guild_id = ? AND user_id = ?""",
+        (now_ms, mined_amount, gid, uid),
+    )
+    con.commit()
+    return {
+        "mined_amount": mined_amount,
+        "target_asset": miner["target_asset"],
+        "elapsed_hours": elapsed_hours,
     }

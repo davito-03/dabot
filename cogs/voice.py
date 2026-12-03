@@ -109,7 +109,7 @@ class Voice(commands.Cog):
                     # Delete channel
                     try:
                         await before.channel.delete()
-                    except:
+                    except discord.HTTPException:
                         pass
                     await self.bot.db.execute("DELETE FROM temp_channels WHERE channel_id = ?", before.channel.id)
 

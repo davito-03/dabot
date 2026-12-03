@@ -37,16 +37,16 @@ Un producto, no un bot de tres comandos. El mismo código cubre:
 1. Un proceso Discord (`main.py` + `cogs/`) con slash commands, eventos y jobs.
 2. Un panel web (`dashboard_server.py` + `webapp/`) en [dabot.davito.es](https://dabot.davito.es) donde el staff entra con Discord OAuth2 **PKCE S256** y configura el guild.
 
-En el VPS ahora mismo: **93 cogs cargados**, **~97k líneas de Python**, **~185 tablas** en un SQLite WAL compartido entre bot y API, **9 idiomas** y **~330 tests** con pytest.
+En el VPS ahora mismo: **93 cogs cargados**, **~116k líneas de Python**, **~170 tablas** en un SQLite WAL compartido entre bot y API, **9 idiomas** y **casi 500 tests** con pytest.
 
 ## Qué no es (a propósito)
 
 | Se podría pensar | Lo que hay de verdad |
 | --- | --- |
-| Un bot de música más | `cogs/music.py` + `utils/music_core.py` dentro del bot, y 4 workers DJ aparte (fuera de este repo) que reciben órdenes de la web por la tabla `music_commands` y la API interna con token. El autoplay (`utils/music_reco.py`) filtra mixes, recopilatorios y vídeos que no son música. |
+| Un bot de música más | Un motor propio de voz y audio (`utils/voice_engine.py`, `utils/audio_pipeline.py`) que comparten el bot y 4 workers DJ (fuera de este repo): cifrado DAVE, reconexión sin perder la canción y aviso si nadie puede oírla. Cómo funciona: [docs/MUSICA.md](docs/MUSICA.md). El autoplay (`utils/music_reco.py`) filtra mixes, recopilatorios y vídeos que no son música. |
 | YAML por servidor | La config viva es JSON en `guild_configs`. `configs/default.yaml` es plantilla/import. |
 | Postgres + Redis + cola | Un SQLite WAL. Sin broker. |
-| Panel de adorno | FastAPI con OAuth, CSRF, CSP, HSTS, tickets, backups, consola live. La API está partida en `webapp/routers/` (16 routers); `dashboard_server.py` queda en ~2,3k líneas. CSP sin `unsafe-inline`. |
+| Panel de adorno | FastAPI con OAuth, CSRF, CSP, HSTS, tickets, backups, consola live. La API está partida en `webapp/routers/` (18 routers); `dashboard_server.py` queda en ~700 líneas. CSP sin `unsafe-inline`. |
 | LLM que escribe el disco | Las tools públicas buscan/dibujan/consultan. `read_file` / `list_dir` solo owner, allow-list (`utils/llm_fs.py`). No hay write ni restart. |
 
 ## Arquitectura
@@ -115,11 +115,11 @@ Login: OAuth2 + PKCE S256, state en SQLite, cookie de sesión, CSRF en `POST/PUT
 main.py                 bot, intents, i18n, carga de cogs, crash-loop guard
 dashboard_server.py     FastAPI: app, middleware y arranque
 webapp/routers/         API por dominio: economía, tickets, música, moderación, pagos…
-cogs/                   94 ficheros; 93 se cargan (roles.py es una librería auxiliar)
+cogs/                   93 módulos, todos se cargan
 utils/                  SQLite, config JSON, i18n, IA, privacidad, alts
 templates/ static/      HTML/CSS/JS del panel
 langs/                  traducciones bot
-tests/                  pytest: 48 ficheros (economía, panel, música, errores, auditorías)
+tests/                  pytest: todos los comandos, todas las consultas SQL, y la voz contra un Discord de mentira
 scripts/                deploy.sh, comprobación de JS y handlers, pruebas de carga
 docs/                   arquitectura y mapa de módulos
 Dockerfile              python:3.11-slim + gosu uid 1000
@@ -150,7 +150,7 @@ pytest
 ruff check .
 ```
 
-CI en GitHub Actions: `.github/workflows/ci.yml` (ruff, sintaxis de JavaScript y pytest). En el VPS, `scripts/deploy.sh` repite esas comprobaciones, hace backup, despliega y vuelve atrás solo si el health check falla.
+CI en GitHub Actions: `.github/workflows/ci.yml` (ruff, sintaxis de JavaScript y pytest). En el VPS, `scripts/deploy.sh` construye la imagen aparte, la prueba, hace backup, despliega y vuelve atrás solo si algo falla. Las versiones van fijadas en `requirements.lock`.
 
 ## Relacionado
 

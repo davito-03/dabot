@@ -254,8 +254,10 @@ function renderMusicPlayer(data) {
         const who = [];
         if (track.requester_name) who.push(`Pedida por: ${track.requester_name}`);
         if (data.bot && data.bot.name) who.push(data.in_channel === false ? `${data.bot.name} (no estás en su canal)` : data.bot.name);
+        // notice: la canción espera porque nadie puede oírla (silenciado, sin nadie en el canal…).
+        if (track.notice) who.unshift(`La canción espera: ${track.notice}`);
         if (requesterEl) requesterEl.innerText = who.join(" · ");
-        if (statusText) statusText.innerText = data.is_paused ? "PAUSADO" : "SONANDO";
+        if (statusText) statusText.innerText = track.notice ? "EN ESPERA" : data.is_paused ? "PAUSADO" : "SONANDO";
     } else {
         setTitle("Ninguna canción en reproducción");
         // hint: hay varios bots sonando y el usuario no está en el canal de ninguno.

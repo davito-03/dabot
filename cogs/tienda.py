@@ -20,7 +20,7 @@ from discord.ext import commands
 from utils.economy_db import (
     EconomyDB,
 )
-from utils.economy.config import get_guild_config
+from utils.economy.cog_guards import EconomyCogMixin
 
 logger = logging.getLogger("Dabot.Tienda")
 
@@ -366,33 +366,14 @@ class ShopView(discord.ui.View):
         self.add_item(ShopCategorySelect(cog, guild_id, current_cat))
 
 
-class Tienda(commands.Cog):
+class Tienda(EconomyCogMixin, commands.Cog):
     """Server Shop, Items, Roles, and Marketplace Commerce."""
+
+    economy_module_label = "tienda"
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self.eco = EconomyDB(bot.db)
-
-    async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        if not interaction.guild_id:
-            return True
-        gid = str(interaction.guild_id)
-        cfg = get_guild_config(guild_id=gid)
-        if not cfg.enabled:
-            embed = discord.Embed(
-                title="🔴 Sistema de Tienda Desactivado",
-                description=(
-                    "El sistema de **economía y tienda** está desactivado en este servidor.\n\n"
-                    "⭐ Un administrador puede activarlo usando `/eco config activado:True` "
-                    "o desde el panel de control web en **[dabot.davito.es](https://dabot.davito.es)**."
-                ),
-                color=discord.Color.red()
-            )
-            embed.set_footer(text="Dabot Economía • dabot.davito.es")
-            if not interaction.response.is_done():
-                await interaction.response.send_message(embed=embed, ephemeral=True)
-            return False
-        return True
 
     async def get_shop_items(self, guild_id: int | str, include_hidden: bool = False) -> list[dict]:
         """Fetch unified shop catalog combining base items, overrides, and custom items."""

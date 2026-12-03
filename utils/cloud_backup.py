@@ -99,24 +99,28 @@ async def upload_to_google_drive(file_path: str, filename: str) -> Dict[str, Any
     # 2. Check webhook uploader (e.g. Google Apps Script Webhook or custom receiver)
     if gdrive_webhook:
         try:
+            def _read_backup_bytes():
+                with open(file_path, "rb") as bf:
+                    return bf.read()
+
+            file_bytes = await asyncio.to_thread(_read_backup_bytes)
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as session:
-                with open(file_path, "rb") as f:
-                    data = aiohttp.FormData()
-                    data.add_field(
-                        "file",
-                        f,
-                        filename=filename,
-                        content_type="application/x-sqlite3"
-                    )
-                    data.add_field("source", "Dabot SQLite Automated Backup")
-                    data.add_field("timestamp", datetime.datetime.utcnow().isoformat())
-                    async with session.post(gdrive_webhook, data=data) as resp:
-                        if resp.status in (200, 201, 204):
-                            logger.info(f"Backup {filename} synced to Google Drive webhook.")
-                            return {"success": True, "method": "webhook", "status": resp.status}
-                        else:
-                            text = await resp.text()
-                            logger.warning(f"Google Drive webhook returned status {resp.status}: {text[:200]}")
+                data = aiohttp.FormData()
+                data.add_field(
+                    "file",
+                    file_bytes,
+                    filename=filename,
+                    content_type="application/x-sqlite3"
+                )
+                data.add_field("source", "Dabot SQLite Automated Backup")
+                data.add_field("timestamp", datetime.datetime.utcnow().isoformat())
+                async with session.post(gdrive_webhook, data=data) as resp:
+                    if resp.status in (200, 201, 204):
+                        logger.info(f"Backup {filename} synced to Google Drive webhook.")
+                        return {"success": True, "method": "webhook", "status": resp.status}
+                    else:
+                        text = await resp.text()
+                        logger.warning(f"Google Drive webhook returned status {resp.status}: {text[:200]}")
         except Exception as e:
             logger.warning(f"Error sending backup to Google Drive webhook: {e}")
 

@@ -2,12 +2,19 @@ import discord
 from discord.ext import commands
 from discord import app_commands
 import logging
+from utils.slash_roots import PermissionGroup, attach_security_subgroup, detach_subgroup
 
 
 class Quarantine(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.logger = logging.getLogger('Dabot')
+
+    async def cog_load(self):
+        attach_security_subgroup(self.bot, self, self.quarantine_group)
+
+    async def cog_unload(self):
+        detach_subgroup(self.bot, "security", "quarantine")
 
     async def ensure_table(self):
         await self.bot.db.execute("""
@@ -18,10 +25,10 @@ class Quarantine(commands.Cog):
             )
         """)
 
-    quarantine_group = app_commands.Group(
+    quarantine_group = PermissionGroup(
         name="quarantine",
         description="Auto-quarantine new accounts based on age.",
-        default_permissions=discord.Permissions(administrator=True)
+        required_perms={"administrator": True},
     )
 
     @quarantine_group.command(name="setup", description="Configure auto-quarantine for new accounts.")

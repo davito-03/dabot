@@ -3,6 +3,7 @@
 Movido desde dashboard_server.py. Lo que sigue en el núcleo se usa como core.NOMBRE
 (se resuelve en cada llamada, así que los monkeypatch de los tests siguen valiendo).
 """
+from starlette.concurrency import run_in_threadpool
 import aiohttp
 import asyncio
 import datetime
@@ -211,23 +212,33 @@ def api_verify_challenge(db: sqlite3.Connection = Depends(core.get_db), user=Dep
 async def api_verify_targets(user=Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     bot_ids = set(await core.fetch_bot_guilds())
     user_guilds = await core.fetch_user_guilds(user, strict=False) or []
-    cursor = db.cursor()
+    visible_guild_ids = {
+        str(g.get("id") or "") for g in user_guilds
+        if str(g.get("id") or "") in bot_ids
+    }
+    numeric_guild_ids = [int(gid) for gid in visible_guild_ids]
+
+    def _read_verification_config():
+        if not numeric_guild_ids:
+            return {}
+        placeholders = ",".join("?" for _ in numeric_guild_ids)
+        cursor = db.execute(
+            f"SELECT guild_id, enabled FROM verification_config WHERE guild_id IN ({placeholders})",
+            numeric_guild_ids,
+        )
+        return {str(row[0]): int(row[1] or 0) == 1 for row in cursor.fetchall()}
+
+    configured_guilds = await run_in_threadpool(_read_verification_config)
     out = []
     for g in user_guilds:
         gid = str(g.get("id") or "")
         if gid not in bot_ids:
             continue
-        cursor.execute(
-            "SELECT enabled FROM verification_config WHERE guild_id = ?",
-            (int(gid),),
-        )
-        row = cursor.fetchone()
-        configured = bool(row and int(row[0] or 0) == 1)
         out.append({
             "id": gid,
             "name": g.get("name") or gid,
             "icon": g.get("icon"),
-            "configured": configured,
+            "configured": configured_guilds.get(gid, False),
         })
     out.sort(key=lambda x: (not x["configured"], (x["name"] or "").lower()))
     return {"guilds": out}
@@ -235,12 +246,13 @@ async def api_verify_targets(user=Depends(core.get_current_user), db: sqlite3.Co
 
 @router.get("/api/verify/preview/{guild_id}")
 async def api_verify_preview(guild_id: int, user=Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
-    cursor = db.cursor()
-    cursor.execute(
-        "SELECT enabled, unverified_role_id, verified_role_id FROM verification_config WHERE guild_id = ?",
-        (guild_id,),
-    )
-    cfg = cursor.fetchone()
+    def _read_verification_config():
+        return db.execute(
+            "SELECT enabled, unverified_role_id, verified_role_id FROM verification_config WHERE guild_id = ?",
+            (guild_id,),
+        ).fetchone()
+
+    cfg = await run_in_threadpool(_read_verification_config)
     configured = bool(cfg and int(cfg[0] or 0) == 1)
     name, icon = str(guild_id), None
     try:
@@ -271,8 +283,11 @@ async def api_verify_preview(guild_id: int, user=Depends(core.get_current_user),
 async def _record_verification_event(db, **kwargs):
     """Persist a verification row, audit event, and Discord staff log."""
     try:
-        verify_log.ensure_schema_sync(db)
-        eid, ch_id, embed = verify_log.record_full_sync(db, **kwargs)
+        def _record():
+            verify_log.ensure_schema_sync(db)
+            return verify_log.record_full_sync(db, **kwargs)
+
+        eid, ch_id, embed = await run_in_threadpool(_record)
     except Exception as e:
         core.logger.warning("verification event write failed: %s", e)
         return None
@@ -286,7 +301,7 @@ async def _record_verification_event(db, **kwargs):
 
 async def _post_alt_case_embed(guild_id: int, case_id: int, user: dict, risk: dict, matches: list,
                                evidence: dict, pending: bool, db=None):
-    channel_id = alt_intel.alts_channel_id(db, guild_id) if db is not None else alt_intel.yaml_alts_channel(guild_id)
+    channel_id = await run_in_threadpool(alt_intel.alts_channel_id, db, guild_id) if db is not None else alt_intel.yaml_alts_channel(guild_id)
     if not channel_id:
         core.logger.warning("No logs.alts channel for guild %s — skip Discord alt alert", guild_id)
         return
@@ -369,10 +384,10 @@ async def api_verify_complete(payload: VerifyFingerprint, request: Request,
         raise HTTPException(status_code=429, detail="Demasiados intentos. Espera unos minutos.")
     if (payload.website or "").strip():
         raise HTTPException(status_code=400, detail="Captcha inválido.")
-    alt_intel.ensure_schema_sync(db)
-    cur = db.cursor()
-    cur.execute("SELECT answer, used, created_at FROM alt_captcha WHERE token = ?", (payload.challenge_token or "",))
-    cap = cur.fetchone()
+    await run_in_threadpool(alt_intel.ensure_schema_sync, db)
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "SELECT answer, used, created_at FROM alt_captcha WHERE token = ?", (payload.challenge_token or "",))
+    cap = await run_in_threadpool(cur.fetchone)
     if not cap:
         raise HTTPException(status_code=400, detail="Captcha caducado. Recarga la página.")
     answer = cap[0] if not hasattr(cap, "keys") else cap["answer"]
@@ -392,8 +407,8 @@ async def api_verify_complete(payload: VerifyFingerprint, request: Request,
         pass
     if payload.challenge_pick is None or int(payload.challenge_pick) != int(answer):
         raise HTTPException(status_code=400, detail="Captcha incorrecto. Pulsa la langosta 🦞.")
-    cur.execute("UPDATE alt_captcha SET used = 1 WHERE token = ?", (payload.challenge_token,))
-    db.commit()
+    await run_in_threadpool(cur.execute, "UPDATE alt_captcha SET used = 1 WHERE token = ?", (payload.challenge_token,))
+    await run_in_threadpool(db.commit)
 
     cookie_did = request.cookies.get("dabot_did") or ""
     js_did = (payload.js_device_id or "").strip()[:64]
@@ -423,7 +438,7 @@ async def api_verify_complete(payload: VerifyFingerprint, request: Request,
         "source": intel.get("source") or "",
     }
     try:
-        result = alt_intel.record_sighting(
+        result = await run_in_threadpool(alt_intel.record_sighting,
             db,
             user_id=int(user["user_id"]),
             guild_id=guild_id,
@@ -438,7 +453,7 @@ async def api_verify_complete(payload: VerifyFingerprint, request: Request,
             source="verify",
         )
         if js_did and js_did != did:
-            alt_intel.record_sighting(
+            await run_in_threadpool(alt_intel.record_sighting,
                 db,
                 user_id=int(user["user_id"]),
                 guild_id=guild_id,
@@ -459,14 +474,14 @@ async def api_verify_complete(payload: VerifyFingerprint, request: Request,
         if not valid_turnstile:
             raise HTTPException(status_code=400, detail="Fallo de verificación de seguridad Turnstile.")
 
-    cursor = db.cursor()
-    cursor.execute(
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, 
         """SELECT enabled, unverified_role_id, verified_role_id, security_level, 
                   min_account_age_days, block_default_avatar, quarantine_alts, cross_server_check 
            FROM verification_config WHERE guild_id = ?""",
         (guild_id,),
     )
-    cfg = cursor.fetchone()
+    cfg = await run_in_threadpool(cursor.fetchone)
     sec_level = cfg[3] if cfg and len(cfg) > 3 and cfg[3] else "normal"
     min_age_days = int(cfg[4] or 0) if cfg and len(cfg) > 4 else 0
     block_default_av = bool(cfg[5]) if cfg and len(cfg) > 5 else False
@@ -549,7 +564,7 @@ async def api_verify_complete(payload: VerifyFingerprint, request: Request,
         return resp
 
     matches = result.get("matches") or []
-    device_accounts = alt_intel.accounts_on_device(db, did)
+    device_accounts = await run_in_threadpool(alt_intel.accounts_on_device, db, did)
     candidate_ids = [int(user["user_id"])]
     for m in matches:
         try:
@@ -562,7 +577,7 @@ async def api_verify_complete(payload: VerifyFingerprint, request: Request,
     matches = alt_intel.matches_in_guild(matches, present)
     device_n = len([u for u in device_accounts if int(u) in present])
 
-    reputation = alt_intel.check_threat_reputation(db, int(user["user_id"])) if cross_check else {"flagged": False}
+    reputation = await run_in_threadpool(alt_intel.check_threat_reputation, db, int(user["user_id"])) if cross_check else {"flagged": False}
     acct_age = alt_intel.account_age_days(_snowflake_created(user["user_id"]), int(user["user_id"]))
     age_violation = (min_age_days > 0 and acct_age is not None and acct_age < min_age_days)
     avatar_violation = (block_default_av and not bool(user.get("avatar")))
@@ -577,10 +592,10 @@ async def api_verify_complete(payload: VerifyFingerprint, request: Request,
         reputation=reputation,
         timezone_mismatch=timezone_mismatch,
     )
-    policy = alt_intel.get_policy(db, guild_id, int(user["user_id"]))
+    policy = await run_in_threadpool(alt_intel.get_policy, db, guild_id, int(user["user_id"]))
     linked_allow = False
     for m in matches:
-        if alt_intel.get_policy(db, guild_id, int(m["user_id"])) == "allow_always":
+        if await run_in_threadpool(alt_intel.get_policy, db, guild_id, int(m["user_id"])) == "allow_always":
             linked_allow = True
             break
 
@@ -606,7 +621,7 @@ async def api_verify_complete(payload: VerifyFingerprint, request: Request,
         evidence["reputation_alert"] = reputation.get("reason")
     case_id = None
     if detected:
-        case_id = alt_intel.create_case(
+        case_id = await run_in_threadpool(alt_intel.create_case,
             db,
             guild_id=guild_id,
             user_id=int(user["user_id"]),
@@ -619,9 +634,9 @@ async def api_verify_complete(payload: VerifyFingerprint, request: Request,
             guild_id, case_id, user, risk, matches, evidence, pending=hold, db=db,
         )
         if posted:
-            alt_intel.attach_case_message(db, case_id, posted[0], posted[1])
+            await run_in_threadpool(alt_intel.attach_case_message, db, case_id, posted[0], posted[1])
         try:
-            cursor.execute(
+            await run_in_threadpool(cursor.execute, 
                 """INSERT INTO audit_events (guild_id, event_type, actor_id, target_id, channel_id, summary, extra, timestamp)
                    VALUES (?, 'verification', ?, ?, NULL, ?, ?, ?)""",
                 (
@@ -631,7 +646,7 @@ async def api_verify_complete(payload: VerifyFingerprint, request: Request,
                     datetime.datetime.utcnow().isoformat(),
                 ),
             )
-            db.commit()
+            await run_in_threadpool(db.commit)
         except Exception as e:
             core.logger.warning("alt audit write failed: %s", e)
 
@@ -792,12 +807,12 @@ async def _patch_alt_case_message(case: dict, result_txt: str, actor: dict, new_
 
 
 async def _grant_verified_roles(guild_id: int, target_id: int, db: sqlite3.Connection) -> str:
-    cursor = db.cursor()
-    cursor.execute(
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, 
         "SELECT unverified_role_id, verified_role_id FROM verification_config WHERE guild_id = ?",
         (int(guild_id),),
     )
-    cfg = cursor.fetchone()
+    cfg = await run_in_threadpool(cursor.fetchone)
     if not cfg:
         return " (sin configuración de verificación)"
     unverified_id = int(cfg[0] or 0)
@@ -823,7 +838,7 @@ async def apply_alt_case_action(db: sqlite3.Connection, case_id: int, action: st
     action = (action or "").strip().lower()
     if action not in _ALT_ACTION_STATUS:
         raise HTTPException(status_code=400, detail="Acción inválida. Usa ok, no, ban o always.")
-    row = alt_intel.get_case(db, case_id)
+    row = await run_in_threadpool(alt_intel.get_case, db, case_id)
     if not row:
         raise HTTPException(status_code=404, detail="Caso no encontrado.")
     case = alt_intel.serialize_case(row, show_full_ip=True)
@@ -836,12 +851,12 @@ async def apply_alt_case_action(db: sqlite3.Connection, case_id: int, action: st
     if action in ("ok", "always"):
         note = await _grant_verified_roles(guild_id, target_id, db)
         if action == "always":
-            alt_intel.set_policy(db, guild_id, target_id, "allow_always", actor["user_id"])
+            await run_in_threadpool(alt_intel.set_policy, db, guild_id, target_id, "allow_always", actor["user_id"])
             result_txt = f"Permitido siempre meter multicuentas.{note}"
         else:
             result_txt = f"Multicuenta aprobada. Acceso concedido.{note}"
     elif action == "no":
-        alt_intel.set_policy(db, guild_id, target_id, "deny", actor["user_id"])
+        await run_in_threadpool(alt_intel.set_policy, db, guild_id, target_id, "deny", actor["user_id"])
         result_txt = "Multicuenta denegada. Se queda sin rol verificado."
     else:
         try:
@@ -854,7 +869,7 @@ async def apply_alt_case_action(db: sqlite3.Connection, case_id: int, action: st
         except HTTPException as e:
             raise HTTPException(status_code=400, detail=f"No se pudo banear: {e.detail}")
         try:
-            db.execute(
+            await run_in_threadpool(db.execute, 
                 """INSERT INTO infractions (user_id, guild_id, moderator_id, type, reason, timestamp, status)
                    VALUES (?, ?, ?, 'ban', ?, ?, 'active')""",
                 (
@@ -863,11 +878,11 @@ async def apply_alt_case_action(db: sqlite3.Connection, case_id: int, action: st
                     datetime.datetime.utcnow().isoformat(),
                 ),
             )
-            db.commit()
+            await run_in_threadpool(db.commit)
         except Exception as e:
             core.logger.warning("alt case infraction write failed: %s", e)
 
-    alt_intel.resolve_case(db, case_id, new_status, actor["user_id"])
+    await run_in_threadpool(alt_intel.resolve_case, db, case_id, new_status, actor["user_id"])
     await _patch_alt_case_message(case, result_txt, actor, new_status, _ALT_ACTION_COLOR[action])
     try:
         v_status = "ok" if action in ("ok", "always") else "denied"
@@ -889,7 +904,7 @@ async def apply_alt_case_action(db: sqlite3.Connection, case_id: int, action: st
     except Exception as e:
         core.logger.warning("alt verification log failed: %s", e)
     try:
-        db.execute(
+        await run_in_threadpool(db.execute, 
             """INSERT INTO audit_events (guild_id, event_type, actor_id, target_id, channel_id, summary, extra, timestamp)
                VALUES (?, 'alts', ?, ?, NULL, ?, ?, ?)""",
             (
@@ -899,7 +914,7 @@ async def apply_alt_case_action(db: sqlite3.Connection, case_id: int, action: st
                 datetime.datetime.utcnow().isoformat(),
             ),
         )
-        db.commit()
+        await run_in_threadpool(db.commit)
     except Exception as e:
         core.logger.warning("alt case audit write failed: %s", e)
     case["status"] = new_status
@@ -912,17 +927,17 @@ async def api_guild_alts(guild_id: int, q: str | None = None, user=Depends(core.
                          db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["view_infractions", "kick", "ban", "warn", "manage_config"])
     show_full = user["user_id"] == core.SUPER_OWNER_ID
-    alerts = alt_intel.recent_alerts(db, current_guild=guild_id, viewer_id=user["user_id"], limit=40)
     digits = "".join(ch for ch in (q or "") if ch.isdigit())
     uid = int(digits) if digits else None
-    cases = alt_intel.list_cases(
-        db, guild_id=guild_id, user_id=uid, limit=50, show_full_ip=show_full,
-    )
-    dossier = None
-    if uid:
-        dossier = alt_intel.user_dossier(db, uid, current_guild=guild_id, viewer_id=user["user_id"])
+    def _read_alt_data():
+        alerts = alt_intel.recent_alerts(db, current_guild=guild_id, viewer_id=user["user_id"], limit=40)
+        cases = alt_intel.list_cases(db, guild_id=guild_id, user_id=uid, limit=50, show_full_ip=show_full)
+        dossier = alt_intel.user_dossier(db, uid, current_guild=guild_id, viewer_id=user["user_id"]) if uid else None
+        network = int(guild_id) in alt_intel.network_guilds(db)
+        return alerts, cases, dossier, network
+
+    alerts, cases, dossier, net = await run_in_threadpool(_read_alt_data)
     dossier, alerts, cases = await _scope_alts_to_guild_members(guild_id, dossier, alerts, cases)
-    net = int(guild_id) in alt_intel.network_guilds(db)
     return {
         "network": net,
         "is_super_owner": show_full,
@@ -937,7 +952,7 @@ async def api_guild_alts(guild_id: int, q: str | None = None, user=Depends(core.
 async def api_guild_alt_user(guild_id: int, user_id: int, user=Depends(core.get_current_user),
                              db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["view_infractions", "kick", "ban", "warn", "manage_config"])
-    dossier = alt_intel.user_dossier(db, user_id, current_guild=guild_id, viewer_id=user["user_id"])
+    dossier = await run_in_threadpool(alt_intel.user_dossier, db, user_id, current_guild=guild_id, viewer_id=user["user_id"])
     dossier, _, _ = await _scope_alts_to_guild_members(guild_id, dossier, None, None)
     return dossier
 
@@ -946,7 +961,7 @@ async def api_guild_alt_user(guild_id: int, user_id: int, user=Depends(core.get_
 async def api_guild_alt_resolve(guild_id: int, case_id: int, payload: AltCaseActionPayload,
                                user=Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["ban", "kick", "warn", "manage_config"])
-    row = alt_intel.get_case(db, case_id)
+    row = await run_in_threadpool(alt_intel.get_case, db, case_id)
     if not row:
         raise HTTPException(status_code=404, detail="Caso no encontrado.")
     case = alt_intel.serialize_case(row)
@@ -968,21 +983,20 @@ async def api_guild_verifications(
 ):
     await core.require_guild_staff(user, guild_id, db, extra=["view_infractions", "kick", "ban", "warn", "manage_config"])
     show_full = user["user_id"] == core.SUPER_OWNER_ID
-    verify_log.ensure_schema_sync(db)
-    stats = verify_log.stats_sync(db, guild_id)
-    people_rows = verify_log.list_people_sync(
-        db, guild_id=guild_id, q=q, limit=min(int(limit or 120), 400), show_full_ip=show_full,
-    )
-    events = verify_log.list_events_sync(
-        db,
-        guild_id=guild_id,
-        method=method or None,
-        status=status or None,
-        q=q,
-        limit=min(int(limit or 120), 400),
-        show_full_ip=show_full,
-    )
-    log_ch = verify_log.channel_id_sync(db, guild_id)
+    def _read_verifications():
+        verify_log.ensure_schema_sync(db)
+        stats = verify_log.stats_sync(db, guild_id)
+        people_rows = verify_log.list_people_sync(
+            db, guild_id=guild_id, q=q, limit=min(int(limit or 120), 400), show_full_ip=show_full,
+        )
+        events = verify_log.list_events_sync(
+            db, guild_id=guild_id, method=method or None, status=status or None, q=q,
+            limit=min(int(limit or 120), 400), show_full_ip=show_full,
+        )
+        log_ch = verify_log.channel_id_sync(db, guild_id)
+        return stats, people_rows, events, log_ch
+
+    stats, people_rows, events, log_ch = await run_in_threadpool(_read_verifications)
     return {
         "is_super_owner": show_full,
         "stats": stats,
@@ -999,15 +1013,15 @@ async def api_get_guild_verification_settings(
     db: sqlite3.Connection = Depends(core.get_db),
 ):
     await core.require_guild_staff(user, guild_id, db, extra=["manage_config"])
-    alt_intel.ensure_schema_sync(db)
-    cur = db.cursor()
-    cur.execute("""
+    await run_in_threadpool(alt_intel.ensure_schema_sync, db)
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, """
         SELECT enabled, verification_type, verification_channel_id, unverified_role_id, verified_role_id,
                alts_channel_id, security_level, min_account_age_days, block_default_avatar,
                quarantine_alts, cross_server_check
         FROM verification_config WHERE guild_id = ?
     """, (guild_id,))
-    row = cur.fetchone()
+    row = await run_in_threadpool(cur.fetchone)
     if not row:
         return {
             "enabled": False,
@@ -1048,11 +1062,11 @@ async def api_save_guild_verification_settings(
     if not perm_data.get("is_admin") and "manage_config" not in perm_data.get("permissions", []):
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    alt_intel.ensure_schema_sync(db)
-    cur = db.cursor()
-    cur.execute("SELECT 1 FROM verification_config WHERE guild_id = ?", (guild_id,))
-    if cur.fetchone():
-        cur.execute("""
+    await run_in_threadpool(alt_intel.ensure_schema_sync, db)
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "SELECT 1 FROM verification_config WHERE guild_id = ?", (guild_id,))
+    if await run_in_threadpool(cur.fetchone):
+        await run_in_threadpool(cur.execute, """
             UPDATE verification_config SET
                 security_level = ?,
                 min_account_age_days = ?,
@@ -1069,7 +1083,7 @@ async def api_save_guild_verification_settings(
             guild_id
         ))
     else:
-        cur.execute("""
+        await run_in_threadpool(cur.execute, """
             INSERT INTO verification_config (
                 guild_id, enabled, verification_type, verification_channel_id, unverified_role_id, verified_role_id,
                 security_level, min_account_age_days, block_default_avatar, quarantine_alts, cross_server_check
@@ -1082,5 +1096,5 @@ async def api_save_guild_verification_settings(
             1 if payload.quarantine_alts else 0,
             1 if payload.cross_server_check else 0,
         ))
-    db.commit()
+    await run_in_threadpool(db.commit)
     return {"status": "success", "guild_id": str(guild_id), "settings": payload.dict()}

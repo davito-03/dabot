@@ -5,6 +5,7 @@ import aiohttp
 import html
 import asyncio
 from typing import Literal
+from utils.slash_roots import flush_root_attachments
 
 class Games(commands.Cog):
     def __init__(self, bot):
@@ -28,6 +29,7 @@ class Games(commands.Cog):
                 self.counting_games[guild_id] = {'number': current_number, 'last_user': last_user_id}
         except Exception as e:
             print(f"Error loading counting games: {e}")
+        flush_root_attachments(self.bot, self.game.app_command)
 
     async def save_counting_game(self, guild_id, number, last_user_id):
         await self.bot.db.execute(

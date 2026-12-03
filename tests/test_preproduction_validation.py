@@ -689,7 +689,7 @@ async def test_discord_ui_views_simulation(fresh_db_path: str):
     mock_host_inter.response.edit_message = AsyncMock()
 
     await bj_view.stand_btn.callback(mock_host_inter)
-    assert bj_view.is_finished is True
+    assert bj_view.hand_over is True
     mock_host_inter.response.edit_message.assert_called_once()
 
     con.close()

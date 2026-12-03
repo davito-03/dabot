@@ -18,7 +18,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from utils.economy.config import get_guild_config, require_economy_enabled
+from utils.economy.cog_guards import EconomyCogMixin, build_economy_disabled_embed
+from utils.economy.config import require_economy_enabled
 from utils.economy.errors import EconomyDisabledError, EconomyError
 from utils.economy.pets import (
     feed_pet,
@@ -29,10 +30,11 @@ from utils.economy.pets import (
 )
 
 
-class Mascotas(commands.Cog):
+class Mascotas(EconomyCogMixin, commands.Cog):
     """Cog para gestión de mascotas acuáticas, safari y bufos pasivos."""
 
     __cog_name__ = "Mascotas"
+    economy_module_label = "mascotas"
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
@@ -57,29 +59,7 @@ class Mascotas(commands.Cog):
         return await asyncio.to_thread(_target)
 
     def _build_disabled_embed(self) -> discord.Embed:
-        embed = discord.Embed(
-            title="🔴 Sistema de Mascotas Desactivado",
-            description=(
-                "El sistema de **economía y mascotas** está desactivado en este servidor.\n\n"
-                "⭐ Un administrador puede activarlo usando `/eco config activado:True` "
-                "o desde el panel de control web en **[dabot.davito.es](https://dabot.davito.es)**."
-            ),
-            color=discord.Color.red()
-        )
-        embed.set_footer(text="Dabot Economía • dabot.davito.es")
-        return embed
-
-    async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        if not interaction.guild_id:
-            return True
-        gid = str(interaction.guild_id)
-        cfg = await self._run_sync(lambda con: get_guild_config(con, gid))
-        if not cfg.enabled:
-            embed = self._build_disabled_embed()
-            if not interaction.response.is_done():
-                await interaction.response.send_message(embed=embed, ephemeral=True)
-            return False
-        return True
+        return build_economy_disabled_embed(self.economy_module_label)
 
     @mascotas_group.command(name="safari", description="Embárcate en una expedición de safari submarino para atrapar criaturas")
     @app_commands.describe(usar_trampa="Usa una trampa marina de tu inventario para aumentar la probabilidad de captura")

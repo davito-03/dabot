@@ -10,6 +10,7 @@ import time
 import pytest
 
 from utils.database import Database
+from utils.economy.schema import ensure_economy_schema
 from utils.economy_schema import ECONOMY_TABLE_NAMES, ECONOMY_STATEMENTS, MIGRATION_STATEMENTS
 from utils.economy_db import (
     EconomyCache,
@@ -407,6 +408,7 @@ def test_sync_economy_db(temp_db_path):
     for stmt in ECONOMY_STATEMENTS:
         conn.execute(stmt)
     conn.commit()
+    ensure_economy_schema(conn)  # como hace el bot: añade las columnas que falten
 
     sync_db = SyncEconomyDB(temp_db_path)
     # 1. Modify balance
@@ -531,3 +533,13 @@ def test_live_dabot_db_verification():
     for idx in expected_indexes:
         assert idx in indexes, f"Missing index in live dabot.db: {idx}"
 
+
+
+def test_economy_cooldowns_are_stored_as_durations():
+    """El tercer dato de set_cooldown es una hora: pasarle segundos dejaba todas las esperas sin efecto."""
+    import re
+    from pathlib import Path
+
+    for path in Path("cogs").glob("*.py"):
+        found = re.findall(r'set_cooldown\([^)]*"[a-z]+", [1-9]\d*\)', path.read_text(encoding="utf-8"))
+        assert not found, f"{path}: {found}"

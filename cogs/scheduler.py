@@ -114,7 +114,7 @@ class Scheduler(commands.Cog):
                         )
                         embed.set_footer(text=f"Scheduled message • ID: {msg_id}")
                         await channel.send(embed=embed)
-                    except:
+                    except discord.HTTPException:
                         pass
             
             # Delete the scheduled message
@@ -202,7 +202,7 @@ class Scheduler(commands.Cog):
             try:
                 dt = datetime.datetime.fromisoformat(scheduled_time)
                 time_str = f"<t:{int(dt.timestamp())}:R>"
-            except:
+            except (ValueError, TypeError):
                 time_str = "Unknown"
             
             embed.add_field(

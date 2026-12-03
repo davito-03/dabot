@@ -21,10 +21,10 @@ class Streams(commands.Cog):
         self._http_session: aiohttp.ClientSession | None = None
         self.check_external_streams.start()
 
-    def cog_unload(self):
+    async def cog_unload(self):
         self.check_external_streams.cancel()
         if self._http_session and not self._http_session.closed:
-            asyncio.create_task(self._http_session.close())
+            await self._http_session.close()
 
     stream_group = app_commands.Group(
         name="stream",

@@ -1,4 +1,5 @@
 import discord
+from discord import app_commands
 from discord.ext import commands
 import datetime
 from collections import defaultdict, deque
@@ -6,6 +7,7 @@ import re
 
 from utils import hijack as hijack_lib
 from utils import antilinks as AL
+from utils.slash_roots import PermissionGroup, attach_security_subgroup, detach_subgroup
 
 class AutoMod(commands.Cog):
     def __init__(self, bot):
@@ -13,6 +15,12 @@ class AutoMod(commands.Cog):
         # Spam detection: (guild_id, user_id) -> deque of contents
         self.message_history = defaultdict(lambda: deque(maxlen=5))
         self.flood_tracker = defaultdict(lambda: deque(maxlen=10))
+
+    async def cog_load(self):
+        attach_security_subgroup(self.bot, self, self.antilinks_slash)
+
+    async def cog_unload(self):
+        detach_subgroup(self.bot, "security", "antilinks")
         
     @commands.Cog.listener()
     async def on_message(self, message):
@@ -119,7 +127,7 @@ class AutoMod(commands.Cog):
                         )
                 
                 return True
-            except:
+            except Exception:
                 pass
         
         history.append(marker)
@@ -145,7 +153,7 @@ class AutoMod(commands.Cog):
                         delete_after=5
                     )
                     return True
-                except:
+                except discord.HTTPException:
                     pass
         
         return False
@@ -166,7 +174,7 @@ class AutoMod(commands.Cog):
                     delete_after=5
                 )
                 return True
-            except:
+            except Exception:
                 pass
         
         return False
@@ -190,7 +198,7 @@ class AutoMod(commands.Cog):
                         f"⚠️ Your message in **{message.guild.name}** was deleted for containing prohibited content."
                     )
                     return True
-                except:
+                except discord.HTTPException:
                     pass
         
         return False
@@ -210,7 +218,7 @@ class AutoMod(commands.Cog):
                         f"⚠️ {message.author.mention}, publicar invitaciones de otros servidores no está permitido.",
                         delete_after=5
                     )
-                except:
+                except discord.HTTPException:
                     pass
                 
                 # Auto-warn if enabled and not a bot
@@ -329,16 +337,18 @@ class AutoMod(commands.Cog):
 
         return True
 
-    @commands.hybrid_group(name="antilinks", description="Filtro de enlaces por servidor.")
-    @commands.has_permissions(manage_guild=True)
-    async def antilinks_group(self, ctx):
-        if ctx.invoked_subcommand is None:
-            await self.antilinks_status(ctx)
+    @staticmethod
+    async def _send_reply(target, content=None, *, embed=None):
+        if isinstance(target, discord.Interaction):
+            if target.response.is_done():
+                await target.followup.send(content=content, embed=embed, ephemeral=True)
+            else:
+                await target.response.send_message(content=content, embed=embed, ephemeral=True)
+        else:
+            await target.send(content=content, embed=embed)
 
-    @antilinks_group.command(name="status", description="Ver el filtro de enlaces.")
-    @commands.has_permissions(manage_guild=True)
-    async def antilinks_status(self, ctx):
-        cfg = ((self.bot.config.get(ctx.guild.id) or {}).get("automod") or {}).get("links") or {}
+    async def _antilinks_status_impl(self, target):
+        cfg = ((self.bot.config.get(target.guild.id) or {}).get("automod") or {}).get("links") or {}
         allow = ", ".join((cfg.get("whitelist") or [])[:15]) or "—"
         blocked = cfg.get("blocked") or []
         block_txt = ", ".join(
@@ -357,70 +367,127 @@ class AutoMod(commands.Cog):
             value="sí" if trk.get("enabled") else "no",
             inline=True,
         )
-        await ctx.send(embed=embed)
+        await self._send_reply(target, embed=embed)
 
-    @antilinks_group.command(name="enable", description="Activar o desactivar el filtro de enlaces.")
-    @commands.has_permissions(manage_guild=True)
-    async def antilinks_enable(self, ctx, activo: bool):
-        self.bot.config.set_config(ctx.guild.id, "automod.links.enabled", activo)
-        await ctx.send("Anti-links **activado**." if activo else "Anti-links **desactivado**.")
+    async def _antilinks_enable_impl(self, target, activo: bool):
+        self.bot.config.set_config(target.guild.id, "automod.links.enabled", activo)
+        await self._send_reply(target, "Anti-links **activado**." if activo else "Anti-links **desactivado**.")
 
-    @antilinks_group.command(name="mode", description="Si se bloquean todos los links salvo la whitelist.")
-    @commands.has_permissions(manage_guild=True)
-    async def antilinks_mode(self, ctx, whitelist_only: bool):
-        self.bot.config.set_config(ctx.guild.id, "automod.links.block_all", whitelist_only)
-        await ctx.send(
+    async def _antilinks_mode_impl(self, target, whitelist_only: bool):
+        self.bot.config.set_config(target.guild.id, "automod.links.block_all", whitelist_only)
+        await self._send_reply(
+            target,
             "Modo **solo whitelist**: todo enlace que no esté permitido se bloquea."
             if whitelist_only else
             "Modo **normal**: solo se bloquean los dominios de la lista negra (y el tracking Premium)."
         )
 
-    @antilinks_group.command(name="allow", description="Añadir un dominio permitido.")
-    @commands.has_permissions(manage_guild=True)
-    async def antilinks_allow(self, ctx, dominio: str):
+    async def _antilinks_allow_impl(self, target, dominio: str):
         host = AL.normalize_host(dominio.replace("https://", "").replace("http://", "").split("/")[0])
         if not host:
-            await ctx.send("Dominio inválido.")
+            await self._send_reply(target, "Dominio inválido.")
             return
-        cfg = ((self.bot.config.get(ctx.guild.id) or {}).get("automod") or {}).get("links") or {}
+        cfg = ((self.bot.config.get(target.guild.id) or {}).get("automod") or {}).get("links") or {}
         allow = AL._norm_list(cfg.get("whitelist") or [])
         if host not in allow:
             allow.append(host)
-        self.bot.config.set_config(ctx.guild.id, "automod.links.whitelist", allow)
-        await ctx.send(f"✅ Permitido: `{host}`")
+        self.bot.config.set_config(target.guild.id, "automod.links.whitelist", allow)
+        await self._send_reply(target, f"✅ Permitido: `{host}`")
 
-    @antilinks_group.command(name="block", description="Bloquear un dominio con una acción.")
-    @commands.has_permissions(manage_guild=True)
-    async def antilinks_block(self, ctx, dominio: str, accion: str = "delete"):
+    async def _antilinks_block_impl(self, target, dominio: str, accion: str = "delete"):
         host = AL.normalize_host(dominio.replace("https://", "").replace("http://", "").split("/")[0])
         accion = (accion or "delete").lower().strip()
         if accion not in AL.ACTION_RANK:
-            await ctx.send("Acción: `delete`, `warn`, `timeout` o `ban`.")
+            await self._send_reply(target, "Acción: `delete`, `warn`, `timeout` o `ban`.")
             return
         if not host:
-            await ctx.send("Dominio inválido.")
+            await self._send_reply(target, "Dominio inválido.")
             return
-        cfg = ((self.bot.config.get(ctx.guild.id) or {}).get("automod") or {}).get("links") or {}
+        cfg = ((self.bot.config.get(target.guild.id) or {}).get("automod") or {}).get("links") or {}
         blocked = list(cfg.get("blocked") or [])
         blocked = [b for b in blocked if (b if isinstance(b, str) else b.get("domain")) != host]
         blocked.append({"domain": host, "action": accion})
-        self.bot.config.set_config(ctx.guild.id, "automod.links.blocked", blocked)
-        await ctx.send(f"⛔ `{host}` → **{accion}**")
+        self.bot.config.set_config(target.guild.id, "automod.links.blocked", blocked)
+        await self._send_reply(target, f"⛔ `{host}` → **{accion}**")
 
-    @antilinks_group.command(name="remove", description="Quitar un dominio de permitidos o bloqueados.")
-    @commands.has_permissions(manage_guild=True)
-    async def antilinks_remove(self, ctx, dominio: str):
+    async def _antilinks_remove_impl(self, target, dominio: str):
         host = AL.normalize_host(dominio.replace("https://", "").replace("http://", "").split("/")[0])
-        cfg = ((self.bot.config.get(ctx.guild.id) or {}).get("automod") or {}).get("links") or {}
+        cfg = ((self.bot.config.get(target.guild.id) or {}).get("automod") or {}).get("links") or {}
         allow = [d for d in AL._norm_list(cfg.get("whitelist") or []) if d != host]
         blocked = []
         for b in cfg.get("blocked") or []:
             name = b if isinstance(b, str) else (b.get("domain") or "")
             if AL.normalize_host(name) != host:
                 blocked.append(b)
-        self.bot.config.set_config(ctx.guild.id, "automod.links.whitelist", allow)
-        self.bot.config.set_config(ctx.guild.id, "automod.links.blocked", blocked)
-        await ctx.send(f"Quitado `{host}`.")
+        self.bot.config.set_config(target.guild.id, "automod.links.whitelist", allow)
+        self.bot.config.set_config(target.guild.id, "automod.links.blocked", blocked)
+        await self._send_reply(target, f"Quitado `{host}`.")
+
+    antilinks_slash = PermissionGroup(
+        name="antilinks",
+        description="Filtro de enlaces por servidor.",
+        required_perms={"manage_guild": True},
+    )
+
+    @antilinks_slash.command(name="status", description="Ver el filtro de enlaces.")
+    async def antilinks_status_slash(self, interaction: discord.Interaction):
+        await self._antilinks_status_impl(interaction)
+
+    @antilinks_slash.command(name="enable", description="Activar o desactivar el filtro de enlaces.")
+    async def antilinks_enable_slash(self, interaction: discord.Interaction, activo: bool):
+        await self._antilinks_enable_impl(interaction, activo)
+
+    @antilinks_slash.command(name="mode", description="Si se bloquean todos los links salvo la whitelist.")
+    async def antilinks_mode_slash(self, interaction: discord.Interaction, whitelist_only: bool):
+        await self._antilinks_mode_impl(interaction, whitelist_only)
+
+    @antilinks_slash.command(name="allow", description="Añadir un dominio permitido.")
+    async def antilinks_allow_slash(self, interaction: discord.Interaction, dominio: str):
+        await self._antilinks_allow_impl(interaction, dominio)
+
+    @antilinks_slash.command(name="block", description="Bloquear un dominio con una acción.")
+    async def antilinks_block_slash(self, interaction: discord.Interaction, dominio: str, accion: str = "delete"):
+        await self._antilinks_block_impl(interaction, dominio, accion)
+
+    @antilinks_slash.command(name="remove", description="Quitar un dominio de permitidos o bloqueados.")
+    async def antilinks_remove_slash(self, interaction: discord.Interaction, dominio: str):
+        await self._antilinks_remove_impl(interaction, dominio)
+
+    @commands.group(name="antilinks", invoke_without_command=True)
+    @commands.has_permissions(manage_guild=True)
+    async def antilinks_group(self, ctx):
+        if ctx.invoked_subcommand is None:
+            await self._antilinks_status_impl(ctx)
+
+    @antilinks_group.command(name="status")
+    @commands.has_permissions(manage_guild=True)
+    async def antilinks_status(self, ctx):
+        await self._antilinks_status_impl(ctx)
+
+    @antilinks_group.command(name="enable")
+    @commands.has_permissions(manage_guild=True)
+    async def antilinks_enable(self, ctx, activo: bool):
+        await self._antilinks_enable_impl(ctx, activo)
+
+    @antilinks_group.command(name="mode")
+    @commands.has_permissions(manage_guild=True)
+    async def antilinks_mode(self, ctx, whitelist_only: bool):
+        await self._antilinks_mode_impl(ctx, whitelist_only)
+
+    @antilinks_group.command(name="allow")
+    @commands.has_permissions(manage_guild=True)
+    async def antilinks_allow(self, ctx, dominio: str):
+        await self._antilinks_allow_impl(ctx, dominio)
+
+    @antilinks_group.command(name="block")
+    @commands.has_permissions(manage_guild=True)
+    async def antilinks_block(self, ctx, dominio: str, accion: str = "delete"):
+        await self._antilinks_block_impl(ctx, dominio, accion)
+
+    @antilinks_group.command(name="remove")
+    @commands.has_permissions(manage_guild=True)
+    async def antilinks_remove(self, ctx, dominio: str):
+        await self._antilinks_remove_impl(ctx, dominio)
 
     @commands.command(name="automod")
     @commands.has_permissions(administrator=True)

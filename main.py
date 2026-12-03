@@ -162,6 +162,11 @@ def _localize_payload(client, guild_id, content, kwargs):
         return content, kwargs
 
 
+def _without_empty_view(kwargs):
+    """Al enviar, discord.py no admite ``view=None`` (al editar sí: quita los botones)."""
+    return {k: v for k, v in kwargs.items() if k != "view" or v is not None}
+
+
 def _install_interaction_localization():
     """Cover initial responses, followups and embeds in legacy cogs."""
     if not hasattr(discord.WebhookMessage, "resource"):
@@ -173,7 +178,7 @@ def _install_interaction_localization():
             interaction = getattr(response, "_parent", None)
             client = getattr(interaction, "client", None)
             guild_id = getattr(interaction, "guild_id", None)
-            content, kwargs = _localize_payload(client, guild_id, content, kwargs)
+            content, kwargs = _localize_payload(client, guild_id, content, _without_empty_view(kwargs))
             try:
                 if not response.is_done():
                     return await original_response(response, content, *args, **kwargs)
@@ -229,6 +234,7 @@ def _install_interaction_localization():
     original_webhook = discord.Webhook.send
     if not getattr(original_webhook, "_dabot_localized", False):
         async def localized_webhook_send(webhook, content=discord.utils.MISSING, *args, **kwargs):
+            kwargs = _without_empty_view(kwargs)
             webhook_type = getattr(webhook, "type", None)
             if webhook_type == discord.WebhookType.application:
                 state = getattr(webhook, "_state", None)
@@ -489,9 +495,12 @@ async def persist_runtime():
             latency_ms, total_guilds, total_users, getattr(bot, "command_uses", 0),
             getattr(bot, "started_at", now), now, "3.1.0", user_id, username
         )
-        try:
+        def _write_alive():
             with open('/tmp/bot_alive', 'w') as f:
                 f.write(str(int(time.time())))
+
+        try:
+            await asyncio.to_thread(_write_alive)
         except Exception:
             pass
     except Exception as e:
@@ -883,6 +892,27 @@ async def on_command_error(ctx, error):
         return
 
     name = getattr(ctx.command, "qualified_name", None) or getattr(ctx.command, "name", "desconocido")
+
+    if isinstance(orig, (commands.CheckFailure, app_commands.CheckFailure)):
+        if getattr(ctx, "_economy_disabled_replied", False):
+            return
+        what, why, how = _diagnose_command_error(orig, name)
+        user_embed = _build_user_error_embed(name, what, why, how)
+        try:
+            await ctx.reply(embed=user_embed, delete_after=20, mention_author=False)
+        except Exception:
+            pass
+        return
+
+    if isinstance(orig, (commands.CommandOnCooldown, app_commands.CommandOnCooldown)):
+        what, why, how = _diagnose_command_error(orig, name)
+        user_embed = _build_user_error_embed(name, what, why, how)
+        try:
+            await ctx.reply(embed=user_embed, delete_after=15, mention_author=False)
+        except Exception:
+            pass
+        return
+
     logger.error(f"Command error in {name}: {orig}", exc_info=orig)
 
     what, why, how = _diagnose_command_error(orig, name)
@@ -1050,7 +1080,17 @@ async def on_guild_join(guild):
                 inline=False
             )
             embed.set_footer(text="Davito · dabot.davito.es · Política de privacidad en /privacy")
-            await channel.send(embed=embed)
+            for attempt in (1, 2):
+                try:
+                    await channel.send(embed=embed)
+                    break
+                except (aiohttp.ServerDisconnectedError, aiohttp.ClientError, OSError) as net_err:
+                    if attempt == 1:
+                        await asyncio.sleep(1.0)
+                        continue
+                    logger.warning(f"Transient error sending welcome message to guild {guild.id}: {net_err}")
+        except (discord.Forbidden, discord.HTTPException) as e:
+            logger.warning(f"Could not send welcome message to guild {guild.id}: {e}")
         except Exception as e:
             logger.error(f"Error sending welcome message to guild {guild.id}: {e}")
 
@@ -1090,14 +1130,8 @@ async def on_guild_join(guild):
             logger.debug(f"Could not send admin request DM to owner of {guild.id}: {e}")
 
 async def load_extensions():
-    # cogs/roles.py is a helper library (autorole views used by server_templates),
-    # not a cog: its commands would push us over Discord's 100 global slash commands.
-    skip = {"roles"}
-    for filename in os.listdir('./cogs'):
+    for filename in sorted(os.listdir('./cogs')):
         if not filename.endswith('.py'):
-            continue
-        if filename[:-3] in skip:
-            logger.info(f'Skipped extension: {filename}')
             continue
         try:
             await bot.load_extension(f'cogs.{filename[:-3]}')

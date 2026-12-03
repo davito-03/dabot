@@ -14,6 +14,8 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.economy_db import EconomyDB
+from utils.economy.cog_guards import EconomyCogMixin
+from utils.slash_roots import attach_subcommand, detach_subcommand
 
 logger = logging.getLogger("Dabot.Galeria")
 
@@ -433,12 +435,20 @@ class GalleryPaginationView(discord.ui.View):
             await interaction.response.edit_message(embed=self.build_embed(), view=self)
 
 
-class Galeria(commands.Cog):
+class Galeria(EconomyCogMixin, commands.Cog):
     """Cog para mostrar la galería y vitrina de colecciones de objetos."""
+
+    economy_module_label = "galería"
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self.eco = EconomyDB(bot.db)
+
+    async def cog_load(self):
+        attach_subcommand(self.bot, self, self.galeria_slash, root_name="misiones")
+
+    async def cog_unload(self):
+        detach_subcommand(self.bot, "misiones", "galeria")
 
     async def claim_completed_collections(
         self, guild_id: str | int, user_id: str | int
@@ -570,22 +580,29 @@ class Galeria(commands.Cog):
         pages.append(current_page)
         return pages
 
-    @commands.hybrid_command(
-        name="galeria",
-        description="Vitrina de coleccionista y trofeos de Nexo",
-    )
-    @app_commands.describe(usuario="Ver la vitrina de otro miembro")
-    async def galeria(self, ctx: commands.Context, usuario: Optional[discord.Member] = None):
-        """Muestra la vitrina de coleccionista y trofeos."""
-        if not ctx.guild:
-            await ctx.send("Este comando solo se puede usar en un servidor.", ephemeral=True)
+    async def _send_galeria(self, target_ctx_or_int, usuario: Optional[discord.Member] = None):
+        is_interaction = isinstance(target_ctx_or_int, discord.Interaction)
+        guild = target_ctx_or_int.guild
+        author = target_ctx_or_int.user if is_interaction else target_ctx_or_int.author
+
+        async def _reply(content=None, *, embed=None, view=None, ephemeral=False):
+            if is_interaction:
+                if target_ctx_or_int.response.is_done():
+                    await target_ctx_or_int.followup.send(content=content, embed=embed, view=view, ephemeral=ephemeral)
+                else:
+                    await target_ctx_or_int.response.send_message(content=content, embed=embed, view=view, ephemeral=ephemeral)
+            else:
+                await target_ctx_or_int.send(content=content, embed=embed, view=view)
+
+        if not guild:
+            await _reply("Este comando solo se puede usar en un servidor.", ephemeral=True)
             return
 
-        target = usuario or ctx.author
-        gid, uid = str(ctx.guild.id), str(target.id)
+        target = usuario or author
+        gid, uid = str(guild.id), str(target.id)
 
         notice = ""
-        if target.id == ctx.author.id:
+        if target.id == author.id:
             newly_claimed, reward_total = await self.claim_completed_collections(gid, uid)
             if reward_total > 0:
                 col_names = ", ".join(newly_claimed)
@@ -597,8 +614,21 @@ class Galeria(commands.Cog):
 
         pages = await self.build_gallery_pages(gid, uid, notice)
         avatar_url = target.display_avatar.url if target.display_avatar else None
-        view = GalleryPaginationView(ctx.author.id, pages, target.display_name, avatar_url)
-        await ctx.send(embed=view.build_embed(), view=view)
+        view = GalleryPaginationView(author.id, pages, target.display_name, avatar_url)
+        await _reply(embed=view.build_embed(), view=view)
+
+    @commands.command(name="galeria")
+    async def galeria(self, ctx: commands.Context, usuario: Optional[discord.Member] = None):
+        """Muestra la vitrina de coleccionista y trofeos."""
+        await self._send_galeria(ctx, usuario)
+
+    @app_commands.command(
+        name="galeria",
+        description="Vitrina de coleccionista y trofeos de Nexo",
+    )
+    @app_commands.describe(usuario="Ver la vitrina de otro miembro")
+    async def galeria_slash(self, interaction: discord.Interaction, usuario: Optional[discord.Member] = None):
+        await self._send_galeria(interaction, usuario)
 
 
 async def setup(bot: commands.Bot):

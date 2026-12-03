@@ -211,28 +211,24 @@ async def get_guild_music_player(guild_id: int, user = Depends(core.get_current_
     gid = int(guild_id)
     # Solo miembros del servidor pueden ver o controlar su reproductor.
     await core.require_guild_member(user, gid)
-    cur = db.cursor()
-
-    is_premium = False
-    if user["user_id"] == core.SUPER_OWNER_ID:
-        is_premium = True
-    else:
-        rec = premium_lib.guild_record_sync(db, gid)
-        if rec and rec.get("active"):
-            is_premium = True
-
     today_str = datetime.date.today().isoformat()
-    try:
-        cur.execute(
-            "SELECT count FROM music_autoplay_usage WHERE guild_id = ? AND usage_date = ?",
-            (gid, today_str)
-        )
-        row_usage = cur.fetchone()
-    except sqlite3.OperationalError:
-        row_usage = None
-    autoplay_today = row_usage[0] if row_usage else 0
+    def _read_player_data():
+        is_premium = user["user_id"] == core.SUPER_OWNER_ID
+        if not is_premium:
+            rec = premium_lib.guild_record_sync(db, gid)
+            is_premium = bool(rec and rec.get("active"))
+        try:
+            row_usage = db.execute(
+                "SELECT count FROM music_autoplay_usage WHERE guild_id = ? AND usage_date = ?",
+                (gid, today_str),
+            ).fetchone()
+        except sqlite3.OperationalError:
+            row_usage = None
+        choice = _select_player_state(db, gid, user["user_id"])
+        return is_premium, row_usage, choice
 
-    choice = _select_player_state(db, gid, user["user_id"])
+    is_premium, row_usage, choice = await run_in_threadpool(_read_player_data)
+    autoplay_today = row_usage[0] if row_usage else 0
     row = choice["row"]
     legacy = choice["legacy"] or {}
     common = {
@@ -327,7 +323,7 @@ async def get_guild_music_lyrics(guild_id: int, user = Depends(core.get_current_
     gid = int(guild_id)
     # Solo miembros del servidor pueden ver o controlar su reproductor.
     await core.require_guild_member(user, gid)
-    current_raw, _ = _current_track_json(db, gid, user["user_id"])
+    current_raw, _ = await run_in_threadpool(_current_track_json, db, gid, user["user_id"])
     if not current_raw:
         return {"status": "not_playing", "message": "No hay ninguna canción reproduciéndose."}
 
@@ -378,7 +374,7 @@ async def post_guild_music_command(guild_id: int, cmd: MusicCommandModel, user =
     if user["user_id"] == core.SUPER_OWNER_ID:
         is_premium = True
     else:
-        rec = premium_lib.guild_record_sync(db, gid)
+        rec = await run_in_threadpool(premium_lib.guild_record_sync, db, gid)
         if rec and rec.get("active"):
             is_premium = True
 
@@ -396,19 +392,19 @@ async def post_guild_music_command(guild_id: int, cmd: MusicCommandModel, user =
     payload.pop("target_bot_id", None)
 
     # La orden va al bot que este usuario está viendo (el de su canal de voz).
-    choice = _select_player_state(db, gid, user["user_id"])
+    choice = await run_in_threadpool(_select_player_state, db, gid, user["user_id"])
     if choice["row"]:
         if choice["in_channel"] or cmd.command not in _JOIN_COMMANDS:
             payload["target_bot_id"] = str(choice["row"]["bot_id"])
     elif choice["active_bots"] > 1 and cmd.command not in _JOIN_COMMANDS:
         raise HTTPException(status_code=409, detail=_MANY_BOTS_HINT.format(n=choice["active_bots"]))
 
-    cur = db.cursor()
-    cur.execute(
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, 
         "INSERT INTO music_commands (guild_id, command, payload, created_at, status) VALUES (?, ?, ?, ?, 'pending')",
         (gid, cmd.command, json.dumps(payload), time.time())
     )
-    db.commit()
+    await run_in_threadpool(db.commit)
     cmd_id = cur.lastrowid
 
     # Buscar y añadir una canción tarda unos segundos; pausar o saltar, décimas. Se espera
@@ -418,8 +414,8 @@ async def post_guild_music_command(guild_id: int, cmd: MusicCommandModel, user =
     status, result = "pending", {}
     while time.monotonic() < deadline:
         await asyncio.sleep(0.15)
-        cur.execute("SELECT status, result FROM music_commands WHERE id = ?", (cmd_id,))
-        row = cur.fetchone()
+        await run_in_threadpool(cur.execute, "SELECT status, result FROM music_commands WHERE id = ?", (cmd_id,))
+        row = await run_in_threadpool(cur.fetchone)
         if row and row[0] in ("done", "error"):
             status = row[0]
             try:
@@ -451,35 +447,35 @@ async def post_guild_music_ai_session(
     if user["user_id"] == core.SUPER_OWNER_ID:
         is_premium = True
     else:
-        rec = premium_lib.guild_record_sync(db, gid)
+        rec = await run_in_threadpool(premium_lib.guild_record_sync, db, gid)
         if rec and rec.get("active"):
             is_premium = True
 
     if not is_premium:
         raise HTTPException(status_code=403, detail="El DJ IA Inteligente es una función exclusiva de Dabot Premium ⭐.")
 
-    cur = db.cursor()
+    cur = await run_in_threadpool(db.cursor)
     payload = {
         "prompt": req.prompt.strip(),
         "user_id": user["user_id"],
         "user_name": user.get("username", "Dashboard")
     }
-    choice = _select_player_state(db, gid, user["user_id"])
+    choice = await run_in_threadpool(_select_player_state, db, gid, user["user_id"])
     if choice["row"] and choice["in_channel"]:
         payload["target_bot_id"] = str(choice["row"]["bot_id"])
-    cur.execute(
+    await run_in_threadpool(cur.execute, 
         "INSERT INTO music_commands (guild_id, command, payload, created_at, status) VALUES (?, 'ai_session', ?, ?, 'pending')",
         (gid, json.dumps(payload), time.time())
     )
-    db.commit()
+    await run_in_threadpool(db.commit)
     cmd_id = cur.lastrowid
 
     # Wait up to 15 seconds for AI generation and initial track queuing
     result_data = None
     for _ in range(30):
         await asyncio.sleep(0.5)
-        cur.execute("SELECT status, result FROM music_commands WHERE id = ?", (cmd_id,))
-        row = cur.fetchone()
+        await run_in_threadpool(cur.execute, "SELECT status, result FROM music_commands WHERE id = ?", (cmd_id,))
+        row = await run_in_threadpool(cur.fetchone)
         if row and row[0] in ("done", "error"):
             try:
                 result_data = json.loads(row[1]) if row[1] else {}
@@ -527,10 +523,10 @@ async def post_internal_ai_playlist(req: InternalAiPlaylistRequest, request: Req
 async def get_guild_music_playlists(guild_id: int, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     gid = int(guild_id)
     await core.require_guild_member(user, gid)
-    cur = db.cursor()
-    cur.execute("SELECT id, name, track_count, created_at FROM cloud_playlists WHERE guild_id = ? ORDER BY id DESC", (gid,))
-    rows = cur.fetchall()
-    is_premium = core._is_premium_guild(db, gid, user["user_id"])
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "SELECT id, name, track_count, created_at FROM cloud_playlists WHERE guild_id = ? ORDER BY id DESC", (gid,))
+    rows = await run_in_threadpool(cur.fetchall)
+    is_premium = await run_in_threadpool(core._is_premium_guild, db, gid, user["user_id"])
     return {
         "playlists": [dict(r) for r in rows],
         "is_premium": is_premium,
@@ -543,10 +539,10 @@ async def get_guild_music_playlists(guild_id: int, user = Depends(core.get_curre
 async def save_guild_music_playlist(guild_id: int, req: PlaylistCreateRequest, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     gid = int(guild_id)
     await core.require_guild_member(user, gid)
-    is_premium = core._is_premium_guild(db, gid, user["user_id"])
-    cur = db.cursor()
-    cur.execute("SELECT COUNT(*) FROM cloud_playlists WHERE guild_id = ?", (gid,))
-    count = cur.fetchone()[0]
+    is_premium = await run_in_threadpool(core._is_premium_guild, db, gid, user["user_id"])
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "SELECT COUNT(*) FROM cloud_playlists WHERE guild_id = ?", (gid,))
+    count = (await run_in_threadpool(cur.fetchone))[0]
     limit = 50 if is_premium else 1
     if count >= limit:
         raise HTTPException(
@@ -555,7 +551,7 @@ async def save_guild_music_playlist(guild_id: int, req: PlaylistCreateRequest, u
         )
     tracks_to_save = list(req.tracks)
     if not tracks_to_save:
-        current_raw, queue_raw = _current_track_json(db, gid, user["user_id"])
+        current_raw, queue_raw = await run_in_threadpool(_current_track_json, db, gid, user["user_id"])
         try:
             curr = json.loads(current_raw) if current_raw else None
             q = json.loads(queue_raw) if queue_raw else []
@@ -568,11 +564,11 @@ async def save_guild_music_playlist(guild_id: int, req: PlaylistCreateRequest, u
     if not tracks_to_save:
         raise HTTPException(status_code=400, detail="No hay canciones activas o en cola para guardar en la playlist.")
     
-    cur.execute(
+    await run_in_threadpool(cur.execute, 
         "INSERT INTO cloud_playlists (guild_id, user_id, name, tracks_json, track_count, created_at) VALUES (?, ?, ?, ?, ?, ?)",
         (gid, user["user_id"], req.name.strip(), json.dumps(tracks_to_save), len(tracks_to_save), datetime.datetime.now().isoformat())
     )
-    db.commit()
+    await run_in_threadpool(db.commit)
     return {"ok": True, "message": f"Playlist '{req.name.strip()}' guardada con {len(tracks_to_save)} canciones."}
 
 
@@ -580,9 +576,9 @@ async def save_guild_music_playlist(guild_id: int, req: PlaylistCreateRequest, u
 async def load_guild_music_playlist(guild_id: int, playlist_id: int, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     gid = int(guild_id)
     await core.require_guild_member(user, gid)
-    cur = db.cursor()
-    cur.execute("SELECT tracks_json, name FROM cloud_playlists WHERE id = ? AND guild_id = ?", (playlist_id, gid))
-    row = cur.fetchone()
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "SELECT tracks_json, name FROM cloud_playlists WHERE id = ? AND guild_id = ?", (playlist_id, gid))
+    row = await run_in_threadpool(cur.fetchone)
     if not row:
         raise HTTPException(status_code=404, detail="Playlist no encontrada.")
     try:
@@ -610,21 +606,21 @@ async def load_guild_music_playlist(guild_id: int, playlist_id: int, user = Depe
     if not slim:
         raise HTTPException(status_code=400, detail="La playlist no tiene canciones reproducibles.")
     load_payload = {"tracks": slim, "user_id": user["user_id"], "user_name": user.get("username", "Web")}
-    choice = _select_player_state(db, gid, user["user_id"])
+    choice = await run_in_threadpool(_select_player_state, db, gid, user["user_id"])
     if choice["row"] and choice["in_channel"]:
         load_payload["target_bot_id"] = str(choice["row"]["bot_id"])
-    cur.execute(
+    await run_in_threadpool(cur.execute, 
         "INSERT INTO music_commands (guild_id, command, payload, created_at, status) VALUES (?, 'load_tracks', ?, ?, 'pending')",
         (gid, json.dumps(load_payload), time.time())
     )
-    db.commit()
+    await run_in_threadpool(db.commit)
     cmd_id = cur.lastrowid
     result = None
     deadline = time.monotonic() + 4.0
     while time.monotonic() < deadline:
         await asyncio.sleep(0.2)
-        cur.execute("SELECT status, result FROM music_commands WHERE id = ?", (cmd_id,))
-        done = cur.fetchone()
+        await run_in_threadpool(cur.execute, "SELECT status, result FROM music_commands WHERE id = ?", (cmd_id,))
+        done = await run_in_threadpool(cur.fetchone)
         if done and done[0] in ("done", "error"):
             try:
                 result = json.loads(done[1]) if done[1] else {}
@@ -648,7 +644,7 @@ async def load_guild_music_playlist(guild_id: int, playlist_id: int, user = Depe
 async def delete_guild_music_playlist(guild_id: int, playlist_id: int, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     gid = int(guild_id)
     await core.require_guild_member(user, gid)
-    cur = db.cursor()
-    cur.execute("DELETE FROM cloud_playlists WHERE id = ? AND guild_id = ?", (playlist_id, gid))
-    db.commit()
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "DELETE FROM cloud_playlists WHERE id = ? AND guild_id = ?", (playlist_id, gid))
+    await run_in_threadpool(db.commit)
     return {"ok": True, "message": "Playlist eliminada correctamente."}

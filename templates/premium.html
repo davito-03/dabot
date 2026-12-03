@@ -6,15 +6,18 @@
     <script src="/static/js/actions.js?v=1"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n-title="title.premium">Premium — Dabot</title>
-    <link rel="icon" href="https://davito.es/media/dabot.png">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=20261024">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png?v=20261024">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=20261024">
+    <meta name="theme-color" content="#100b09">
+    <link rel="preload" href="/static/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/static/css/style.css?v=7.6">
+    <link rel="stylesheet" href="/static/css/dabot.css?v=1">
 </head>
 <body>
-    <div class="ambient"></div>
     <div class="shell">
         <header class="topnav">
-            <a class="brand" href="/"><img src="/static/img/dabot-128.webp" alt=""> Dabot</a>
+            <a class="brand" href="/"><img src="/static/img/dabot-128.webp" width="36" height="36" alt=""><span>Dabot<i>.</i></span></a>
             <nav class="topnav-links">
                 <a class="btn btn-ghost btn-sm" href="/" data-i18n="nav.home">Inicio</a>
                 <a class="btn btn-ghost btn-sm" href="/help" data-i18n="nav.help">Comandos</a>
@@ -22,7 +25,7 @@
                 <div class="lang-switch" role="group" aria-label="Language"><select data-lang-select><option value="es">ES</option><option value="en">EN</option><option value="fr">FR</option><option value="de">DE</option><option value="pt">PT</option><option value="it">IT</option><option value="ja">JA</option><option value="ko">KO</option><option value="zh">ZH</option></select></div>
             </nav>
         </header>
-        <main class="help-wrap glass panel" style="margin: 24px auto 64px;">
+        <main class="help-wrap glass panel">
             <h1 data-i18n="pm.title">Dabot Premium 🦞</h1>
             <p class="sub" data-i18n="pm.lead">El núcleo del bot es gratis. Premium desbloquea IA pesada, backups completos y personalización. El pago se confirma automáticamente.</p>
 
@@ -36,14 +39,14 @@
 
             <h2 data-i18n="pm.paid.h">Con Premium</h2>
             <ul>
-                <li data-i18n="pm.paid.1">Mencionar a Dabot para chatear con IA, /tldr, /aimod, dibujar, personalidad</li>
+                <li data-i18n="pm.paid.1">Mencionar a Dabot para chatear con IA, /tldr, /security aimod, dibujar, personalidad</li>
                 <li data-i18n="pm.paid.2">Backups completos (mensajes, imágenes, roles)</li>
                 <li data-i18n="pm.paid.3">Comandos personalizados, cartas de rango/bienvenida, nombre del bot</li>
                 <li data-i18n="pm.paid.4">Más notas privadas</li>
             </ul>
 
             <h2 data-i18n="pm.plans.h">Planes</h2>
-            <div class="stats" style="padding:0;margin:16px 0;max-width:none;grid-template-columns:repeat(3,1fr)">
+            <div class="stats" style="padding:0;margin:16px 0;max-width:none;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
                 <div class="stat glass"><b data-i18n="pm.plan.month">Mensual · 5 €</b><span><span data-i18n="pm.plan.month.d">30 días</span><br><a class="btn btn-primary btn-sm" href="https://buy.stripe.com/fZuaEZapy2Cb9Y4c6w48001" target="_blank" rel="noopener" data-i18n="pm.choose">Elegir</a></span></div>
                 <div class="stat glass"><b data-i18n="pm.plan.year">Anual · 50 €</b><span><span data-i18n="pm.plan.year.d">365 días</span><br><a class="btn btn-primary btn-sm" href="https://buy.stripe.com/fZu7sNfJSccL8U09Yo48002" target="_blank" rel="noopener" data-i18n="pm.choose">Elegir</a></span></div>
                 <div class="stat glass"><b data-i18n="pm.plan.life">Vitalicio · 200 €</b><span><span data-i18n="pm.plan.life.d">no caduca</span><br><a class="btn btn-primary btn-sm" href="https://buy.stripe.com/bJecN7eFO3Gf5HO2vW48003" target="_blank" rel="noopener" data-i18n="pm.choose">Elegir</a></span></div>

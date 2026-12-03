@@ -131,7 +131,6 @@ class TestExpandedFeaturesSuite(unittest.TestCase):
     @patch("dashboard_server.require_guild_member", new_callable=AsyncMock)
     def test_02b_music_player_shows_only_the_bot_in_my_voice_channel(self, mock_guild_member):
         """Con dos bots sonando en el servidor, la web enseña (y manda las órdenes) al del canal del usuario."""
-        import json
         import time
         from utils.music_reco import BOT_STATE_UPSERT
 

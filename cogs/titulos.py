@@ -117,7 +117,7 @@ class Titulos(commands.Cog):
         else:
             desc_lines.append(
                 "No has desbloqueado ningún título todavía. "
-                "¡Completa logros con `/logros` para conseguirlos!"
+                "¡Completa logros con `/misiones vitrina` para conseguirlos!"
             )
 
         embed.description = "\n".join(desc_lines)
@@ -140,7 +140,7 @@ class Titulos(commands.Cog):
                 title="❌ Título no disponible",
                 description=(
                     f"No tienes el título **{titulo}** desbloqueado.\n"
-                    "Usa `/logros` para consultar qué necesitas para conseguirlo."
+                    "Usa `/misiones vitrina` para consultar qué necesitas para conseguirlo."
                 ),
                 color=COLOR_DANGER,
             )

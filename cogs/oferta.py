@@ -17,6 +17,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.economy_db import EconomyDB
+from utils.economy.cog_guards import EconomyCogMixin
 from cogs.tienda import BASE_ITEMS, ADDITIONAL_SELL_ITEMS, is_unsellable_item
 
 logger = logging.getLogger("Dabot.Oferta")
@@ -72,8 +73,10 @@ class TradeOfferView(discord.ui.View):
                 child.disabled = True
 
 
-class Oferta(commands.Cog):
+class Oferta(EconomyCogMixin, commands.Cog):
     """P2P Direct Trade Sessions and Exchange Offers."""
+
+    economy_module_label = "ofertas"
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot

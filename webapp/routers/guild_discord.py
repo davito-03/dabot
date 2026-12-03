@@ -275,9 +275,9 @@ async def delete_reaction_role(guild_id: int, reaction_role_id: int, user=Depend
 @router.get("/api/guilds/{guild_id}/autoresponses")
 async def api_guild_autoresponses(guild_id: int, user=Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["manage_config"])
-    cur = db.cursor()
-    cur.execute("SELECT id, trigger, response, created_by FROM auto_responses WHERE guild_id = ? ORDER BY id DESC", (guild_id,))
-    rows = [dict(r) for r in cur.fetchall()]
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "SELECT id, trigger, response, created_by FROM auto_responses WHERE guild_id = ? ORDER BY id DESC", (guild_id,))
+    rows = [dict(r) for r in await run_in_threadpool(cur.fetchall)]
     return rows
 
 
@@ -292,10 +292,10 @@ async def api_guild_autoresponse_add(guild_id: int, payload: dict = Body(...),
     if len(trigger) > 100 or len(response) > 2000:
         raise HTTPException(status_code=400, detail="Longitud de texto excedida.")
 
-    cur = db.cursor()
-    cur.execute("INSERT INTO auto_responses (guild_id, trigger, response, created_by) VALUES (?, ?, ?, ?)",
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "INSERT INTO auto_responses (guild_id, trigger, response, created_by) VALUES (?, ?, ?, ?)",
                 (guild_id, trigger, response, int(user["user_id"])))
-    db.commit()
+    await run_in_threadpool(db.commit)
     return {"ok": True, "id": cur.lastrowid}
 
 
@@ -303,18 +303,18 @@ async def api_guild_autoresponse_add(guild_id: int, payload: dict = Body(...),
 async def api_guild_autoresponse_delete(guild_id: int, resp_id: int,
                                        user=Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["manage_config"])
-    cur = db.cursor()
-    cur.execute("DELETE FROM auto_responses WHERE id = ? AND guild_id = ?", (resp_id, guild_id))
-    db.commit()
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "DELETE FROM auto_responses WHERE id = ? AND guild_id = ?", (resp_id, guild_id))
+    await run_in_threadpool(db.commit)
     return {"ok": True}
 
 
 @router.get("/api/guilds/{guild_id}/customcommands")
 async def api_guild_customcommands(guild_id: int, user=Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["manage_config"])
-    cur = db.cursor()
-    cur.execute("SELECT trigger, response, usage_count, created_by FROM custom_commands WHERE guild_id = ? ORDER BY trigger ASC", (guild_id,))
-    return [dict(r) for r in cur.fetchall()]
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "SELECT trigger, response, usage_count, created_by FROM custom_commands WHERE guild_id = ? ORDER BY trigger ASC", (guild_id,))
+    return [dict(r) for r in await run_in_threadpool(cur.fetchall)]
 
 
 @router.post("/api/guilds/{guild_id}/customcommands")
@@ -328,14 +328,14 @@ async def api_guild_customcommand_add(guild_id: int, payload: dict = Body(...),
     if len(trigger) > 32 or len(response) > 2000:
         raise HTTPException(status_code=400, detail="Longitud de texto excedida.")
 
-    cur = db.cursor()
-    cur.execute("""
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, """
         INSERT INTO custom_commands (guild_id, trigger, response, created_by, usage_count)
         VALUES (?, ?, ?, ?, 0)
         ON CONFLICT(guild_id, trigger) DO UPDATE SET
             response = excluded.response
     """, (guild_id, trigger, response, int(user["user_id"])))
-    db.commit()
+    await run_in_threadpool(db.commit)
     return {"ok": True}
 
 
@@ -343,9 +343,9 @@ async def api_guild_customcommand_add(guild_id: int, payload: dict = Body(...),
 async def api_guild_customcommand_delete(guild_id: int, trigger: str,
                                         user=Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, extra=["manage_config"])
-    cur = db.cursor()
-    cur.execute("DELETE FROM custom_commands WHERE guild_id = ? AND trigger = ?", (guild_id, trigger.strip().lower()))
-    db.commit()
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "DELETE FROM custom_commands WHERE guild_id = ? AND trigger = ?", (guild_id, trigger.strip().lower()))
+    await run_in_threadpool(db.commit)
     return {"ok": True}
 
 
@@ -406,9 +406,9 @@ async def post_ticket_panel(guild_id: int, payload: PanelPayload, user = Depends
     if not perm_data["is_admin"] and "manage_config" not in perm_data["permissions"]:
         raise HTTPException(status_code=403, detail="Forbidden")
     await require_channel_in_guild(payload.channel_id, guild_id)
-    cur = db.cursor()
-    cur.execute("SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
-    row = cur.fetchone()
+    cur = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cur.execute, "SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
+    row = await run_in_threadpool(cur.fetchone)
     tickets_cfg = {}
     try:
         data = json.loads(row[0] if row else "{}")
@@ -447,9 +447,9 @@ async def post_verification_panel(guild_id: int, payload: PanelPayload, user = D
     if not perm_data["is_admin"]:
         raise HTTPException(status_code=403, detail="Forbidden")
     await require_channel_in_guild(payload.channel_id, guild_id)
-    cursor = db.cursor()
-    cursor.execute("SELECT verification_type FROM verification_config WHERE guild_id = ?", (guild_id,))
-    row = cursor.fetchone()
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, "SELECT verification_type FROM verification_config WHERE guild_id = ?", (guild_id,))
+    row = await run_in_threadpool(cursor.fetchone)
     vtype = (row[0] if row else "web") or "web"
     url = f"{DASHBOARD_URL}/verify/{guild_id}"
     comps = [{
@@ -494,9 +494,9 @@ async def post_verification_panel(guild_id: int, payload: PanelPayload, user = D
 async def get_guild_discord(guild_id: int, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, ["manage_config"])
     g = await core.discord_bot("GET", f"/guilds/{guild_id}?with_counts=true")
-    cursor = db.cursor()
-    cursor.execute("SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
-    row = cursor.fetchone()
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, "SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
+    row = await run_in_threadpool(cursor.fetchone)
     rules = ""
     if row:
         try:
@@ -534,9 +534,9 @@ async def patch_guild_discord(guild_id: int, payload: GuildDiscordPayload, user 
     if body:
         await core.discord_bot("PATCH", f"/guilds/{guild_id}", body)
     if payload.rules is not None:
-        cursor = db.cursor()
-        cursor.execute("SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
-        row = cursor.fetchone()
+        cursor = await run_in_threadpool(db.cursor)
+        await run_in_threadpool(cursor.execute, "SELECT config_json FROM guild_configs WHERE guild_id = ?", (guild_id,))
+        row = await run_in_threadpool(cursor.fetchone)
         cfg = {}
         if row:
             try:
@@ -544,11 +544,11 @@ async def patch_guild_discord(guild_id: int, payload: GuildDiscordPayload, user 
             except Exception:
                 cfg = {}
         cfg.setdefault("community", {})["rules"] = payload.rules
-        cursor.execute(
+        await run_in_threadpool(cursor.execute, 
             "INSERT INTO guild_configs (guild_id, config_json) VALUES (?, ?) ON CONFLICT(guild_id) DO UPDATE SET config_json = excluded.config_json",
             (guild_id, json.dumps(cfg)),
         )
-        db.commit()
+        await run_in_threadpool(db.commit)
     return {"status": "success"}
 
 
@@ -593,12 +593,12 @@ async def patch_member(guild_id: int, member_id: str, payload: MemberPatchPayloa
             body["communication_disabled_until"] = until.isoformat() + "Z"
     await core.discord_bot("PATCH", f"/guilds/{guild_id}/members/{member_id}", body)
     if payload.timeout_minutes and payload.timeout_minutes > 0:
-        cursor = db.cursor()
-        cursor.execute(
+        cursor = await run_in_threadpool(db.cursor)
+        await run_in_threadpool(cursor.execute, 
             "INSERT INTO infractions (user_id, guild_id, moderator_id, type, reason, timestamp, status) VALUES (?, ?, ?, 'timeout', ?, ?, 'active')",
             (int(member_id), guild_id, user["user_id"], payload.reason or "Timeout desde el panel", datetime.datetime.now().isoformat()),
         )
-        db.commit()
+        await run_in_threadpool(db.commit)
     return {"status": "success"}
 
 
@@ -606,12 +606,12 @@ async def patch_member(guild_id: int, member_id: str, payload: MemberPatchPayloa
 async def kick_member(guild_id: int, member_id: str, payload: KickBanPayload, user = Depends(core.get_current_user), db: sqlite3.Connection = Depends(core.get_db)):
     await core.require_guild_staff(user, guild_id, db, ["kick"])
     await core.discord_bot("DELETE", f"/guilds/{guild_id}/members/{member_id}")
-    cursor = db.cursor()
-    cursor.execute(
+    cursor = await run_in_threadpool(db.cursor)
+    await run_in_threadpool(cursor.execute, 
         "INSERT INTO infractions (user_id, guild_id, moderator_id, type, reason, timestamp, status) VALUES (?, ?, ?, 'kick', ?, ?, 'active')",
         (int(member_id), guild_id, user["user_id"], payload.reason, datetime.datetime.now().isoformat()),
     )
-    db.commit()
+    await run_in_threadpool(db.commit)
     return {"status": "success"}
 
 
@@ -848,5 +848,5 @@ async def api_send_embed_message(guild_id: int, payload: SendEmbedRequest, user 
         err_msg = res.get("message", "Error al enviar el embed a Discord.") if isinstance(res, dict) else "Error en Discord API"
         raise HTTPException(status_code=400, detail=f"Discord rechazó el mensaje: {err_msg}")
 
-    log_web_audit(db, guild_id, "send_embed", user["user_id"], f"Embed enviado a canal <#{ch_id}>", {"channel_id": ch_id, "title": payload.title})
+    await run_in_threadpool(log_web_audit, db, guild_id, "send_embed", user["user_id"], f"Embed enviado a canal <#{ch_id}>", {"channel_id": ch_id, "title": payload.title})
     return {"status": "success", "message_id": res.get("id"), "message": "Embed enviado correctamente a Discord."}

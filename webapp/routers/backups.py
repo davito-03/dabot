@@ -11,6 +11,7 @@ import os
 import sqlite3
 from fastapi import BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 from utils.helpers import DASHBOARD_URL
 from fastapi import APIRouter
 
@@ -125,12 +126,17 @@ async def get_guild_backup_info(guild_id: int, user = Depends(core.get_current_u
     perm_data = await core.get_user_permissions(user, guild_id, db)
     if not perm_data["is_admin"]:
         raise HTTPException(status_code=403, detail="No autorizado.")
-    cursor = db.cursor()
-    cursor.execute(
-        "SELECT id, created_at, status, kind, backup_data FROM server_backups WHERE guild_id = ? ORDER BY id DESC LIMIT 8",
-        (guild_id,),
-    )
-    rows = cursor.fetchall()
+
+    def _read_backup_info():
+        cursor = db.execute(
+            "SELECT id, created_at, status, kind, backup_data FROM server_backups WHERE guild_id = ? ORDER BY id DESC LIMIT 8",
+            (guild_id,),
+        )
+        rows = cursor.fetchall()
+        is_premium = core._is_premium_guild(db, guild_id, user["user_id"])
+        return rows, is_premium
+
+    rows, is_premium = await run_in_threadpool(_read_backup_info)
     items = []
     for r in rows:
         stats = {}
@@ -149,7 +155,7 @@ async def get_guild_backup_info(guild_id: int, user = Depends(core.get_current_u
         })
     latest = items[0] if items else None
     return {
-        "is_premium": core._is_premium_guild(db, guild_id, user["user_id"]),
+        "is_premium": is_premium,
         "has_backup": bool(items),
         "created_at": latest["created_at"] if latest else None,
         "status": latest["status"] if latest else None,
@@ -242,24 +248,37 @@ async def _run_full_backup(backup_id: int, guild_id: int, message_limit: int):
                     {"channel": ch["id"], "name": ch.get("name"), "messages": collected},
                 )
         payload = {"folder": folder, "stats": stats, "roles": structure["roles"], "channels": structure["channels"]}
-        conn = sqlite3.connect(core.DB_PATH)
-        conn.execute(
-            "UPDATE server_backups SET backup_data = ?, status = 'ready', kind = 'full' WHERE id = ?",
-            (json.dumps(payload), backup_id),
-        )
-        conn.commit()
-        conn.close()
+
+        def _mark_ready():
+            conn = sqlite3.connect(core.DB_PATH, timeout=10)
+            try:
+                conn.execute(
+                    "UPDATE server_backups SET backup_data = ?, status = 'ready', kind = 'full' WHERE id = ?",
+                    (json.dumps(payload), backup_id),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+        await asyncio.to_thread(_mark_ready)
         core.logger.info("full backup %s guild %s done %s", backup_id, guild_id, stats)
     except Exception as e:
         core.logger.error("full backup failed: %s", e)
+        err_msg = str(e)
+
+        def _mark_error(msg=err_msg):
+            conn = sqlite3.connect(core.DB_PATH, timeout=10)
+            try:
+                conn.execute(
+                    "UPDATE server_backups SET status = 'error', backup_data = ? WHERE id = ?",
+                    (json.dumps({"stats": stats, "error": msg}), backup_id),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
         try:
-            conn = sqlite3.connect(core.DB_PATH)
-            conn.execute(
-                "UPDATE server_backups SET status = 'error', backup_data = ? WHERE id = ?",
-                (json.dumps({"stats": stats, "error": str(e)}), backup_id),
-            )
-            conn.commit()
-            conn.close()
+            await asyncio.to_thread(_mark_error)
         except Exception:
             pass
 
@@ -269,17 +288,21 @@ async def create_guild_backup(guild_id: int, background_tasks: BackgroundTasks, 
     perm_data = await core.get_user_permissions(user, guild_id, db)
     if not perm_data["is_admin"]:
         raise HTTPException(status_code=403, detail="No autorizado.")
-    if not core._is_premium_guild(db, guild_id, user["user_id"]):
+    is_premium = await run_in_threadpool(core._is_premium_guild, db, guild_id, user["user_id"])
+    if not is_premium:
         raise HTTPException(status_code=403, detail="La copia de seguridad completa es Premium.")
     now = datetime.datetime.now().isoformat()
-    cursor = db.cursor()
-    cursor.execute(
-        "INSERT INTO server_backups (guild_id, backup_data, created_by, created_at, status, kind) VALUES (?, ?, ?, ?, 'running', 'full')",
-        (guild_id, json.dumps({"stats": {"note": "en curso"}}), int(user["user_id"]), now),
-    )
-    backup_id = cursor.lastrowid
-    db.commit()
-    limit = 400 if core._is_premium_guild(db, guild_id, user["user_id"]) else 50
+
+    def _create_backup_record():
+        cursor = db.execute(
+            "INSERT INTO server_backups (guild_id, backup_data, created_by, created_at, status, kind) VALUES (?, ?, ?, ?, 'running', 'full')",
+            (guild_id, json.dumps({"stats": {"note": "en curso"}}), int(user["user_id"]), now),
+        )
+        db.commit()
+        return cursor.lastrowid
+
+    backup_id = await run_in_threadpool(_create_backup_record)
+    limit = 400 if is_premium else 50
     background_tasks.add_task(_run_full_backup, backup_id, guild_id, limit)
     return {"status": "running", "id": backup_id, "created_at": now, "message": "Copia completa en segundo plano (canales, roles, mensajes y archivos)."}
 
@@ -294,11 +317,14 @@ async def download_guild_backup_zip(guild_id: int, backup_id: int, user = Depend
         raise HTTPException(status_code=404, detail="No hay archivos de esta copia.")
     zip_path = os.path.join(BACKUP_ROOT, str(guild_id), f"{backup_id}.zip")
     import zipfile
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-        for root, _, files in os.walk(folder):
-            for name in files:
-                full = os.path.join(root, name)
-                zf.write(full, os.path.relpath(full, folder))
+    def _write_zip():
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            for root, _, files in os.walk(folder):
+                for name in files:
+                    full = os.path.join(root, name)
+                    zf.write(full, os.path.relpath(full, folder))
+
+    await run_in_threadpool(_write_zip)
     return FileResponse(zip_path, filename=f"dabot-backup-{guild_id}-{backup_id}.zip")
 
 
@@ -669,14 +695,16 @@ async def restore_guild_backup(guild_id: int, background_tasks: BackgroundTasks,
     if not perm_data["is_admin"]:
         raise HTTPException(status_code=403, detail="No autorizado.")
         
-    cursor = db.cursor()
-    cursor.execute("SELECT 1 FROM premium_guilds WHERE guild_id = ?", (guild_id,))
-    is_premium = cursor.fetchone() is not None
+    def _read_latest_backup():
+        cursor = db.cursor()
+        cursor.execute("SELECT 1 FROM premium_guilds WHERE guild_id = ?", (guild_id,))
+        is_premium = cursor.fetchone() is not None
+        cursor.execute("SELECT backup_data, status FROM server_backups WHERE guild_id = ? ORDER BY id DESC LIMIT 1", (guild_id,))
+        return is_premium, cursor.fetchone()
+
+    is_premium, row = await run_in_threadpool(_read_latest_backup)
     if not is_premium and user["user_id"] != core.SUPER_OWNER_ID:
         raise HTTPException(status_code=403, detail="La copia de seguridad es una función Premium.")
-        
-    cursor.execute("SELECT backup_data, status FROM server_backups WHERE guild_id = ? ORDER BY id DESC LIMIT 1", (guild_id,))
-    row = cursor.fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="No hay copias de seguridad creadas para este servidor.")
     if (row[1] or "") == "running":
@@ -685,8 +713,12 @@ async def restore_guild_backup(guild_id: int, background_tasks: BackgroundTasks,
     if "roles" not in backup_data and os.path.isdir(backup_data.get("folder") or ""):
         struct_path = os.path.join(backup_data["folder"], "structure.json")
         if os.path.isfile(struct_path):
-            with open(struct_path, encoding="utf-8") as f:
-                backup_data = {**backup_data, **json.load(f)}
+            def _load_struct():
+                with open(struct_path, encoding="utf-8") as f:
+                    return json.load(f)
+
+            struct_json = await asyncio.to_thread(_load_struct)
+            backup_data = {**backup_data, **struct_json}
     background_tasks.add_task(restore_guild_backup_task, guild_id, backup_data)
     
     return {"status": "success", "message": "Restauración iniciada en segundo plano."}

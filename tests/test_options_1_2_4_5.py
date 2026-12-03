@@ -21,7 +21,7 @@ class TestOptions1To5(unittest.IsolatedAsyncioTestCase):
         self.db_path = "/tmp/test_dabot_options.db"
         if os.path.exists(self.db_path):
             os.remove(self.db_path)
-        self.conn = sqlite3.connect(self.db_path)
+        self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         cur = self.conn.cursor()
         cur.execute("""

@@ -6,249 +6,149 @@
     <script src="/static/js/actions.js?v=1"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Servidores de Discord — Dabot Discovery</title>
-    <link rel="icon" href="https://davito.es/media/dabot.png">
+    <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=20261024">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png?v=20261024">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=20261024">
+    <meta name="theme-color" content="#100b09">
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#00ff88">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="/static/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="/static/css/style.css?v=7.6">
+    <link rel="stylesheet" href="/static/css/dabot.css?v=1">
     <style>
-        .servers-hero {
-            text-align: center;
-            padding: 48px 16px 28px;
-            max-width: 820px;
-            margin: 0 auto;
-        }
-        .filter-wrap {
-            max-width: 1100px;
-            margin: 0 auto 30px;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-        .search-row {
-            display: flex;
-            gap: 12px;
-            width: 100%;
-        }
-        .search-box {
-            flex: 1;
-            position: relative;
-        }
-        .search-box i {
-            position: absolute;
-            left: 16px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: var(--muted);
-            font-size: 15px;
-        }
+        .servers-hero { text-align: center; padding: 16px 16px 28px; max-width: 820px; margin: 0 auto; }
+        .servers-hero .h-title { letter-spacing: -0.045em; }
+        .filter-wrap { max-width: 1100px; margin: 0 auto 30px; display: flex; flex-direction: column; gap: 16px; padding: 0 16px; }
+        .search-row { display: flex; gap: 12px; width: 100%; }
+        .search-box { flex: 1; position: relative; }
+        .search-box i { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); color: var(--ink-3); font-size: 15px; }
         .search-box input {
             width: 100%;
-            background: rgba(13, 20, 38, 0.85);
-            border: 1px solid var(--line);
+            background: var(--bg-2);
+            border: var(--b) solid var(--line-2);
             border-radius: 999px;
-            padding: 14px 20px 14px 44px;
-            color: var(--text);
-            font-size: 15px;
+            padding: 14px 20px 14px 46px;
+            color: var(--ink);
+            font-family: var(--font-body);
+            font-size: 16px;
             outline: none;
-            transition: border-color .2s ease, box-shadow .2s ease;
+            transition: border-color .12s, box-shadow .12s;
         }
-        .search-box input:focus {
-            border-color: var(--green);
-            box-shadow: 0 0 15px rgba(0, 255, 136, 0.25);
-        }
-        .category-pills {
-            display: flex;
-            gap: 8px;
-            overflow-x: auto;
-            padding-bottom: 6px;
-            scrollbar-width: none;
-        }
+        .search-box input::placeholder { color: var(--ink-3); }
+        .search-box input:focus { border-color: var(--violet-2); box-shadow: 3px 3px 0 var(--violet); }
+        .category-pills { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
         .category-pills::-webkit-scrollbar { display: none; }
         .cat-pill {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--line);
+            display: inline-flex; align-items: center; gap: 7px;
+            background: transparent;
+            border: var(--b) solid var(--line-2);
             border-radius: 999px;
-            color: var(--muted);
-            padding: 8px 16px;
+            color: var(--ink-2);
+            padding: 7px 15px;
+            font-family: var(--font-body);
             font-size: 13px;
-            font-weight: 600;
+            font-weight: 700;
             cursor: pointer;
             white-space: nowrap;
-            transition: all .2s ease;
+            transition: border-color .12s, color .12s, background-color .12s, box-shadow .12s;
         }
-        .cat-pill:hover, .cat-pill.active {
-            background: rgba(0, 255, 136, 0.15);
-            border-color: rgba(0, 255, 136, 0.4);
-            color: var(--green);
-        }
+        .cat-pill:hover { border-color: var(--ink); color: var(--ink); }
+        .cat-pill.active { background: var(--violet); border-color: var(--ink); color: var(--violet-ink); box-shadow: 2px 2px 0 var(--hard); }
         .servers-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-            gap: 22px;
+            gap: 20px;
             max-width: 1100px;
             margin: 0 auto 50px;
+            padding: 0 16px;
         }
         .server-card {
-            border-radius: 20px;
+            --tint: var(--accent);
+            border-radius: var(--r);
+            border-left: 6px solid var(--tint);
             padding: 22px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
             position: relative;
-            overflow: hidden;
+            text-align: left;
+            transition: transform .14s var(--ease), border-color .14s, box-shadow .14s var(--ease);
         }
-        .server-card:hover {
-            transform: translateY(-3px);
-            border-color: rgba(0, 255, 136, 0.35);
-            box-shadow: 0 12px 35px -10px rgba(0, 255, 136, 0.15);
-        }
-        .card-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 16px;
-            font-size: 12px;
-        }
+        .server-card .btn-block { display: flex; width: 100%; }
+        .servers-grid > .server-card:nth-child(3n+2) { --tint: var(--violet); }
+        .servers-grid > .server-card:nth-child(3n) { --tint: var(--sea); }
+        .server-card:hover { transform: translate(-3px, -3px); border-color: var(--ink); border-left-color: var(--tint); box-shadow: 6px 6px 0 var(--tint); }
+        .card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
         .bump-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            background: rgba(0, 255, 136, 0.12);
-            color: var(--green);
-            padding: 4px 10px;
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 3px 10px;
+            background: color-mix(in srgb, var(--accent) 14%, transparent);
+            border: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent);
             border-radius: 999px;
-            font-weight: 600;
+            color: var(--accent);
+            font-family: var(--font-mono);
             font-size: 11px;
-            border: 1px solid rgba(0, 255, 136, 0.25);
-        }
-        .cat-tag {
-            color: var(--muted);
             font-weight: 600;
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: .08em;
         }
-        .server-header {
-            display: flex;
-            gap: 14px;
-            align-items: center;
-            margin-bottom: 14px;
-        }
+        .cat-tag { color: var(--ink-3); font-family: var(--font-mono); font-size: 11px; font-weight: 600; text-transform: lowercase; }
+        .server-header { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
         .server-icon {
-            width: 56px;
-            height: 56px;
-            border-radius: 16px;
+            width: 56px; height: 56px; flex-shrink: 0;
+            border-radius: 50%;
+            border: var(--b) solid var(--ink);
             object-fit: cover;
-            background: #1e293b;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-            flex-shrink: 0;
+            background: var(--bg-3);
+            box-shadow: 3px 3px 0 var(--tint);
         }
         .server-name {
-            font-size: 1.15rem;
-            font-weight: 700;
-            line-height: 1.3;
             margin: 0 0 4px;
-            color: var(--text);
             overflow: hidden;
-            display: -webkit-box;
-            -webkit-line-clamp: 1;
-            -webkit-box-orient: vertical;
+            display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical;
+            color: var(--text-bright);
+            font-size: 1.15rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.3;
         }
-        .server-stats {
-            display: flex;
-            gap: 12px;
-            font-size: 12px;
-            color: var(--muted);
-        }
-        .server-stats span {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-        }
+        .server-stats { display: flex; gap: 12px; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-3); }
+        .server-stats span { display: inline-flex; align-items: center; gap: 5px; }
         .server-desc {
-            font-size: 13.5px;
-            color: #cbd5e1;
-            line-height: 1.5;
-            margin: 0 0 16px;
-            min-height: 42px;
+            margin: 0 0 16px; min-height: 42px;
             overflow: hidden;
-            display: -webkit-box;
-            -webkit-line-clamp: 3;
-            -webkit-box-orient: vertical;
+            display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+            color: var(--ink-2); font-size: 14px; line-height: 1.5;
         }
-        .tags-wrap {
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
-            margin-bottom: 18px;
-        }
-        .tag-pill {
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 8px;
-            padding: 3px 8px;
-            font-size: 11px;
-            color: var(--cyan);
-            font-family: var(--mono);
-        }
+        .tags-wrap { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
+        .tag-pill { padding: 2px 9px; border: 1.5px solid var(--line-2); border-radius: 999px; color: var(--violet-2); font-family: var(--font-mono); font-size: 11px; }
         .how-box {
-            max-width: 1100px;
+            max-width: 1068px;
             margin: 40px auto 60px;
-            border-radius: 20px;
-            padding: 32px;
-            display: flex;
-            gap: 28px;
-            align-items: center;
-            flex-wrap: wrap;
-            background: linear-gradient(135deg, rgba(17, 26, 48, 0.8) 0%, rgba(13, 20, 38, 0.95) 100%);
+            padding: 30px;
+            display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap;
+            background: var(--bg-2);
+            border: var(--b) solid var(--ink);
+            border-radius: var(--r-l);
+            box-shadow: 8px 8px 0 var(--violet);
         }
-        .how-item {
-            flex: 1;
-            min-width: 220px;
-        }
-        .how-item h4 {
-            margin: 0 0 6px;
-            color: var(--green);
-            font-size: 1.05rem;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .how-item p {
-            margin: 0;
-            color: var(--muted);
-            font-size: 13px;
-            line-height: 1.45;
-        }
-
+        .how-item { flex: 1; min-width: 220px; }
+        .how-item h4 { margin: 0 0 6px; color: var(--text-bright); font-size: 1.05rem; display: flex; align-items: center; gap: 8px; letter-spacing: -0.02em; }
+        .how-item h4 i { color: var(--accent); }
+        .how-item p { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.5; }
+        .topnav-links a[aria-current="page"] { color: var(--ink); background: var(--bg-2); }
         @media (max-width: 640px) {
-            .servers-grid {
-                grid-template-columns: 1fr;
-            }
-            .how-box {
-                flex-direction: column;
-                align-items: flex-start;
-            }
-            .hero-search {
-                padding: 10px 14px;
-            }
+            .servers-grid { grid-template-columns: 1fr; }
+            .how-box { flex-direction: column; margin-inline: 16px; box-shadow: 6px 6px 0 var(--violet); }
+            .servers-hero .h-title { font-size: 2.1rem !important; }
         }
     </style>
 </head>
 <body>
-    <div class="ambient"></div>
     <div class="shell">
         <header class="topnav">
-            <a class="brand" href="/"><img src="/static/img/dabot-128.webp" alt=""> Dabot</a>
+            <a class="brand" href="/"><img src="/static/img/dabot-128.webp" width="36" height="36" alt=""><span>Dabot<i>.</i></span></a>
             <nav class="topnav-links">
-                <a href="/servers" class="text-neon" style="font-weight:700"><i class="fas fa-compass"></i> Servidores</a>
-                <a href="/cuenta"><i class="fas fa-scale-balanced" style="color:#ff5252;"></i> Sanciones & Cuenta</a>
-                <a href="/help"><i class="fas fa-terminal" style="color:#00ff88;"></i> Comandos</a>
+                <a href="/servers" aria-current="page"><i class="fas fa-compass"></i> Servidores</a>
+                <a href="/cuenta"><i class="fas fa-scale-balanced"></i> Sanciones & Cuenta</a>
+                <a href="/help"><i class="fas fa-terminal"></i> Comandos</a>
                 <a class="btn btn-ghost btn-sm" href="/invite"><i class="fas fa-plus"></i> Invitar Bot</a>
                 <a class="btn btn-primary btn-sm" href="/login" data-i18n="nav.enter">Entrar</a>
                 <div class="lang-switch" role="group" aria-label="Language">
@@ -264,7 +164,7 @@
 
         <main class="section">
             <div class="servers-hero">
-                <div class="badge"><i class="fas fa-rocket"></i> Discovery · Servidores Dabot</div>
+                <span class="dx-cmd"><i class="fas fa-rocket"></i> Discovery · Servidores Dabot</span>
                 <h1 class="h-title" style="font-size:2.8rem;margin:16px 0 10px">Encuentra y promociona servidores</h1>
                 <p class="sub" style="font-size:1.1rem;margin:0 auto">Lista pública de servidores en Dabot. Usa <code>/promo</code> en tu servidor cada 2 horas para impulsarlo a las primeras posiciones.</p>
             </div>
@@ -292,7 +192,7 @@
 
             <div id="servers-container" class="servers-grid">
                 <div class="empty" style="grid-column:1/-1;text-align:center;padding:50px 20px;">
-                    <i class="fas fa-circle-notch fa-spin" style="font-size:2rem;color:var(--green)"></i>
+                    <i class="fas fa-circle-notch fa-spin" style="font-size:2rem;color:var(--violet-2)"></i>
                     <p style="margin-top:14px;color:var(--muted)">Cargando servidores...</p>
                 </div>
             </div>
@@ -358,7 +258,7 @@
 
                 if (!servers.length) {
                     container.innerHTML = `
-                        <div class="empty glass" style="grid-column:1/-1;text-align:center;padding:60px 20px;border-radius:20px;">
+                        <div class="empty glass" style="grid-column:1/-1;text-align:center;padding:60px 20px;border-radius:var(--r);">
                             <i class="fas fa-ghost" style="font-size:2.4rem;color:var(--faint);margin-bottom:12px;"></i>
                             <h3 style="margin:0 0 6px">No se encontraron servidores públicos</h3>
                             <p style="color:var(--muted);margin:0">La visibilidad es opcional y privada por defecto. Activa el descubrimiento de tu comunidad con <code>/promo_setup visible:True</code> y usa <code>/promo</code> para aparecer aquí.</p>
@@ -402,7 +302,7 @@
                 }).join('');
             } catch (err) {
                 container.innerHTML = `
-                    <div class="empty glass" style="grid-column:1/-1;text-align:center;padding:50px 20px;border-radius:20px;">
+                    <div class="empty glass" style="grid-column:1/-1;text-align:center;padding:50px 20px;border-radius:var(--r);">
                         <p style="color:var(--danger)">Error al cargar la lista de servidores.</p>
                     </div>
                 `;

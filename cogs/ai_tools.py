@@ -382,12 +382,22 @@ class AITools(commands.GroupCog, group_name="ai", group_description="IA de Dabot
         await self.set_voice_transcription(interaction, activado)
 
     @app_commands.command(name="recap", description="Resumen inteligente de los últimos mensajes del canal.")
-    @app_commands.describe(mensajes="Número de mensajes (10-100)", privado="Solo tú ves el resumen")
-    async def recap_slash(self, interaction: discord.Interaction, mensajes: int = 50, privado: bool = False):
+    @app_commands.describe(
+        horas="Horas hacia atrás a resumir (1 a 48, por defecto 2)",
+        mensajes="Número de mensajes (10-200)",
+        privado="Solo tú ves el resumen",
+    )
+    async def recap_slash(
+        self,
+        interaction: discord.Interaction,
+        horas: int = 2,
+        mensajes: int = 60,
+        privado: bool = False,
+    ):
         cog = self.bot.get_cog("Recap")
         if not cog:
             return await interaction.response.send_message("❌ Recap no disponible.", ephemeral=True)
-        await cog.recap(await self._ctx(interaction), mensajes, privado)
+        await cog._run_summary(interaction, horas=horas, mensajes=mensajes, privado=privado)
 
     @app_commands.command(name="meme", description="🎭 Genera un meme único con IA.")
     @app_commands.describe(tema="Tema o chiste del meme")
@@ -462,7 +472,7 @@ class AITools(commands.GroupCog, group_name="ai", group_description="IA de Dabot
         try:
             try:
                 await message.add_reaction("🎙️")
-            except:
+            except discord.HTTPException:
                 pass
                 
             async with self.bot.session.get(voice_attachment.url) as resp:

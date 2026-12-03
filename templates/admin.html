@@ -6,12 +6,17 @@
     <script src="/static/js/actions.js?v=1"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Administración Global — Dabot</title>
-    <link rel="icon" href="https://davito.es/media/dabot.png">
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=20261024">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png?v=20261024">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=20261024">
+    <meta name="theme-color" content="#100b09">
+    <link rel="preload" href="/static/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <meta http-equiv="Cache-Control" content="no-store">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link rel="stylesheet" href="/static/css/style.css?v=7.6">
+    <link rel="stylesheet" href="/static/css/dabot.css?v=1">
+    <link rel="stylesheet" href="/static/css/dashboard.css?v=2">
     <style>
         .admin-stat-grid {
             display: grid;
@@ -22,17 +27,39 @@
         .admin-nav-header {
             padding: 12px 14px;
             margin-bottom: 12px;
-            border-radius: 12px;
-            background: rgba(251, 191, 36, 0.08);
-            border: 1px solid rgba(251, 191, 36, 0.2);
+            border-radius: var(--r);
+            background: color-mix(in srgb, var(--sun) 9%, transparent);
+            border: var(--b) solid color-mix(in srgb, var(--sun) 40%, transparent);
             display: flex;
             align-items: center;
             gap: 10px;
         }
+        /* La barra lateral del admin no lleva la cabecera y el desplazamiento del panel */
+        .sidebar, .sidebar.glass { padding: 14px 10px; overflow-y: auto; }
+        .sidebar > .brand { margin: 4px 8px 18px; }
+        .sidebar-foot { margin-top: auto; }
+        .stat .fas[style*="opacity:0.18"] { background: none !important; }
+        .admin-stat-grid > .stat:nth-child(4n+2) { --tint: var(--violet); }
+        .admin-stat-grid > .stat:nth-child(4n+3) { --tint: var(--sea); }
+        .admin-stat-grid > .stat:nth-child(4n+4) { --tint: var(--sun); }
+        /* En el móvil el título largo empujaba la barra superior fuera de la pantalla */
+        .topbar > div:first-child { min-width: 0; flex: 1; }
+        .topbar #top-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        @media (max-width: 720px) {
+            .topbar > div:last-child { gap: 6px !important; }
+            .topbar .btn-primary { padding: 6px 10px; white-space: nowrap; }
+            #top-title { font-size: 1rem !important; }
+            #top-title + div { display: none; }
+            #top-title span { display: none; }
+            .admin-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        }
+        /* Las rejillas con columnas fijas en línea pasan a una columna */
+        @media (max-width: 960px) {
+            .module-layout { grid-template-columns: minmax(0, 1fr) !important; }
+        }
     </style>
 </head>
 <body>
-    <div class="ambient"></div>
     <div class="app" id="app">
         <!-- ADMIN SIDEBAR -->
         <aside class="sidebar glass" id="sidebar">
@@ -41,9 +68,9 @@
             </a>
 
             <div class="admin-nav-header">
-                <i class="fas fa-crown" style="color:var(--gold,#fbbf24);font-size:1.1rem;"></i>
+                <i class="fas fa-crown" style="color:var(--gold,var(--sun));font-size:1.1rem;"></i>
                 <div style="min-width:0;">
-                    <div style="font-weight:700;font-size:0.88rem;color:var(--gold,#fbbf24);">Super Owner</div>
+                    <div style="font-weight:700;font-size:0.88rem;color:var(--gold,var(--sun));">Super Owner</div>
                     <div style="font-size:0.75rem;color:var(--muted);">Control Central</div>
                 </div>
             </div>
@@ -53,14 +80,14 @@
             <a class="nav-btn" href="/cuenta"><i class="fas fa-user-gear"></i> <span>Mi Cuenta</span></a>
 
             <div class="nav-section-title">ADMINISTRACIÓN</div>
-            <a class="nav-btn active" href="#section-diagnostics"><i class="fas fa-gauge-high" style="color:#38bdf8"></i> <span>Diagnósticos & CPU</span></a>
-            <a class="nav-btn" href="#section-logs"><i class="fas fa-terminal" style="color:#4ade80"></i> <span>Logs en Vivo</span></a>
-            <a class="nav-btn" href="#section-console"><i class="fas fa-comments" style="color:#a855f7"></i> <span>Consola en Vivo</span></a>
-            <a class="nav-btn" href="#section-announcements"><i class="fas fa-bullhorn" style="color:#f59e0b"></i> <span>Anuncios Globales</span></a>
-            <a class="nav-btn" href="#section-alts"><i class="fas fa-fingerprint" style="color:#ec4899"></i> <span>Multicuentas Global</span></a>
-            <a class="nav-btn" href="#section-verifications"><i class="fas fa-user-shield" style="color:#34d399"></i> <span>Verificaciones</span></a>
-            <a class="nav-btn" href="#section-privacy"><i class="fas fa-shield-halved" style="color:#60a5fa"></i> <span>RGPD & Privacidad</span></a>
-            <a class="nav-btn" href="#section-licenses"><i class="fas fa-key" style="color:#fbbf24"></i> <span>Licencias & Servidores</span></a>
+            <a class="nav-btn active" href="#section-diagnostics"><i class="fas fa-gauge-high" style="color:var(--sky)"></i> <span>Diagnósticos & CPU</span></a>
+            <a class="nav-btn" href="#section-logs"><i class="fas fa-terminal" style="color:var(--ok)"></i> <span>Logs en Vivo</span></a>
+            <a class="nav-btn" href="#section-console"><i class="fas fa-comments" style="color:var(--violet)"></i> <span>Consola en Vivo</span></a>
+            <a class="nav-btn" href="#section-announcements"><i class="fas fa-bullhorn" style="color:var(--sun)"></i> <span>Anuncios Globales</span></a>
+            <a class="nav-btn" href="#section-alts"><i class="fas fa-fingerprint" style="color:var(--pinky)"></i> <span>Multicuentas Global</span></a>
+            <a class="nav-btn" href="#section-verifications"><i class="fas fa-user-shield" style="color:var(--ok)"></i> <span>Verificaciones</span></a>
+            <a class="nav-btn" href="#section-privacy"><i class="fas fa-shield-halved" style="color:var(--sky)"></i> <span>RGPD & Privacidad</span></a>
+            <a class="nav-btn" href="#section-licenses"><i class="fas fa-key" style="color:var(--sun)"></i> <span>Licencias & Servidores</span></a>
 
             <div class="sidebar-foot">
                 <a class="nav-btn" href="/logout"><i class="fas fa-right-from-bracket"></i> <span>Cerrar sesión</span></a>
@@ -74,7 +101,7 @@
                     <button class="btn btn-ghost btn-sm hamburger" data-onclick="document.getElementById('sidebar').classList.toggle('open')"><i class="fas fa-bars"></i></button>
                     <div>
                         <div class="h-title" id="top-title" style="font-size:1.15rem;display:flex;align-items:center;gap:8px;">
-                            <i class="fas fa-shield-cat" style="color:var(--gold,#fbbf24);"></i>
+                            <i class="fas fa-shield-cat" style="color:var(--gold,var(--sun));"></i>
                             <span>Consola de Administración Global</span>
                         </div>
                         <div style="font-size:12px;color:var(--muted)">dabot.davito.es • Modo Superusuario</div>
@@ -97,7 +124,7 @@
                 <!-- SECTION: STATS & DIAGNOSTICS -->
                 <section id="section-diagnostics" style="margin-bottom:28px;">
                     <div class="toolbar" style="margin-bottom:14px;">
-                        <h2 class="h-title" style="font-size:1.2rem;"><i class="fas fa-microchip" style="color:#38bdf8;"></i> Estado del Sistema y Métricas</h2>
+                        <h2 class="h-title" style="font-size:1.2rem;"><i class="fas fa-microchip" style="color:var(--sky);"></i> Estado del Sistema y Métricas</h2>
                         <button class="btn btn-secondary btn-sm" data-onclick="loadAdminDiagnostics()"><i class="fas fa-sync-alt"></i> Actualizar</button>
                     </div>
                     <div class="admin-stat-grid">
@@ -128,7 +155,7 @@
                                 <h3 style="margin:0;display:flex;align-items:center;gap:8px">
                                     <i class="fas fa-terminal" style="color:var(--green)"></i>
                                     <span>Logs del Sistema en Vivo</span>
-                                    <span id="live-logs-badge" class="badge" style="background:rgba(0,255,136,0.15);color:var(--green);font-size:0.75rem;padding:2px 8px;border-radius:10px">En vivo</span>
+                                    <span id="live-logs-badge" class="badge" style="background:color-mix(in srgb, var(--ok) 15%, transparent);color:var(--green);font-size:0.75rem;padding:2px 8px;border-radius:10px">En vivo</span>
                                 </h3>
                                 <p class="sub" style="margin:4px 0 0" id="live-logs-sub">Salida en tiempo real del log actual del bot (sesión activa de producción).</p>
                             </div>
@@ -145,7 +172,7 @@
                                 <button class="btn btn-secondary btn-sm" data-onclick="downloadCurrentLog()"><i class="fas fa-file-download"></i> Descargar</button>
                             </div>
                         </div>
-                        <div style="background:#0d1117;border-radius:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 2px 8px rgba(0,0,0,0.5);overflow:hidden;margin-top:10px;">
+                        <div style="background:var(--bg);border-radius:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 2px 8px rgba(0,0,0,0.5);overflow:hidden;margin-top:10px;">
                             <div style="background:rgba(255,255,255,0.05);padding:8px 14px;display:flex;gap:6px;border-bottom:1px solid rgba(255,255,255,0.05)">
                                 <div style="width:12px;height:12px;border-radius:50%;background:#ff5f56"></div>
                                 <div style="width:12px;height:12px;border-radius:50%;background:#ffbd2e"></div>
@@ -161,7 +188,7 @@
                 <section id="section-console" style="margin-bottom:28px;">
                     <div class="panel glass stack">
                         <div>
-                            <h3 style="margin:0"><i class="fas fa-comments" style="color:#a855f7;"></i> Consola en vivo</h3>
+                            <h3 style="margin:0"><i class="fas fa-comments" style="color:var(--violet);"></i> Consola en vivo</h3>
                             <p class="sub" style="margin:6px 0 0">Control exclusivo. Elige un servidor, inspecciona el canal en vivo e interactúa como Dabot.</p>
                         </div>
                         <div class="live-console">
@@ -191,7 +218,7 @@
                 <section id="section-announcements" style="margin-bottom:28px;">
                     <div class="panel glass stack">
                         <div>
-                            <h3 style="margin:0"><i class="fas fa-bullhorn" style="color:#f59e0b;"></i> Anuncios Globales</h3>
+                            <h3 style="margin:0"><i class="fas fa-bullhorn" style="color:var(--sun);"></i> Anuncios Globales</h3>
                             <p class="sub" style="margin:6px 0 0">Transmite mensajes y novedades simultáneamente a todos los servidores donde opera Dabot.</p>
                         </div>
                         <textarea id="adm-announcement-content" rows="4" maxlength="2000" placeholder="Escribe el anuncio para todos los servidores…"></textarea>
@@ -210,7 +237,7 @@
                     <div class="panel glass stack">
                         <div class="toolbar" style="margin-bottom:0">
                             <div>
-                                <h3 style="margin:0"><i class="fas fa-fingerprint" style="color:#ec4899;"></i> Detección de Multicuentas Global</h3>
+                                <h3 style="margin:0"><i class="fas fa-fingerprint" style="color:var(--pinky);"></i> Detección de Multicuentas Global</h3>
                                 <p class="sub" style="margin:6px 0 0">Historial y auditoría de huellas web detectadas en todos los servidores.</p>
                             </div>
                             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -251,7 +278,7 @@
                     <div class="panel glass stack">
                         <div class="toolbar" style="margin-bottom:0">
                             <div>
-                                <h3 style="margin:0"><i class="fas fa-user-shield" style="color:#34d399;"></i> Auditoría de Verificaciones Web</h3>
+                                <h3 style="margin:0"><i class="fas fa-user-shield" style="color:var(--ok);"></i> Auditoría de Verificaciones Web</h3>
                                 <p class="sub" style="margin:6px 0 0">Registro completo con detección de VPN, proxies residenciales e ISPs.</p>
                             </div>
                             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -301,7 +328,7 @@
                     <div class="panel glass stack" id="adm-privacy-panel">
                         <div class="toolbar" style="margin-bottom:0">
                             <div>
-                                <h3 style="margin:0"><i class="fas fa-shield-halved" style="color:#60a5fa;"></i> Solicitudes RGPD / Privacidad (UE)</h3>
+                                <h3 style="margin:0"><i class="fas fa-shield-halved" style="color:var(--sky);"></i> Solicitudes RGPD / Privacidad (UE)</h3>
                                 <p class="sub" style="margin:6px 0 0">Tramitación de derechos de exportación (Art. 15) y derecho al olvido / supresión (Art. 17).</p>
                             </div>
                             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -317,8 +344,8 @@
                         </div>
 
                         <!-- Manual deletion form -->
-                        <div class="panel glass" style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.25);padding:14px 18px;border-radius:12px;margin-top:10px;">
-                            <h4 style="margin:0 0 8px;color:#ef4444"><i class="fas fa-trash-alt"></i> Tramitación Manual Directa de Eliminación</h4>
+                        <div class="panel glass" style="background:color-mix(in srgb, var(--bad) 6%, transparent);border:1px solid color-mix(in srgb, var(--bad) 25%, transparent);padding:14px 18px;border-radius:12px;margin-top:10px;">
+                            <h4 style="margin:0 0 8px;color:var(--bad)"><i class="fas fa-trash-alt"></i> Tramitación Manual Directa de Eliminación</h4>
                             <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
                                 <div style="flex:1;min-width:200px" class="field">
                                     <label style="font-size:0.82rem">ID de Usuario de Discord</label>
@@ -355,7 +382,7 @@
                 <section id="section-licenses" style="margin-bottom:28px;">
                     <div class="module-layout" style="grid-template-columns: 360px 1fr;gap:20px;">
                         <div class="panel glass stack">
-                            <h3><i class="fas fa-key" style="color:#fbbf24;"></i> Asignar Licencias Premium</h3>
+                            <h3><i class="fas fa-key" style="color:var(--sun);"></i> Asignar Licencias Premium</h3>
                             <div class="field"><label>Tipo de Destinatario</label>
                                 <select id="adm-target-type"><option value="guild">Servidor de Discord</option></select>
                             </div>
@@ -378,7 +405,7 @@
                         </div>
                         <div class="panel glass">
                             <div class="toolbar" style="margin-bottom:8px">
-                                <h3 style="margin:0"><i class="fas fa-server" style="color:#38bdf8;"></i> Servidores en los que está Dabot</h3>
+                                <h3 style="margin:0"><i class="fas fa-server" style="color:var(--sky);"></i> Servidores en los que está Dabot</h3>
                                 <input class="search" id="adm-guild-search" placeholder="Filtrar servidores…" data-oninput="filterAdminGuilds(this.value)">
                             </div>
                             <p class="sub">Acceso directo con privilegios de superusuario para inspeccionar y gestionar cualquier servidor.</p>

@@ -12,6 +12,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.economy_db import EconomyDB
+from utils.economy.cog_guards import EconomyCogMixin
 
 def n(amount: int | float) -> str:
     return f"🪙 **{int(amount):,}** nexocoin"
@@ -91,8 +92,10 @@ class DesertConfirmView(discord.ui.View):
         self.stop()
 
 
-class Policia(commands.Cog):
+class Policia(EconomyCogMixin, commands.Cog):
     """Cog para el Cuerpo de Policía, rangos, estado y lucha contra el crimen organizado."""
+
+    economy_module_label = "policía"
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot

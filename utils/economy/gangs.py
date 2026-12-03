@@ -57,10 +57,10 @@ def ensure_territories(con: sqlite3.Connection, guild_id: str) -> None:
     for t in TERRITORIES_CATALOG:
         con.execute(
             """
-            INSERT OR IGNORE INTO gang_territories (guild_id, territory_id, defense_level, last_revenue_at)
-            VALUES (?, ?, 1, ?)
+            INSERT OR IGNORE INTO gang_territories (guild_id, territory_id, district_id, defense_level, last_revenue_at, updated_at)
+            VALUES (?, ?, ?, 1, ?, ?)
             """,
-            (guild_id, t["id"], now_ms),
+            (guild_id, t["id"], t["id"], now_ms, now_ms),
         )
 
 
@@ -233,8 +233,8 @@ def deposit_gang_vault(
             (target_amount, gid, gang_id),
         )
         con.execute(
-            "UPDATE gang_members SET contributed_total = contributed_total + ? WHERE guild_id = ? AND gang_id = ? AND user_id = ?",
-            (target_amount, gid, gang_id, uid),
+            "UPDATE gang_members SET contributed_total = contributed_total + ?, contribution = contribution + ? WHERE guild_id = ? AND gang_id = ? AND user_id = ?",
+            (target_amount, target_amount, gid, gang_id, uid),
         )
 
         row = con.execute("SELECT bank FROM gangs WHERE guild_id = ? AND gang_id = ?", (gid, gang_id)).fetchone()
@@ -454,4 +454,298 @@ def upgrade_gang(
 
 
 get_gang_by_id = get_gang_details
+
+
+def get_user_gang_profile(con: sqlite3.Connection, guild_id: Any, user_id: Any) -> Optional[dict[str, Any]]:
+    """Return user's gang profile matching the extended gang record fields."""
+    gid = validate_guild_context(guild_id)
+    uid = str(user_id)
+    row = con.execute(
+        """SELECT COALESCE(g.id, g.gang_id), g.name, g.tag, g.leader_id, g.description,
+                  COALESCE(g.balance, g.bank, 0), COALESCE(g.total_loot_earned, 0),
+                  g.level, g.role_id, gm.role, COALESCE(gm.contribution, gm.contributed_total, 0), gm.joined_at
+           FROM gang_members gm
+           JOIN gangs g ON (gm.gang_id = g.id OR gm.gang_id = g.gang_id) AND gm.guild_id = g.guild_id
+           WHERE gm.guild_id = ? AND gm.user_id = ?""",
+        (gid, uid),
+    ).fetchone()
+    if not row:
+        return None
+    return {
+        "id": row[0],
+        "guild_id": gid,
+        "name": row[1],
+        "tag": row[2],
+        "leader_id": row[3],
+        "description": row[4],
+        "balance": row[5],
+        "total_loot_earned": row[6],
+        "level": row[7],
+        "role_id": row[8],
+        "user_role": row[9],
+        "user_contribution": row[10],
+        "joined_at": row[11],
+    }
+
+
+def get_gang_by_id_profile(con: sqlite3.Connection, guild_id: Any, gang_id: str) -> Optional[dict[str, Any]]:
+    """Fetch gang profile dict by `id` or `gang_id` without raising."""
+    gid = validate_guild_context(guild_id)
+    row = con.execute(
+        """SELECT COALESCE(id, gang_id), guild_id, name, tag, leader_id, description,
+                  COALESCE(balance, bank, 0), COALESCE(total_loot_earned, 0), level, role_id, created_at
+           FROM gangs WHERE guild_id = ? AND (id = ? OR gang_id = ?)""",
+        (gid, gang_id, gang_id),
+    ).fetchone()
+    if not row:
+        return None
+    return {
+        "id": row[0],
+        "guild_id": row[1],
+        "name": row[2],
+        "tag": row[3],
+        "leader_id": row[4],
+        "description": row[5],
+        "balance": row[6],
+        "total_loot_earned": row[7],
+        "level": row[8],
+        "role_id": row[9],
+        "created_at": row[10],
+    }
+
+
+def get_gang_by_name_or_tag(con: sqlite3.Connection, guild_id: Any, query: str) -> Optional[dict[str, Any]]:
+    """Find gang by case-insensitive name or tag."""
+    gid = validate_guild_context(guild_id)
+    row = con.execute(
+        """SELECT COALESCE(id, gang_id), guild_id, name, tag, leader_id, description,
+                  COALESCE(balance, bank, 0), COALESCE(total_loot_earned, 0), level, role_id, created_at
+           FROM gangs
+           WHERE guild_id = ? AND (LOWER(name) = LOWER(?) OR LOWER(tag) = LOWER(?))""",
+        (gid, query, query),
+    ).fetchone()
+    if not row:
+        return None
+    return {
+        "id": row[0],
+        "guild_id": row[1],
+        "name": row[2],
+        "tag": row[3],
+        "leader_id": row[4],
+        "description": row[5],
+        "balance": row[6],
+        "total_loot_earned": row[7],
+        "level": row[8],
+        "role_id": row[9],
+        "created_at": row[10],
+    }
+
+
+def create_gang_with_cost(
+    con: sqlite3.Connection,
+    guild_id: Any,
+    leader_id: Any,
+    name: str,
+    tag: str,
+    description: str = "",
+    cost: int = 50000,
+) -> dict[str, Any]:
+    """Create a gang with caller-specified creation cost (supports zero/custom fee)."""
+    import uuid
+    gid = validate_guild_context(guild_id)
+    lid = str(leader_id)
+    now_ms = int(time.time() * 1000)
+
+    if get_user_gang_profile(con, gid, lid):
+        from utils.economy.errors import EconomyError
+        raise EconomyError("User is already a member of a gang")
+
+    if not getattr(con, "in_transaction", False):
+        con.execute("BEGIN IMMEDIATE")
+    try:
+        if cost > 0:
+            modify_balance(
+                con, gid, lid,
+                cash_delta=-cost, bank_delta=0,
+                source=f"gang_create:{tag}", allow_negative=False, check_jail=False, auto_commit=False,
+            )
+        gang_id = f"gang_{uuid.uuid4().hex[:8]}"
+        con.execute(
+            """INSERT INTO gangs (id, gang_id, guild_id, name, tag, leader_id, description, balance, bank, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?)""",
+            (gang_id, gang_id, gid, name, tag, lid, description, now_ms),
+        )
+        con.execute(
+            """INSERT INTO gang_members (guild_id, gang_id, user_id, role, joined_at, contribution, contributed_total)
+               VALUES (?, ?, ?, 'leader', ?, 0, 0)""",
+            (gid, gang_id, lid, now_ms),
+        )
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+
+    return {
+        "id": gang_id,
+        "guild_id": gid,
+        "name": name,
+        "tag": tag,
+        "leader_id": lid,
+        "description": description,
+        "balance": 0,
+        "level": 1,
+    }
+
+
+def get_gang_members_list(con: sqlite3.Connection, guild_id: Any, gang_id: str) -> list[dict[str, Any]]:
+    gid = validate_guild_context(guild_id)
+    rows = con.execute(
+        """SELECT user_id, role, COALESCE(contribution, contributed_total, 0), joined_at
+           FROM gang_members WHERE guild_id = ? AND gang_id = ?
+           ORDER BY COALESCE(contribution, contributed_total, 0) DESC""",
+        (gid, gang_id),
+    ).fetchall()
+    return [
+        {"user_id": r[0], "role": r[1], "contribution": r[2], "joined_at": r[3]}
+        for r in rows
+    ]
+
+
+def modify_gang_vault_delta(
+    con: sqlite3.Connection,
+    guild_id: Any,
+    gang_id: str,
+    delta: int,
+    allow_negative: bool = False,
+) -> int:
+    gid = validate_guild_context(guild_id)
+    if not getattr(con, "in_transaction", False):
+        con.execute("BEGIN IMMEDIATE")
+    try:
+        if not allow_negative and delta < 0:
+            cur = con.execute(
+                """UPDATE gangs SET balance = balance + ?, bank = bank + ?
+                   WHERE guild_id = ? AND (id = ? OR gang_id = ?) AND COALESCE(balance, bank, 0) >= ?""",
+                (delta, delta, gid, gang_id, gang_id, abs(delta)),
+            )
+            if cur.rowcount == 0:
+                con.rollback()
+                raise InsufficientFundsError(f"Gang vault has insufficient funds for deduction: {delta}")
+        elif delta != 0:
+            con.execute(
+                """UPDATE gangs SET balance = balance + ?, bank = bank + ?
+                   WHERE guild_id = ? AND (id = ? OR gang_id = ?)""",
+                (delta, delta, gid, gang_id, gang_id),
+            )
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    g = get_gang_by_id_profile(con, gid, gang_id)
+    return g["balance"] if g else 0
+
+
+def get_gang_upgrades_map(con: sqlite3.Connection, guild_id: Any, gang_id: str) -> dict[str, int]:
+    gid = validate_guild_context(guild_id)
+    rows = con.execute(
+        "SELECT upgrade_id, level FROM gang_upgrades WHERE guild_id = ? AND gang_id = ?",
+        (gid, gang_id),
+    ).fetchall()
+    return {r[0]: int(r[1]) for r in rows}
+
+
+def upgrade_gang_lair(
+    con: sqlite3.Connection, guild_id: Any, gang_id: str, upgrade_id: str, cost: int
+) -> dict[str, Any]:
+    gid = validate_guild_context(guild_id)
+    now_ms = int(time.time() * 1000)
+    if cost > 0:
+        modify_gang_vault_delta(con, gid, gang_id, -cost, allow_negative=False)
+    con.execute(
+        """INSERT INTO gang_upgrades (guild_id, gang_id, upgrade_id, level, purchased_at)
+           VALUES (?, ?, ?, 1, ?)
+           ON CONFLICT(guild_id, gang_id, upgrade_id) DO UPDATE SET level = level + 1""",
+        (gid, gang_id, upgrade_id, now_ms),
+    )
+    con.commit()
+    upgrades = get_gang_upgrades_map(con, gid, gang_id)
+    return {"upgrade_id": upgrade_id, "new_level": upgrades.get(upgrade_id, 1)}
+
+
+def get_territories_status(con: sqlite3.Connection, guild_id: Any) -> list[dict[str, Any]]:
+    gid = validate_guild_context(guild_id)
+    rows = con.execute(
+        """SELECT COALESCE(NULLIF(district_id, ''), territory_id), controlling_gang_id,
+                  influence_points, last_tribute_at, updated_at
+           FROM gang_territories WHERE guild_id = ?""",
+        (gid,),
+    ).fetchall()
+    return [
+        {
+            "district_id": r[0],
+            "controlling_gang_id": r[1],
+            "influence_points": r[2],
+            "last_tribute_at": r[3],
+            "updated_at": r[4],
+        }
+        for r in rows
+    ]
+
+
+def update_territory_influence(
+    con: sqlite3.Connection, guild_id: Any, district_id: str, gang_id: str, influence_delta: int
+) -> dict[str, Any]:
+    gid = validate_guild_context(guild_id)
+    now_ms = int(time.time() * 1000)
+    con.execute(
+        """INSERT INTO gang_territory_influence (guild_id, district_id, gang_id, points, updated_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(guild_id, district_id, gang_id) DO UPDATE SET
+               points = points + excluded.points,
+               updated_at = excluded.updated_at""",
+        (gid, district_id, gang_id, influence_delta, now_ms),
+    )
+    top_row = con.execute(
+        """SELECT gang_id, points FROM gang_territory_influence
+           WHERE guild_id = ? AND district_id = ?
+           ORDER BY points DESC LIMIT 1""",
+        (gid, district_id),
+    ).fetchone()
+    if top_row:
+        top_gang, top_points = top_row[0], top_row[1]
+        # Sin ON CONFLICT: en producción la clave es el distrito y en una base nueva, el territorio.
+        updated = con.execute(
+            """UPDATE gang_territories SET controlling_gang_id = ?, influence_points = ?, updated_at = ?
+               WHERE guild_id = ? AND (district_id = ? OR territory_id = ?)""",
+            (top_gang, top_points, now_ms, gid, district_id, district_id),
+        )
+        if updated.rowcount == 0:
+            con.execute(
+                """INSERT INTO gang_territories (guild_id, territory_id, district_id, controlling_gang_id, influence_points, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (gid, district_id, district_id, top_gang, top_points, now_ms),
+            )
+    con.commit()
+    return {"district_id": district_id, "gang_id": gang_id, "delta": influence_delta}
+
+
+def get_gang_contracts(con: sqlite3.Connection, guild_id: Any, gang_id: str) -> list[dict[str, Any]]:
+    gid = validate_guild_context(guild_id)
+    rows = con.execute(
+        """SELECT COALESCE(NULLIF(contract_id, ''), contract_type), COALESCE(progress, current_amount, 0),
+                  COALESCE(target_value, target_amount, 0), completed, COALESCE(reward_coins, reward, 0), expires_at
+           FROM gang_contracts WHERE guild_id = ? AND gang_id = ?""",
+        (gid, gang_id),
+    ).fetchall()
+    return [
+        {
+            "contract_id": r[0],
+            "progress": r[1],
+            "target_value": r[2],
+            "completed": bool(r[3]),
+            "reward_coins": r[4],
+            "expires_at": r[5],
+        }
+        for r in rows
+    ]
 

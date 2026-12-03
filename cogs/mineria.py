@@ -16,6 +16,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.economy_db import EconomyDB
+from utils.economy.cog_guards import EconomyCogMixin, get_guild_economy_config_async
 
 logger = logging.getLogger("Dabot.Mineria")
 
@@ -440,8 +441,10 @@ class MinerControlPanel(discord.ui.View):
         )
 
 
-class Mineria(commands.Cog):
+class Mineria(EconomyCogMixin, commands.Cog):
     """Crypto Mining Station, Hardware Rigs, Hashrates, Overclocking and Passive Yields."""
+
+    economy_module_label = "minería"
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -534,8 +537,7 @@ class Mineria(commands.Cog):
         asset = SUPPORTED_MINING_ASSETS.get(miner["target_asset"], SUPPORTED_MINING_ASSETS["nexocoin"]).copy()
         if miner["target_asset"] in ("langostitas", "nexocoin"):
             try:
-                from utils.economy.config import get_guild_config
-                cfg = get_guild_config(guild_id=guild_id)
+                cfg = await get_guild_economy_config_async(self.bot, guild_id)
                 asset["name"] = cfg.currency_name.capitalize()
                 asset["symbol"] = cfg.currency_symbol
             except Exception:

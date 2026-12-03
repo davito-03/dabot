@@ -22,9 +22,11 @@ from utils.economy_db import (
     CooldownActiveError,
 )
 
+from utils.economy.cog_guards import EconomyCogMixin, get_guild_economy_config_async
 from utils.economy.config import (
-    get_guild_config,
     format_coin,
+    get_guild_config,
+    update_guild_config,
 )
 
 # Currency and constants
@@ -165,10 +167,12 @@ COLLECTIBLES_LIST = [
 ]
 
 
-class Eco(commands.Cog):
+class Eco(EconomyCogMixin, commands.Cog):
     """Cog principal para el sistema de economía, finanzas y actividades."""
 
     __cog_name__ = "Economy"
+    economy_module_label = "economía"
+    economy_allow_commands = ("config",)
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
@@ -243,30 +247,6 @@ class Eco(commands.Cog):
         description="Sistema económico Langosta: fondos, trabajos, cosecha y banca",
         guild_only=True,
     )
-
-    async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        if not interaction.guild_id:
-            return True
-        cmd_name = interaction.command.name if interaction.command else ""
-        if cmd_name == "config":
-            return True
-        gid = str(interaction.guild_id)
-        cfg = get_guild_config(guild_id=gid)
-        if not cfg.enabled:
-            embed = discord.Embed(
-                title="🔴 Sistema Económico Desactivado",
-                description=(
-                    "El sistema de **economía** está desactivado en este servidor.\n\n"
-                    "⭐ Un administrador puede activarlo usando `/eco config activado:True` "
-                    "o desde el panel de control web en **[dabot.davito.es](https://dabot.davito.es)**."
-                ),
-                color=discord.Color.red()
-            )
-            embed.set_footer(text="Dabot Economía • dabot.davito.es")
-            if not interaction.response.is_done():
-                await interaction.response.send_message(embed=embed, ephemeral=True)
-            return False
-        return True
 
     # -------------------------------------------------------------------------
     # Helper Methods
@@ -382,7 +362,7 @@ class Eco(commands.Cog):
         has_crown = await self.economy_db.has_item(gid, target.id, "corona")
         crown_str = " 👑" if has_crown else ""
 
-        cfg = get_guild_config(guild_id=gid)
+        cfg = await get_guild_economy_config_async(self.bot, gid)
         c_name = cfg.currency_name
 
         embed = discord.Embed(
@@ -449,7 +429,7 @@ class Eco(commands.Cog):
         if title_str:
             embed.add_field(name="🎖️ Título Cosmético", value=f"**{title_str}**", inline=False)
 
-        cfg = get_guild_config(guild_id=gid)
+        cfg = await get_guild_economy_config_async(self.bot, gid)
         c_name = cfg.currency_name
 
         embed.add_field(name="Cartera", value=n(bal["wallet"], gid, cfg), inline=True)
@@ -565,7 +545,7 @@ class Eco(commands.Cog):
 
         final_pay = int(base_pay * bonus_mult)
 
-        await self.economy_db.set_cooldown(gid, uid, "work", 1800)
+        await self.economy_db.set_cooldown(gid, uid, "work", duration_seconds=1800)
         bal = await self.economy_db.modify_balance(gid, uid, cash_delta=final_pay, bank_delta=0, source="work")
 
         drop = await self._check_activity_drop(gid, uid)
@@ -620,7 +600,7 @@ class Eco(commands.Cog):
         job = random.choice(JOBS_LIST)
         pay = int(random.randint(job["min"], job["max"]) * 0.45)
 
-        await self.economy_db.set_cooldown(gid, uid, "overtime", 600)
+        await self.economy_db.set_cooldown(gid, uid, "overtime", duration_seconds=600)
         bal = await self.economy_db.modify_balance(gid, uid, cash_delta=pay, bank_delta=0, source="work_extra")
         drop = await self._check_activity_drop(gid, uid)
 
@@ -737,7 +717,7 @@ class Eco(commands.Cog):
             return
 
         pay = 1800 + random.randint(0, 700)
-        await self.economy_db.set_cooldown(gid, uid, "weekly", 518400)
+        await self.economy_db.set_cooldown(gid, uid, "weekly", duration_seconds=518400)
         bal = await self.economy_db.modify_balance(gid, uid, cash_delta=pay, bank_delta=0, source="weekly_reward")
         drop = await self._check_activity_drop(gid, uid)
 
@@ -835,7 +815,7 @@ class Eco(commands.Cog):
             bonus_luck += 25
             used_notes.append("Oficio Pescador (+25)")
 
-        await self.economy_db.set_cooldown(gid, uid, "fish", 900)
+        await self.economy_db.set_cooldown(gid, uid, "fish", duration_seconds=900)
 
         num_catches = random.randint(2, 4) if has_net else 1
         catches = []
@@ -989,7 +969,7 @@ class Eco(commands.Cog):
             bonus_luck += 20
             used_notes.append("Oficio Granjero (+20)")
 
-        await self.economy_db.set_cooldown(gid, uid, "hunt", 1200)
+        await self.economy_db.set_cooldown(gid, uid, "hunt", duration_seconds=1200)
 
         if random.random() * 100 < min(50, bonus_luck):
             roll = random.randint(65, 115) + (bonus_luck // 4)
@@ -1071,7 +1051,7 @@ class Eco(commands.Cog):
             await interaction.response.send_message(embed=discord.Embed(title="⏳ Espera", description=f"Vuelve a pedir en **{mins} minuto(s)**.", color=discord.Color.orange()), ephemeral=True)
             return
 
-        await self.economy_db.set_cooldown(gid, uid, "beg", 300)
+        await self.economy_db.set_cooldown(gid, uid, "beg", duration_seconds=300)
 
         if random.random() * 100 < 35:
             pay = random.randint(15, 80)
@@ -1180,12 +1160,11 @@ class Eco(commands.Cog):
         app_commands.Choice(name="Banco", value="bank"),
         app_commands.Choice(name="Semanal (Ganancias de la semana)", value="weekly"),
     ])
-    async def top(self, interaction: discord.Interaction, tipo: str = "global") -> None:
+    async def top(self, interaction: discord.Interaction, tipo: str = "total") -> None:
         gid = interaction.guild_id
-        mode_map = {"global": "total", "efectivo": "wallet", "banco": "bank", "semanal": "weekly"}
-        lb_mode = mode_map.get(tipo, "total")
+        lb_mode = {"weekly": "week"}.get(tipo, tipo)
 
-        rows = await self.economy_db.get_leaderboard(gid, mode=lb_mode, limit=10)
+        rows = await self.economy_db.get_leaderboard(gid, kind=lb_mode, limit=10)
         if not rows:
             await interaction.response.send_message(embed=discord.Embed(title="🏆 Ranking Económico", description="Aún no hay datos registrados.", color=discord.Color.gold()))
             return
@@ -1198,10 +1177,10 @@ class Eco(commands.Cog):
             lines.append(f"{medal} <@{r['user_id']}> — {n(amt, gid)}")
 
         titles = {
-            "global": "Top Global · Cartera + Banco",
-            "efectivo": "Top Efectivo · Cartera",
-            "banco": "Top Cuentas Bancarias",
-            "semanal": "Top Semanal · Ganado esta semana",
+            "total": "Top Global · Cartera + Banco",
+            "wallet": "Top Efectivo · Cartera",
+            "bank": "Top Cuentas Bancarias",
+            "weekly": "Top Semanal · Ganado esta semana",
         }
         embed = discord.Embed(
             title=f"🏆 {titles.get(tipo, 'Top Economía')}",
@@ -1320,7 +1299,6 @@ class Eco(commands.Cog):
                 return
 
         import sqlite3
-        from utils.economy.config import get_guild_config, update_guild_config
 
         db_path = getattr(self.bot.db, "db_name", "dabot.db")
 
@@ -1346,6 +1324,8 @@ class Eco(commands.Cog):
                 con.close()
 
         cfg = await asyncio.to_thread(_sync_config)
+        if activado is not None and getattr(self.bot, "config", None):
+            self.bot.config.set_config(interaction.guild_id, "economy.enabled", bool(activado))
 
         embed = discord.Embed(
             title=f"⚙️ Configuración Económica de {interaction.guild.name}",
@@ -1376,7 +1356,7 @@ class Eco(commands.Cog):
             str(gid), str(uid)
         )
 
-        cfg = get_guild_config(guild_id=gid)
+        cfg = await get_guild_economy_config_async(self.bot, gid)
 
         if existing:
             owed = existing[1]

@@ -3,6 +3,7 @@ from discord.ext import commands, tasks
 from discord import app_commands
 import logging
 import datetime
+from utils.slash_roots import attach_subgroup, detach_subgroup
 
 class RoleShop(commands.Cog):
     def __init__(self, bot):
@@ -10,8 +11,18 @@ class RoleShop(commands.Cog):
         self.logger = logging.getLogger('Dabot.RoleShop')
         self.check_temp_roles.start()
 
+    async def cog_load(self):
+        attach_subgroup(
+            self.bot,
+            self,
+            self.roleshop_group,
+            root_name="roles",
+            root_description="Paneles de auto-roles y tienda de roles del servidor.",
+        )
+
     def cog_unload(self):
         self.check_temp_roles.cancel()
+        detach_subgroup(self.bot, "roles", "tienda")
 
     @commands.Cog.listener()
     async def on_ready(self):
@@ -38,9 +49,9 @@ class RoleShop(commands.Cog):
             )
         """)
 
-    # App Command Group for Role Shop
+    # Subgrupo /roles tienda
     roleshop_group = app_commands.Group(
-        name="roleshop",
+        name="tienda",
         description="Tienda de roles y roles temporales.",
     )
 
@@ -50,7 +61,7 @@ class RoleShop(commands.Cog):
         price="El precio en monedas del rol.",
         duration_days="Duración en días del rol (0 para permanente, por defecto 0)."
     )
-    @app_commands.default_permissions(administrator=True)
+    @app_commands.checks.has_permissions(administrator=True)
     async def roleshop_add(self, interaction: discord.Interaction, role: discord.Role, price: int, duration_days: int = 0):
         await interaction.response.defer(ephemeral=True)
         await self.ensure_tables()
@@ -102,7 +113,7 @@ class RoleShop(commands.Cog):
 
     @roleshop_group.command(name="remove", description="Elimina un rol de la tienda (Solo Admins).")
     @app_commands.describe(role="El rol que se quiere quitar de la tienda.")
-    @app_commands.default_permissions(administrator=True)
+    @app_commands.checks.has_permissions(administrator=True)
     async def roleshop_remove(self, interaction: discord.Interaction, role: discord.Role):
         await interaction.response.defer(ephemeral=True)
         await self.ensure_tables()
@@ -138,7 +149,7 @@ class RoleShop(commands.Cog):
 
         embed = discord.Embed(
             title=f"🛒 Tienda de Roles de {interaction.guild.name}",
-            description="Usa `/roleshop buy <rol>` para comprar cualquiera de estos roles.",
+            description="Usa `/roles tienda buy <rol>` para comprar cualquiera de estos roles.",
             color=discord.Color.blue()
         )
 
